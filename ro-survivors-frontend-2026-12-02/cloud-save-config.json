@@ -14,7 +14,7 @@
   "turnstileSiteKey": "",
   "friendsEnabled": true,
   "townFriendsEnabled": true,
-  "guildsEnabled": false,
+  "guildsEnabled": true,
   "saveProtection": true,
   "confirmedImports": true,
   "liveHandoff": true
