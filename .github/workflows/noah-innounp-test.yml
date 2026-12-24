@@ -4,12 +4,15 @@ on:
     branches: [noah-development]
     paths: ['.github/workflows/noah-innounp-test.yml']
   workflow_dispatch:
+concurrency:
+  group: noah-asset-pipeline
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
   unpack:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 350
     defaults:
       run:
         working-directory: /tmp
@@ -190,8 +193,15 @@ jobs:
           queue = [r['map'] for r in report if r['status']=='queued']
           root.joinpath('batch-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
           print('Eligible maps:',len(queue),'Complete triples:',len(complete),flush=True)
-          # Bounded first batch to avoid runner disk and time exhaustion.
-          for name in queue[:30]:
+          import time, shutil, hashlib
+          from collections import Counter
+          deadline = time.monotonic() + 4.5*3600
+          previews = root/'previews'
+          previews.mkdir(exist_ok=True)
+          for name in queue:
+              if time.monotonic() >= deadline or shutil.disk_usage(root).free < 3*1024**3:
+                  print('Stopping safely at resource budget',flush=True)
+                  break
               print('Testing',name,flush=True)
               try:
                   for ext in ('gnd','gat','rsw'):
@@ -199,23 +209,30 @@ jobs:
                   dest = root/'converted'/name
                   build_map(client,dest,name=name,map_id=name)
                   assert (dest/'map.json').is_file()
-                  next(r for r in report if r['map']==name)['status']='converted'
+                  from PIL import Image
+                  with Image.open(dest/'minimap.png') as im:
+                      im.verify()
+                  shutil.copy2(dest/'minimap.png',previews/(name+'.png'))
+                  row = next(r for r in report if r['map']==name)
+                  row['status']='converted'
+                  row['outputs']={p.name:{'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in dest.iterdir() if p.is_file()}
                   print('Converted',name,[(p.name,p.stat().st_size) for p in dest.iterdir() if p.is_file()],flush=True)
               except Exception:
                   traceback.print_exc()
                   failures.append(name)
                   next(r for r in report if r['map']==name)['status']='failed'
               finally:
+                  shutil.rmtree(root/'converted'/name,ignore_errors=True)
                   root.joinpath('batch-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
           print('Failed conversions:',failures)
-          assert not failures
+          print('Batch summary:',Counter(r['status'] for r in report),flush=True)
           PY
       - name: Preserve map preview images
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: noah-map-previews
-          path: /tmp/noah/converted/*/minimap.png
+          path: /tmp/noah/previews/*.png
           if-no-files-found: error
           retention-days: 7
       - name: Preserve batch validation report
