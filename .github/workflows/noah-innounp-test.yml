@@ -1,0 +1,66 @@
+name: Noah innounp extraction test
+on:
+  push:
+    branches: [noah-development]
+    paths: ['.github/workflows/noah-innounp-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unpack:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Obtain extractor and verify availability
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:RUNNER_TEMP
+          curl.exe -fL --retry 2 -o innounp.zip https://www.rathlev-home.de/tools/download/innounp-2.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Extractor download failed' }
+          Expand-Archive innounp.zip -DestinationPath innounp-tool -Force
+          Get-ChildItem innounp-tool -Recurse -File | Select-Object FullName,Length
+          $tool = Get-ChildItem innounp-tool -Recurse -File | Where-Object Name -Match '^innounp.*\.exe$' | Select-Object -First 1
+          if (!$tool) { throw 'Extractor executable not found' }
+          "INNOUNP=$($tool.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Download and verify original client
+        shell: pwsh
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          curl.exe -fL --retry 2 --max-time 1800 -o client.exe https://twcdn.gnjoy.com.tw/ragnarok/Client/RAGNAROK_261002.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
+          if ((Get-FileHash client.exe -Algorithm SHA256).Hash -ne '3d4202eb52b885b94b4e84b40ae5669b97d0c3649a8302f2246d0d1af0e1dc71') { throw 'Hash mismatch' }
+          & 'C:\Program Files\7-Zip\7z.exe' x -y -osetup client.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Outer extraction failed' }
+          Remove-Item client.exe
+      - name: List and extract GRF archives
+        shell: pwsh
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          $setup = Join-Path $env:RUNNER_TEMP 'setup\Ragnarok_Setup.exe'
+          & $env:INNOUNP -v $setup
+          if ($LASTEXITCODE -ne 0) { throw 'Listing failed' }
+          $out = Join-Path $env:RUNNER_TEMP 'ro-client'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          & $env:INNOUNP -x -y "-d$out" $setup '*.grf'
+          if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
+          $files = @(Get-ChildItem $out -Recurse -File -Filter '*.grf')
+          if (!$files.Count) { throw 'No GRF files extracted' }
+          foreach ($f in $files) {
+            $s = [IO.File]::OpenRead($f.FullName)
+            try {
+              $b = New-Object byte[] 15
+              $n = $s.Read($b,0,15)
+              $magic = [Text.Encoding]::ASCII.GetString($b)
+              Write-Output "$($f.Name) bytes=$($f.Length) header=$magic"
+              if ($n -ne 15 -or $magic -ne 'Master of Magic') { throw 'Unexpected GRF header' }
+            } finally { $s.Dispose() }
+          }
+      - name: Cleanup
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($name in @('client.exe','setup','ro-client','innounp.zip','innounp-tool')) {
+            $p = Join-Path $env:RUNNER_TEMP $name
+            if (Test-Path $p) { Remove-Item $p -Recurse -Force }
+          }
