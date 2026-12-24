@@ -11,6 +11,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
+      - name: Verify Linux environment before downloading
+        shell: pwsh
+        run: |
+          wsl.exe --status
+          wsl.exe --list --verbose
+          wsl.exe -- bash -lc 'uname -a; df -h /tmp; command -v curl; command -v tar'
+          if ($LASTEXITCODE -ne 0) { throw 'WSL Linux environment unavailable' }
       - name: Obtain extractor and verify availability
         shell: pwsh
         run: |
@@ -41,8 +48,13 @@ jobs:
         shell: pwsh
         run: |
           Set-Location $env:RUNNER_TEMP
-          curl.exe -fL --retry 2 --max-time 1800 -o client.exe https://twcdn.gnjoy.com.tw/ragnarok/Client/RAGNAROK_261002.exe
-          if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
+          for ($attempt = 1; $attempt -le 8; $attempt++) {
+            curl.exe -fL -C - --connect-timeout 30 --max-time 1800 -o client.exe https://twcdn.gnjoy.com.tw/ragnarok/Client/RAGNAROK_261002.exe
+            if ($LASTEXITCODE -eq 0 -and (Get-Item client.exe).Length -eq 4153946520) { break }
+            if ($LASTEXITCODE -eq 33) { Remove-Item client.exe -ErrorAction SilentlyContinue }
+            if ($attempt -eq 8) { throw 'Download failed after 8 attempts' }
+            Start-Sleep -Seconds 10
+          }
           if ((Get-FileHash client.exe -Algorithm SHA256).Hash -ne '3d4202eb52b885b94b4e84b40ae5669b97d0c3649a8302f2246d0d1af0e1dc71') { throw 'Hash mismatch' }
           & 'C:\Program Files\7-Zip\7z.exe' x -y -osetup client.exe
           if ($LASTEXITCODE -ne 0) { throw 'Outer extraction failed' }
