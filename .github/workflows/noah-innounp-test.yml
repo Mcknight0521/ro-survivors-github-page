@@ -23,6 +23,19 @@ jobs:
           $tool = Get-ChildItem innounp-tool -Recurse -File | Where-Object Name -Match '^innounp.*\.exe$' | Select-Object -First 1
           if (!$tool) { throw 'Extractor executable not found' }
           "INNOUNP=$($tool.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Obtain GRF command line tool
+        shell: pwsh
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          curl.exe -fL --retry 2 -o grfeditor.zip https://github.com/Tokeiburu/GRFEditor/releases/download/v1.9.1.8/GRF.Editor.v1.9.1.8.zip
+          if ($LASTEXITCODE -ne 0) { throw 'GRF tool download failed' }
+          if ((Get-FileHash grfeditor.zip -Algorithm SHA256).Hash -ne 'f35490c0ae9ec0c6d265e216ed131b384ca6306198de98261ec0c8b90ef0e8f6') { throw 'GRF tool hash mismatch' }
+          Expand-Archive grfeditor.zip -DestinationPath grfeditor -Force
+          $cli = Get-ChildItem grfeditor -Recurse -File -Filter GrfCL.exe | Select-Object -First 1
+          if (!$cli) { throw 'GrfCL missing' }
+          "GRFCL=$($cli.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          & $cli.FullName -version -exit
+          if ($LASTEXITCODE -ne 0) { throw 'GRF tool preflight failed' }
       - name: Download and verify original client
         shell: pwsh
         run: |
@@ -70,12 +83,38 @@ jobs:
               }
             } finally { $s.Dispose() }
           }
-          throw 'Diagnostic only: archive index validation remains pending'
+      - name: Read archive indexes and inventory extracted files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'ro-client'
+          $failures = @()
+          foreach ($name in @('data0.grf','event.grf','data.grf')) {
+            $f = Get-ChildItem $root -Recurse -File -Filter $name | Select-Object -First 1
+            $out = Join-Path $env:RUNNER_TEMP ("inventory-" + $name)
+            New-Item -ItemType Directory -Force $out | Out-Null
+            try {
+              Write-Output "=== $name ==="
+              & $env:GRFCL -exitOnExceptions true -open $f.FullName -info -tree data false top -extractGrf $out -exit
+              if ($LASTEXITCODE -ne 0) { throw "GrfCL exit $LASTEXITCODE" }
+              $entries = @(Get-ChildItem $out -Recurse -File)
+              if (!$entries.Count) { throw 'No extracted files' }
+              Write-Output "Extracted count: $($entries.Count)"
+              $entries | Group-Object Extension | Sort-Object Count -Descending | Select-Object Count,Name | Format-Table -AutoSize
+              $entries | Where-Object Extension -in @('.rsw','.gnd','.gat','.spr','.act') | Select-Object -First 30 Name,Length | Format-Table -AutoSize
+            } catch {
+              $failures += $name
+              Write-Warning "$name : $_"
+            } finally {
+              Remove-Item $out -Recurse -Force
+            }
+          }
+          if ($failures.Count) { throw "Archive tests failed: $($failures -join ', ')" }
       - name: Cleanup
         if: always()
         shell: pwsh
         run: |
-          foreach ($name in @('client.exe','setup','ro-client','innounp.zip','innounp-tool')) {
+          foreach ($name in @('client.exe','setup','ro-client','innounp.zip','innounp-tool','grfeditor.zip','grfeditor')) {
             $p = Join-Path $env:RUNNER_TEMP $name
             if (Test-Path $p) { Remove-Item $p -Recurse -Force }
           }
