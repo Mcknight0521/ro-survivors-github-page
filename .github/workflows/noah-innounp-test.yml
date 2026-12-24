@@ -178,7 +178,20 @@ jobs:
           print('Academy related image paths:',[k for k in client.files if ('iz_ac' in k or 'new_zone' in k) and k.endswith(('.bmp','.png','.tga','.jpg'))])
           print('Academy map variants:',[m for m in maps if m.startswith('iz_ac')])
           failures = []
-          for name in ('prontera','izlude','payon','geffen','morocc','new_zone01','new_zone03','iz_ac01_a','iz_ac01_b','iz_ac01_c','iz_ac01_d','iz_ac02_a','iz_ac02_b','iz_ac02_c','iz_ac02_d'):
+          import json
+          complete = [m for m in maps if all('data/'+m+ext in client.files for ext in ('.gnd','.gat','.rsw'))]
+          report = []
+          for name in complete:
+              mini = 'data/texture/유저인터페이스/map/'+name+'.bmp'
+              if mini not in client.files:
+                  report.append({'map':name,'status':'missing_minimap'})
+                  continue
+              report.append({'map':name,'status':'queued'})
+          queue = [r['map'] for r in report if r['status']=='queued']
+          root.joinpath('batch-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print('Eligible maps:',len(queue),'Complete triples:',len(complete),flush=True)
+          # Bounded first batch to avoid runner disk and time exhaustion.
+          for name in queue[:30]:
               print('Testing',name,flush=True)
               try:
                   for ext in ('gnd','gat','rsw'):
@@ -186,10 +199,14 @@ jobs:
                   dest = root/'converted'/name
                   build_map(client,dest,name=name,map_id=name)
                   assert (dest/'map.json').is_file()
+                  next(r for r in report if r['map']==name)['status']='converted'
                   print('Converted',name,[(p.name,p.stat().st_size) for p in dest.iterdir() if p.is_file()],flush=True)
               except Exception:
                   traceback.print_exc()
                   failures.append(name)
+                  next(r for r in report if r['map']==name)['status']='failed'
+              finally:
+                  root.joinpath('batch-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
           print('Failed conversions:',failures)
           assert not failures
           PY
@@ -200,6 +217,13 @@ jobs:
           name: noah-map-previews
           path: /tmp/noah/converted/*/minimap.png
           if-no-files-found: error
+          retention-days: 7
+      - name: Preserve batch validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: noah-map-batch-report
+          path: /tmp/noah/batch-report.json
           retention-days: 7
       - name: Cleanup
         if: always()
