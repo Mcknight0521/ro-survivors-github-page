@@ -101,7 +101,9 @@ jobs:
             New-Item -ItemType Directory -Force $out | Out-Null
             try {
               Write-Output "=== $name ==="
-              & $env:GRFCL -exitOnExceptions true -open $f.FullName -info -tree data false top -extractGrf $out -exit
+              $argsLine = '-exitOnExceptions true -open "' + $f.FullName + '" -info -extractGrf "' + $out + '" -exit'
+              $proc = Start-Process -FilePath $env:GRFCL -ArgumentList $argsLine -WindowStyle Normal -Wait -PassThru
+              $global:LASTEXITCODE = $proc.ExitCode
               if ($LASTEXITCODE -ne 0) { throw "GrfCL exit $LASTEXITCODE" }
               $entries = @(Get-ChildItem $out -Recurse -File)
               if (!$entries.Count) { throw 'No extracted files' }
