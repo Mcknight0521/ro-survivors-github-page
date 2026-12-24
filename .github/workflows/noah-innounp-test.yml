@@ -178,7 +178,7 @@ jobs:
           print('Academy related image paths:',[k for k in client.files if ('iz_ac' in k or 'new_zone' in k) and k.endswith(('.bmp','.png','.tga','.jpg'))])
           print('Academy map variants:',[m for m in maps if m.startswith('iz_ac')])
           failures = []
-          for name in ('new_zone01','new_zone02','new_zone03','new_zone04','iz_ac01','iz_ac02'):
+          for name in ('iz_ac01_a','iz_ac01_b','iz_ac01_c','iz_ac01_d','iz_ac02_a','iz_ac02_b','iz_ac02_c','iz_ac02_d'):
               print('Testing',name,flush=True)
               try:
                   for ext in ('gnd','gat','rsw'):
