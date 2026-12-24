@@ -153,10 +153,30 @@ jobs:
           import traceback
           root = Path('/tmp/noah')
           client = Client(root)
+          # Restore Korean filenames from the extractor's reversible CP1252 representation.
+          restored = {}
+          for prefix in ('grf-content/data0','grf-content/data','event-content'):
+              folder = root/prefix
+              local = {}
+              for p in folder.rglob('*'):
+                  if not p.is_file():
+                      continue
+                  name = p.relative_to(folder).as_posix()
+                  try:
+                      name = name.encode('cp1252').decode('cp949')
+                  except UnicodeError:
+                      pass
+                  key = name.casefold()
+                  if key in local and local[key] != p:
+                      raise ValueError('Decoded path collision: '+key)
+                  local[key] = p
+              restored.update(local)
+          client.files = restored
+          print('Restored index paths:',len(restored))
           maps = sorted(Path(k).stem for k in client.files if k.endswith('.rsw'))
           print('Training map candidates:', [m for m in maps if any(s in m for s in ('new_', 'novice', 'training', 'academy', 'iz_ac'))])
           failures = []
-          for name in ('prontera','izlude','payon','geffen','morocc'):
+          for name in ('prontera','izlude','payon','geffen','morocc','new_zone01','iz_ac01'):
               print('Testing',name,flush=True)
               try:
                   for ext in ('gnd','gat','rsw'):
