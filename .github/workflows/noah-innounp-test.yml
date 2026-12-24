@@ -32,7 +32,13 @@ jobs:
           if ((Get-FileHash grfeditor.zip -Algorithm SHA256).Hash -ne 'f35490c0ae9ec0c6d265e216ed131b384ca6306198de98261ec0c8b90ef0e8f6') { throw 'GRF tool hash mismatch' }
           Expand-Archive grfeditor.zip -DestinationPath grfeditor -Force
           $cli = Get-ChildItem grfeditor -Recurse -File -Filter GrfCL.exe | Select-Object -First 1
-          if (!$cli) { throw 'GrfCL missing' }
+          if (!$cli) {
+            $dest = Join-Path $env:RUNNER_TEMP 'grfeditor/GrfCL.exe'
+            curl.exe -fL --retry 2 -o $dest https://raw.githubusercontent.com/Tokeiburu/GRFEditor/v1.9.1.8/GRFEditor/Files/GrfCL.exe
+            if ($LASTEXITCODE -ne 0) { throw 'GrfCL source release download failed' }
+            $cli = Get-Item $dest
+            if ($cli.Length -ne 697344) { throw 'Unexpected GrfCL binary length' }
+          }
           "GRFCL=$($cli.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           & $cli.FullName -version -exit
           if ($LASTEXITCODE -ne 0) { throw 'GRF tool preflight failed' }
