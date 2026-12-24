@@ -1,4 +1,4 @@
-name: Noah three-archive overlay validation
+name: Noah original map importer validation
 on:
   push:
     branches: [noah-development]
@@ -14,6 +14,7 @@ jobs:
       run:
         working-directory: /tmp
     steps:
+      - uses: actions/checkout@v4
       - name: Prepare native Linux tools
         run: |
           set -euxo pipefail
@@ -138,6 +139,37 @@ jobs:
           complete = sorted(m for m in maps if all('data/'+m+ext in overlay for ext in ('.rsw','.gat','.gnd')))
           print('Complete map triples:',len(complete))
           print('Candidate maps:',{m:m in complete for m in ['new_1-1','prontera','izlude','payon','geffen','morocc','alberta','aldebaran','comodo','yuno','umbala']})
+          PY
+      - name: Test original map importer
+        run: |
+          set -euxo pipefail
+          python3 -m venv /tmp/noah/venv
+          /tmp/noah/venv/bin/pip install pillow numpy
+          export PYTHONPATH="$GITHUB_WORKSPACE/scripts"
+          /tmp/noah/venv/bin/python - <<'PY'
+          from pathlib import Path
+          from ro_client_assets import Client
+          from build_pyramid_assets import build_map
+          import traceback
+          root = Path('/tmp/noah')
+          client = Client(root)
+          maps = sorted(Path(k).stem for k in client.files if k.endswith('.rsw'))
+          print('Training map candidates:', [m for m in maps if any(s in m for s in ('new_', 'novice', 'training', 'academy', 'iz_ac'))])
+          failures = []
+          for name in ('prontera','izlude','payon','geffen','morocc'):
+              print('Testing',name,flush=True)
+              try:
+                  for ext in ('gnd','gat','rsw'):
+                      print(ext,client.read('data/'+name+'.'+ext)[:6].hex(),flush=True)
+                  dest = root/'converted'/name
+                  build_map(client,dest,name=name,map_id=name)
+                  assert (dest/'map.json').is_file()
+                  print('Converted',name,[(p.name,p.stat().st_size) for p in dest.iterdir() if p.is_file()],flush=True)
+              except Exception:
+                  traceback.print_exc()
+                  failures.append(name)
+          print('Failed conversions:',failures)
+          assert not failures
           PY
       - name: Cleanup
         if: always()
