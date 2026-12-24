@@ -178,7 +178,7 @@ jobs:
           print('Academy related image paths:',[k for k in client.files if ('iz_ac' in k or 'new_zone' in k) and k.endswith(('.bmp','.png','.tga','.jpg'))])
           print('Academy map variants:',[m for m in maps if m.startswith('iz_ac')])
           failures = []
-          for name in ('iz_ac01_a','iz_ac01_b','iz_ac01_c','iz_ac01_d','iz_ac02_a','iz_ac02_b','iz_ac02_c','iz_ac02_d'):
+          for name in ('prontera','izlude','payon','geffen','morocc','new_zone01','new_zone03','iz_ac01_a','iz_ac01_b','iz_ac01_c','iz_ac01_d','iz_ac02_a','iz_ac02_b','iz_ac02_c','iz_ac02_d'):
               print('Testing',name,flush=True)
               try:
                   for ext in ('gnd','gat','rsw'):
@@ -193,6 +193,14 @@ jobs:
           print('Failed conversions:',failures)
           assert not failures
           PY
+      - name: Preserve map preview images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: noah-map-previews
+          path: /tmp/noah/converted/*/minimap.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Cleanup
         if: always()
         run: rm -rf /tmp/noah
