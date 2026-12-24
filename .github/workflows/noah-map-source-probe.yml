@@ -1,0 +1,17 @@
+name: Noah map source probe
+on:
+  push:
+    branches: [noah-development]
+    paths: ['.github/workflows/noah-map-source-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check temporary disk and candidate official URL
+        run: |
+          df -h
+          free -h
+          curl -IL --max-time 45 --retry 1 'https://twcdn.gnjoy.com.tw/ragnarok/Client/RAGNAROK_261002.exe'
