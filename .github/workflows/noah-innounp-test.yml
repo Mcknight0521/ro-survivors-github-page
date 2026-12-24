@@ -14,9 +14,12 @@ jobs:
       - name: Verify Linux environment before downloading
         shell: pwsh
         run: |
-          wsl.exe --status
+          wsl.exe --install -d Ubuntu --no-launch --web-download
+          if ($LASTEXITCODE -ne 0) { throw 'Ubuntu installation failed' }
           wsl.exe --list --verbose
-          wsl.exe -- bash -lc 'uname -a; df -h /tmp; command -v curl; command -v tar'
+          wsl.exe --set-default Ubuntu
+          if ($LASTEXITCODE -ne 0) { throw 'Ubuntu registration failed' }
+          wsl.exe -u root -- bash -lc 'set -eu; uname -a; df -h /tmp; apt-get update; apt-get install -y curl ca-certificates tar; command -v curl; command -v tar'
           if ($LASTEXITCODE -ne 0) { throw 'WSL Linux environment unavailable' }
       - name: Obtain extractor and verify availability
         shell: pwsh
