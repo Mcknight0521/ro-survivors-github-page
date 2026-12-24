@@ -1,0 +1,24 @@
+name: Noah map download test
+on:
+  push:
+    branches: [noah-development]
+    paths: ['.github/workflows/noah-map-download-test.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Download and verify source
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 2 --max-time 1800 --max-filesize 5000000000 -o RAGNAROK_261002.exe 'https://twcdn.gnjoy.com.tw/ragnarok/Client/RAGNAROK_261002.exe'
+          sha256sum RAGNAROK_261002.exe
+          echo '3d4202eb52b885b94b4e84b40ae5669b97d0c3649a8302f2246d0d1af0e1dc71  RAGNAROK_261002.exe' | sha256sum -c -
+          file RAGNAROK_261002.exe
+          if command -v 7z >/dev/null; then 7z l RAGNAROK_261002.exe; fi
+      - name: Remove temporary download
+        if: always()
+        run: rm -f "$RUNNER_TEMP/RAGNAROK_261002.exe"
