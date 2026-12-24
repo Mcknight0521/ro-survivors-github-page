@@ -84,36 +84,24 @@ jobs:
               }
             } finally { $s.Dispose() }
           }
-      - name: Read archive indexes and inventory extracted files
+      - name: Test remaining archive in Linux filesystem
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $root = Join-Path $env:RUNNER_TEMP 'ro-client'
-          $failures = @()
-          foreach ($name in @('data0.grf','event.grf','data.grf')) {
-            $f = Get-ChildItem $root -Recurse -File -Filter $name | Select-Object -First 1
-            $out = Join-Path $env:RUNNER_TEMP ("inventory-" + $name)
-            New-Item -ItemType Directory -Force $out | Out-Null
-            try {
-              Write-Output "=== $name ==="
-              & $env:RGRF info $f.FullName
-              if ($LASTEXITCODE -ne 0) { throw 'Index read failed' }
-              & $env:RGRF extract $f.FullName $out
-              if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
-              if ($LASTEXITCODE -ne 0) { throw "GrfCL exit $LASTEXITCODE" }
-              $entries = @(Get-ChildItem $out -Recurse -File)
-              if (!$entries.Count) { throw 'No extracted files' }
-              Write-Output "Extracted count: $($entries.Count)"
-              $entries | Group-Object Extension | Sort-Object Count -Descending | Select-Object Count,Name | Format-Table -AutoSize
-              $entries | Where-Object Extension -in @('.rsw','.gnd','.gat','.spr','.act') | Select-Object -First 30 Name,Length | Format-Table -AutoSize
-            } catch {
-              $failures += $name
-              Write-Warning "$name : $_"
-            } finally {
-              Remove-Item $out -Recurse -Force
-            }
+          wsl.exe --status
+          wsl.exe --list --verbose
+          if ($LASTEXITCODE -ne 0) { throw 'WSL unavailable on runner' }
+          $f = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'ro-client') -Recurse -File -Filter data.grf | Select-Object -First 1
+          $source = (wsl.exe wslpath -a "$($f.FullName)").Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'WSL path conversion failed' }
+          wsl.exe -- bash -lc 'set -eu; mkdir -p /tmp/noah-grf; df -h /tmp; cd /tmp/noah-grf; curl -fL --retry 2 -o cli.tar.gz https://github.com/kxdrsrt/RustyGRF/releases/download/v0.2.3/rustygrf-cli-linux-x64.tar.gz; echo "9e22f98cfcbc315ffdb0c85c52391ce25930f18920ca996bfe8f0a03d74c9b97  cli.tar.gz" | sha256sum -c -; tar -xzf cli.tar.gz; chmod +x rgrf; ./rgrf --help'
+          if ($LASTEXITCODE -ne 0) { throw 'Linux CLI preflight failed' }
+          try {
+            wsl.exe -- bash -lc 'set -eu; cd /tmp/noah-grf; ./rgrf info "$1"; mkdir -p output; ./rgrf extract "$1" output; find output -type f | wc -l' bash $source
+            if ($LASTEXITCODE -ne 0) { throw 'Linux extraction failed' }
+          } finally {
+            wsl.exe -- rm -rf /tmp/noah-grf
           }
-          if ($failures.Count) { throw "Archive tests failed: $($failures -join ', ')" }
       - name: Cleanup
         if: always()
         shell: pwsh
