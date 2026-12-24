@@ -65,7 +65,8 @@ jobs:
           rm -rf setup
           tools/rgrf info "$archive"
           mkdir output
-          tools/rgrf extract "$archive" output
+          tools/rgrf extract --help
+          tools/rgrf extract "$archive" output --on-collision rename
           find output -type f | wc -l
           python3 -c 'from pathlib import Path; from collections import Counter; print(Counter(p.suffix.lower() for p in Path("output").rglob("*") if p.is_file()))'
       - name: Cleanup
