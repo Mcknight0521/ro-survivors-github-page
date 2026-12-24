@@ -46,16 +46,31 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
           $files = @(Get-ChildItem $out -Recurse -File -Filter '*.grf')
           if (!$files.Count) { throw 'No GRF files extracted' }
+          $expected = @('data.grf','data0.grf','event.grf')
+          foreach ($name in $expected) {
+            if ($name -notin $files.Name) { throw "Missing archive: $name" }
+          }
           foreach ($f in $files) {
             $s = [IO.File]::OpenRead($f.FullName)
             try {
-              $b = New-Object byte[] 15
-              $n = $s.Read($b,0,15)
-              $magic = [Text.Encoding]::ASCII.GetString($b)
+              $b = New-Object byte[] 64
+              $n = $s.Read($b,0,64)
+              $magic = [Text.Encoding]::ASCII.GetString($b,0,15)
               Write-Output "$($f.Name) bytes=$($f.Length) header=$magic"
-              if ($n -ne 15 -or $magic -ne 'Master of Magic') { throw 'Unexpected GRF header' }
+              Write-Output "Header hex: $([Convert]::ToHexString($b))"
+              Write-Output "SHA256: $((Get-FileHash $f.FullName -Algorithm SHA256).Hash)"
+              if ($n -ne 64) { throw 'Truncated archive' }
+              if ($magic -eq 'Master of Magic') {
+                $offset = [BitConverter]::ToUInt32($b,30)
+                $version = [BitConverter]::ToUInt32($b,42)
+                Write-Output "Classic GRF candidate: tableOffset=$offset version=$version"
+                if (([long]$offset + 46) -ge $f.Length) { throw 'Index offset outside archive' }
+              } else {
+                Write-Output 'Non-classic header: index format not yet verified'
+              }
             } finally { $s.Dispose() }
           }
+          throw 'Diagnostic only: archive index validation remains pending'
       - name: Cleanup
         if: always()
         shell: pwsh
