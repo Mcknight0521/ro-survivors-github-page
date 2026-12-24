@@ -23,25 +23,20 @@ jobs:
           $tool = Get-ChildItem innounp-tool -Recurse -File | Where-Object Name -Match '^innounp.*\.exe$' | Select-Object -First 1
           if (!$tool) { throw 'Extractor executable not found' }
           "INNOUNP=$($tool.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Obtain GRF command line tool
+      - name: Obtain RustyGRF command line tool
         shell: pwsh
         run: |
           Set-Location $env:RUNNER_TEMP
-          curl.exe -fL --retry 2 -o grfeditor.zip https://github.com/Tokeiburu/GRFEditor/releases/download/v1.9.1.8/GRF.Editor.v1.9.1.8.zip
-          if ($LASTEXITCODE -ne 0) { throw 'GRF tool download failed' }
-          if ((Get-FileHash grfeditor.zip -Algorithm SHA256).Hash -ne 'f35490c0ae9ec0c6d265e216ed131b384ca6306198de98261ec0c8b90ef0e8f6') { throw 'GRF tool hash mismatch' }
-          Expand-Archive grfeditor.zip -DestinationPath grfeditor -Force
-          $cli = Get-ChildItem grfeditor -Recurse -File -Filter GrfCL.exe | Select-Object -First 1
-          if (!$cli) {
-            $dest = Join-Path $env:RUNNER_TEMP 'grfeditor/GrfCL.exe'
-            curl.exe -fL --retry 2 -o $dest https://raw.githubusercontent.com/Tokeiburu/GRFEditor/v1.9.1.8/GRFEditor/Files/GrfCL.exe
-            if ($LASTEXITCODE -ne 0) { throw 'GrfCL source release download failed' }
-            $cli = Get-Item $dest
-            if ($cli.Length -ne 697344) { throw 'Unexpected GrfCL binary length' }
-          }
-          "GRFCL=$($cli.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          & $cli.FullName -version -exit
-          if ($LASTEXITCODE -ne 0) { throw 'GRF tool preflight failed' }
+          curl.exe -fL --retry 2 -o rustygrf.tar.gz https://github.com/kxdrsrt/RustyGRF/releases/download/v0.2.3/rustygrf-cli-windows-x64.tar.gz
+          if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
+          if ((Get-FileHash rustygrf.tar.gz -Algorithm SHA256).Hash -ne '145c191b04f541563b4f52c6edf1bb0b28b95f6211880beb6754c0bf95069da0') { throw 'Hash mismatch' }
+          New-Item -ItemType Directory -Force rustygrf | Out-Null
+          tar.exe -xzf rustygrf.tar.gz -C rustygrf
+          $cli = Get-ChildItem rustygrf -Recurse -File -Filter rgrf.exe | Select-Object -First 1
+          if (!$cli) { throw 'rgrf missing' }
+          "RGRF=$($cli.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          & $cli.FullName --help
+          if ($LASTEXITCODE -ne 0) { throw 'Preflight failed' }
       - name: Download and verify original client
         shell: pwsh
         run: |
@@ -101,9 +96,10 @@ jobs:
             New-Item -ItemType Directory -Force $out | Out-Null
             try {
               Write-Output "=== $name ==="
-              $argsLine = '-exitOnExceptions true -open "' + $f.FullName + '" -info -extractGrf "' + $out + '" -exit'
-              $proc = Start-Process -FilePath $env:GRFCL -ArgumentList $argsLine -WindowStyle Normal -Wait -PassThru
-              $global:LASTEXITCODE = $proc.ExitCode
+              & $env:RGRF info $f.FullName
+              if ($LASTEXITCODE -ne 0) { throw 'Index read failed' }
+              & $env:RGRF extract $f.FullName $out
+              if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
               if ($LASTEXITCODE -ne 0) { throw "GrfCL exit $LASTEXITCODE" }
               $entries = @(Get-ChildItem $out -Recurse -File)
               if (!$entries.Count) { throw 'No extracted files' }
@@ -122,7 +118,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          foreach ($name in @('client.exe','setup','ro-client','innounp.zip','innounp-tool','grfeditor.zip','grfeditor')) {
+          foreach ($name in @('client.exe','setup','ro-client','innounp.zip','innounp-tool','rustygrf.tar.gz','rustygrf')) {
             $p = Join-Path $env:RUNNER_TEMP $name
             if (Test-Path $p) { Remove-Item $p -Recurse -Force }
           }
