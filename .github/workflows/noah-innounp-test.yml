@@ -198,6 +198,8 @@ jobs:
           deadline = time.monotonic() + 4.5*3600
           previews = root/'previews'
           previews.mkdir(exist_ok=True)
+          bundles = root/'bundles'
+          bundles.mkdir(exist_ok=True)
           for name in queue:
               if time.monotonic() >= deadline or shutil.disk_usage(root).free < 3*1024**3:
                   print('Stopping safely at resource budget',flush=True)
@@ -217,7 +219,19 @@ jobs:
                   row['status']='converted'
                   row['outputs']={p.name:{'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in dest.iterdir() if p.is_file()}
                   print('Converted',name,[(p.name,p.stat().st_size) for p in dest.iterdir() if p.is_file()],flush=True)
+                  import zipfile
+                  archive = bundles/(name+'.zip')
+                  with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=3) as z:
+                      for p in sorted(dest.rglob('*')):
+                          if p.is_file():
+                              z.write(p, 'maps/'+name+'/'+p.relative_to(dest).as_posix())
+                  with zipfile.ZipFile(archive) as z:
+                      assert z.testzip() is None
+                      for filename, info in row['outputs'].items():
+                          assert hashlib.sha256(z.read('maps/'+name+'/'+filename)).hexdigest()==info['sha256']
+                  row['archive_sha256']=hashlib.sha256(archive.read_bytes()).hexdigest()
               except Exception:
+                  (bundles/(name+'.zip')).unlink(missing_ok=True)
                   traceback.print_exc()
                   failures.append(name)
                   next(r for r in report if r['map']==name)['status']='failed'
@@ -227,6 +241,15 @@ jobs:
           print('Failed conversions:',failures)
           print('Batch summary:',Counter(r['status'] for r in report),flush=True)
           PY
+      - name: Preserve complete converted maps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: noah-complete-map-bundles
+          path: /tmp/noah/bundles/*.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
       - name: Preserve map preview images
         if: always()
         uses: actions/upload-artifact@v4
