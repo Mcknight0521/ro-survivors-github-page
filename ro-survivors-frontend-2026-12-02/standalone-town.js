@@ -85,6 +85,7 @@ function fitMobileChat(town, chat) {
 }
 
 function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
+  const harbor = lobby.map.name === noah.TOWN_MAP;
   const root = document.createElement("div");
   root.id = "south-gate-town";
   root.lang = "zh-Hant";
@@ -103,9 +104,9 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     </div>
     <div class="town-quick-actions"><button class="ro-btn" id="town-quick" type="button" hidden>快速組隊</button></div>
     <div class="town-actions"><button class="ro-btn" id="town-character" type="button" aria-keyshortcuts="C">人物 <kbd class="desktop-only">C</kbd></button><button class="ro-btn" id="town-friends" type="button">好友</button><button class="ro-btn" id="town-exit" type="button">離開<span class="town-long">廣場</span></button></div>
-    <aside class="town-minimap ro-window" aria-label="南門活動範圍小地圖">
-      <div class="ro-title" id="town-count" title="在線包含南門與組隊出團的連線玩家"><span>在線 <span id="town-online">—</span></span><span class="town-divider"> / </span><span>南門 <span id="town-local">—</span> 人</span></div>
-      <div class="town-minimap-image"><img src="assets/maps/prt_fild08/minimap.png" alt="普隆德拉南門地圖" draggable="false"><span class="town-map-bounds"></span><i class="town-map-self"></i></div>
+    <aside class="town-minimap ro-window" aria-label="${harbor?"晨港城":"南門"}活動範圍小地圖">
+      <div class="ro-title" id="town-count" title="在線包含${harbor?"晨港城":"南門"}與組隊出團的連線玩家"><span>在線 <span id="town-online">—</span></span><span class="town-divider"> / </span><span>${harbor?"城內":"南門"} <span id="town-local">—</span> 人</span></div>
+      <div class="town-minimap-image"><img src="${harbor?lobby.map.minimap:"assets/maps/prt_fild08/minimap.png"}" alt="${harbor?"晨港城":"普隆德拉南門"}地圖" draggable="false"><span class="town-map-bounds"></span><i class="town-map-self"></i></div>
       <span id="town-coordinates" class="town-coordinates"></span>
     </aside>`;
   document.getElementById("lobby-ui").append(root);
@@ -194,7 +195,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   if(noahRoute){
     ui.root.querySelector(".town-heading .ro-title").textContent="晨港城｜諾亞開發版";
     ui.root.querySelector(".town-place-body strong").textContent="共享主城 · 南門接續翠野";
-    const image=ui.root.querySelector(".town-minimap-image img");image.src=lobby.map.minimap;image.alt="晨港城原創測試地形";
+    ui.root.querySelector("#town-exit").textContent="返回選角";
   }
   rooms = createTownRooms({lobby,root:ui.root,identity:whisperIdentity,name,
     stop:()=>{lobby.keys.clear();lobby.movePath=null;},notify:text=>chatUI.system(text)});
@@ -246,7 +247,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     if (!disposed && quickEnded) chatUI.system("快速組隊的戰鬥結束，隊伍已解散。想再出發可以再次快速組隊。");
     else if (!disposed && controller?.room && party.resume) chatUI.system("戰鬥結束，隊伍仍保留。全員準備後，隊長可以再次出發；不想繼續可在組隊視窗離開隊伍。");
   }).catch(error => { party.resume?.close(); console.warn("[party] Could not mount", error.name); }) : Promise.resolve();
-  chatUI.system("歡迎來到南門入口廣場。請在小地圖標示的範圍內活動。");
+  chatUI.system(noahRoute?"歡迎來到晨港城。沿中央大道向南走，穿過金色城門就能抵達翠野。":"歡迎來到南門入口廣場。請在小地圖標示的範圍內活動。");
   const makeMotion = () => {
     const p = lobby.player;
     const base = { x: p.x, y: p.y, at: Date.now(), seq, f: encodeFacing(p) };

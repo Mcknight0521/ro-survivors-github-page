@@ -20,7 +20,7 @@ test("plain URL exposes city in the existing title, roster and plaza",()=>{
     noah.labelEntrances(root,active);
     assert.ok(Object.values(buttons).every(b=>b.textContent.includes(active?"晨港城":"南門")));
  }
- assert.ok(main.includes("Gt.ready(() => startGuest(false))"));
+ assert.ok(main.includes("Gt.ready(() => startGuest(offline && noah.routeEnabled()))"));
  assert.ok(main.includes("Gt.menu(); startGuest(true)"));
  assert.ok(html.includes('href="./noah-route.js"'));
 });
@@ -80,4 +80,28 @@ test("old pending expedition is left intact by the native solo adapter",async()=
  await new Function("noah","qe",`const W=null,standalonePartyLaunch=null,southGateSoloLaunching=false,st=()=>({id:"A"}),Ah=()=>({stage:"prontera"});
  `+code+';return startNoahSolo("A",()=>{});')(noah,title=>messages.push(title));
  assert.deepEqual(messages,["諾亞測試路線"]);
+});
+
+test("standard Play, auto-account entry, direct town and fallback select the intended map",()=>{
+ const fn=main.slice(main.indexOf("function jc(town="),main.indexOf("// Reuse the title track"));
+ for (const [enabled,standalone,explicit,expectTown] of [[true,true,false,true],[true,true,true,true],[false,true,false,false],[false,true,true,true],[true,false,false,false]]) {
+   const calls=[];
+   new Function("noah","isStandaloneGame","calls","explicit",`
+     const Mg=()=>false,Gt={menu(){}},H={unlock(){}},E3=()=>{},window={setTimeout(){}},playEntryMusic=()=>{};
+     const os=id=>calls.push(["plaza",id]),enterStandaloneSouthGate=id=>calls.push(["town",id]);
+     const jA=(choose,options)=>{calls.push(options.town);choose({id:"guest"});};
+     `+fn+";jc(explicit);")({routeEnabled:()=>enabled},()=>standalone,calls,explicit);
+   assert.deepEqual(calls,[expectTown,[expectTown?"town":"plaza","guest"]]);
+ }
+ assert.match(source("cloud-save.js"),/function enterCharacters\(\)[\s\S]*?startFromAccount\(playButton\)/);
+});
+test("non-roster returns respect harbor, unavailable characters and reload guards",async()=>{
+ const fn=main.slice(main.indexOf("async function os(a)"),main.indexOf('const t=document.querySelector("#loading .loading-text")',main.indexOf("async function os(a)")));
+ for(const [enabled,valid,reload,expected] of [[true,true,false,"harbor"],[true,false,false,"roster"],[true,true,true,undefined],[false,true,false,"legacy"]]){
+   const result=await new Function("noah","valid","reload",`
+   const W=null,ce=null,Db=()=>false,st=()=>valid,jc=()=>"roster",PR=async()=>reload;
+   const isStandaloneGame=()=>true,enterStandaloneSouthGate=()=>"harbor";
+   `+fn+'return "legacy";} return os("case");')({routeEnabled:()=>enabled},valid,reload);
+   assert.equal(result,expected);
+ }
 });

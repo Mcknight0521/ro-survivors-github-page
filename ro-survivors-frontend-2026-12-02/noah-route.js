@@ -4,7 +4,7 @@ export const ROUTE_VERSION = "noah-route-v0.1";
 export const FIELD_MAP = "noah_meadow_v1";
 export const STAGE = "prontera"; // existing first-field combat data, not the map.
 export const TOWN_MAP = "noah_harbor_v1";
-// Only the town entry uses this default. The ordinary Play action is unchanged.
+// All standard standalone entry points use the harbor. ?noah=0 restores the legacy plaza.
 export const routeEnabled = (search=location.search) => new URLSearchParams(search).get("noah") !== "0";
 export function townConfig(config) {
   const room = config.room + "-noah-route-v1";
