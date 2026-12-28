@@ -20,7 +20,7 @@ test("plain URL exposes city in the existing title, roster and plaza",()=>{
     noah.labelEntrances(root,active);
     assert.ok(Object.values(buttons).every(b=>b.textContent.includes(active?"晨港城":"南門")));
  }
- assert.ok(main.includes("Gt.ready(() => startGuest(false))"));
+ assert.ok(main.includes("Gt.ready(() => startGuest(offline && noah.routeEnabled()))"));
  assert.ok(main.includes("Gt.menu(); startGuest(true)"));
  assert.ok(html.includes('href="./noah-route.js"'));
 });

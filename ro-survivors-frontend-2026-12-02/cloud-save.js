@@ -90,6 +90,7 @@ const copy = {
   confirmPassword: ["Repite la contraseña", "Confirm password", "再次輸入密碼", "Confirme a senha", "パスワードを再入力"],
   backToLogin: ["Volver al inicio de sesión", "Back to sign in", "返回登入", "Voltar para o login", "ログインに戻る"],
   playGame: ["Jugar", "Start playing", "開始遊玩", "Jogar", "ゲーム開始"],
+  enterHarbor: ["Puerto del Alba", "Enter Dawnharbor", "進入晨港城", "Porto da Alvorada", "晨港城に入る"],
   enterTown: ["Grupo y chat en la Puerta Sur", "South Gate party chat", "南門組隊聊天", "Grupo e chat no Portão Sul", "南門でパーティーチャット"],
   rememberAccount: ["Recordar cuenta", "Remember account", "記住帳號", "Lembrar conta", "アカウントを記憶"],
   forgotPassword: ["Olvidé mi contraseña", "Forgot password", "忘記密碼", "Esqueci minha senha", "パスワードを忘れた場合"],
@@ -510,7 +511,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         actions.classList.add("cloud-signed-in-actions");
         const disabled = !canStartGame() || !playButton.classList.contains("ready");
         action("playGame", () => startFromAccount(playButton), {primary: true, disabled: disabled || playButton.disabled});
-        action("enterTown", () => startFromAccount(townButton), {disabled: disabled || townButton.disabled});
+        action(new URLSearchParams(location.search).get("noah")==="0"?"enterTown":"enterHarbor", () => startFromAccount(townButton), {disabled: disabled || townButton.disabled});
       }
       action("title", openAccount);
       action("signOut", () => run(signOut));
