@@ -1,0 +1,20 @@
+✔ original native town collision: both gate and return have connected straight path (16.209462ms)
+✔ paired reciprocal gate destinations (0.99604ms)
+✔ town arrival + exit walkable, route connected (4.562255ms)
+✔ town no spawn bounce, blocked transition and retry (0.210652ms)
+✔ town landing is oriented, cancels stale path (1.219451ms)
+✔ town blocked landing fails rather than changing player (0.597217ms)
+✔ field arrival + exit walkable, route connected (2.227267ms)
+✔ field no spawn bounce, blocked transition and retry (0.096524ms)
+✔ field landing is oriented, cancels stale path (0.730535ms)
+✔ field blocked landing fails rather than changing player (0.698998ms)
+✔ dedicated party service never defaults to production (0.410069ms)
+✔ original map buffer shape and cell mask consistency (13.427711ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 188.117206
