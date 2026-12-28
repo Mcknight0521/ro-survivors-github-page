@@ -95,12 +95,21 @@ try {
  assert.equal((await state()).id,first.id);assert.equal((await state()).attempts,2);
  console.log("RELOAD_FAILURE_RETRY",await state());await screenshot("07-retry");
  await click("#town-exit");await wait(atRoster);
- const storage=await context.storageState({indexedDB:true});await context.close();
- // Actual touch input in a separate guest browser context with a copied test save.
- await makePage({hasTouch:true,isMobile:true,viewport:{width:900,height:700},deviceScaleFactor:1,storageState:storage});
+ await context.close();
+ // New throwaway mobile guest. No cross-context export/import: the native
+ // out-of-line IndexedDB store cannot be round-tripped by Playwright.
+ await makePage({hasTouch:true,isMobile:true,viewport:{width:900,height:700},deviceScaleFactor:1});
  await titleToRoster();assert.equal((await state()).attempts,0);
- await slot("SecondQA").tap();await wait(atTown);
- assert.equal((await state()).id,second.id);assert.equal((await state()).attempts,1);
+ await page.locator("#btn-create").tap();
+ await page.locator("#cc-name").fill("TouchQA");
+ await page.locator("#cc-ok").tap();
+ await wait(atRoster);await slot("TouchQA").waitFor();
+ const touchChar=(await roster()).find(c=>c.name==="TouchQA");
+ assert.ok(touchChar?.id);assert.equal((await state()).attempts,0);
+ await titleToRoster();assert.equal((await state()).attempts,0);
+ assert.equal((await roster()).find(c=>c.name==="TouchQA").id,touchChar.id);
+ await slot("TouchQA").tap();await wait(atTown);
+ assert.equal((await state()).id,touchChar.id);assert.equal((await state()).attempts,1);
  console.log("DIRECT_TOUCH",await state());await screenshot("08-touch");
  console.log("PASS direct entry, management safety, double click, actual movement, return, persistence, failure retry, touch");
 } catch(e) {
