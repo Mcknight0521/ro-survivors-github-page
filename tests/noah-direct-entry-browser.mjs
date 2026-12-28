@@ -95,7 +95,7 @@ try {
  assert.equal((await state()).id,first.id);assert.equal((await state()).attempts,2);
  console.log("RELOAD_FAILURE_RETRY",await state());await screenshot("07-retry");
  await click("#town-exit");await wait(atRoster);
- const storage=await context.storageState();await context.close();
+ const storage=await context.storageState({indexedDB:true});await context.close();
  // Actual touch input in a separate guest browser context with a copied test save.
  await makePage({hasTouch:true,isMobile:true,viewport:{width:900,height:700},deviceScaleFactor:1,storageState:storage});
  await titleToRoster();assert.equal((await state()).attempts,0);
