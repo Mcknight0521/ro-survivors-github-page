@@ -1,0 +1,27 @@
+name: Noah direct entry check
+on:
+  push:
+    branches: [noah-direct-entry-check]
+permissions:
+  contents: read
+jobs:
+  route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/noah-*.test.mjs
+      - run: node tests/noah-direct-entry-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: noah-direct-entry-evidence
+          path: qa-screenshots/
+          if-no-files-found: ignore
+          retention-days: 7
