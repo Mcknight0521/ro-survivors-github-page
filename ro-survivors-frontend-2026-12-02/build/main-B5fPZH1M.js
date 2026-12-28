@@ -1,3 +1,4 @@
+import * as noah from "../noah-route.js";
 import { MAYA_WORLD_LOOT } from "../standalone-world-boss-protocol.js";
 import { SKILL_TEST, practiceStage, practiceBattle, openPractice, mountPractice } from "../standalone-skill-test.js";
 import { extendStealth, buffKey, effectiveBuff, visibleBuffs } from "../standalone-stealth.js";
@@ -2666,7 +2667,7 @@ advancedWard:{color:0xffeab0,text:value=>glastText(`-${ca(value)} damage taken`,
     const glastRoute = this.glastStory?.snapshotRoute();
     const marionetteLeft = Math.max(0, (this.marionetteReadyAt ?? 0) - this.time);
     const silenceLeft = Math.max(0,(this.buffs.get("silence")?.until ?? 0) - this.time);
-    const e=this.state==="levelup"?this.hand:null,t=!!e&&"chest"in e&&(!!this.openingChest||this.bankOpen),s=!!e&&"level"in e&&this.pendingLevelUps>0,n=this.openingChest&&!t?1:0,o=t?this.openingChest:null,i=this.charExp;return{v:1,savedAt:Date.now(),stage:this.stageId,...glastRoute?{glastRoute}:{},...silenceLeft?{silenceLeft}:{},...captureClockCardTimers(this),...captureXmasCardState(this),...this.stageId===CLOCK_TOWER_ID?captureTimeStop(this):{},...marionetteLeft?{marionetteLeft}:{},...this.stageId==="pyramid"?{pyramidPlayer:capturePyramidPlayer(this)}:{},...this.stageId==="pyramid"&&this.dotSeen?{pyramidDotSeen:true}:{},...this.closeAt>=0?{closeAt:this.closeAt}:{},gate:this.gate?{open:this.gate.open,crossed:this.gate.crossed}:void 0,difficulty:{...this.difficulty},time:this.time,level:this.level,exp:this.exp,expNext:this.expNext,pendingLevelUps:this.pendingLevelUps,...this.autoPick?{autoPick:1}:{},...this.skillDeityPending?{skillDeityPending:1}:{},...this.autoChest?{autoChest:1}:{},...this.autoDeity?{autoDeity:1}:{},...this.bankedChests.length?{banked:[...this.bankedChests]}:{},hp:this.hp,zeny:this.zeny+(n?this.openingCost:0),kills:this.kills,bossKills:this.bossKills,mvpsKilled:[...this.mvpsKilled],killsBy:[...this.killsBy],perks:{left:{...this.perksLeft},banished:[...this.banished],focused:[...this.focused],banishedItems:[...this.banishedItems],focusedItems:[...this.focusedItems],upBanned:[...this.upBanned].map(([r,l])=>[r,[...l]])},dmgLog:[...this.dmgLog].map(([r,l])=>[r,[...l]]),dmgSince:[...this.dmgSince],dmgMax:[...this.dmgMax],chestsOpened:this.chestsOpened-n,revivesUsed:this.revivesUsed,nextBoss:this.nextBoss,...this.stageId===BIOLAB_ID?{biolabBossCount:this.script.bosses.length,biolabMap:this.script.map}:{},...this.hostLag>0?{hostLag:this.hostLag}:{},mvpUntil:this.mvpUntil,...this.script.mvpTime?{mvpTime:this.script.mvpTime}:{},nextEliteAt:this.nextEliteAt,player:{x:this.player.x,y:this.player.y},charExp:{base:i.base,job:i.job,level:i.level,exp:i.exp},weapons:this.weapons.map(r=>r.saveState()),slots:[...this.slots],passives:[...this.passives],passiveRank:[...this.passiveRank],runItems:[...this.runItems.slots].map(([r,l])=>[r,{...l,vals:[...l.vals]}]),runLoot:[...this.runLoot],mobLoot:this.mobLoot,runCards:[...this.runCards],runEggs:[...this.runEggs],...this.runJewels.length?{runJewels:[...this.runJewels]}:{},...this.localStageLoot&&this.script.season?{runBalls:[...this.runBalls]}:{},...this.localStageLoot&&this.rareId?{festivalRare:{at:this.script.bosses.find(b=>b.id===this.rareId).t,position:this.rareAt}}:{},disc:[this.discSum,this.discKills],...this.dropCap?{drops:{cap:this.dropCap,by:[...this.dropsBy],cards:this.mysteryCards,boss:[...this.bossDrops],...this.dropSeed!==null?{seed:this.dropSeed,idx:[...this.dropsIdx]}:{}}}:{},bosses:this.bosses.filter(r=>!r.dead).map(r=>({id:r.def.id,hp:r.hp,maxHp:r.maxHp,x:r.x,y:r.y,...captureBossFury(this,r),...this.stageId==="pyramid"?{combat:capturePyramidCombat(this,r,pyramidStateAdapters)}:{}})),...this.stageId==="pyramid"&&this.t3?{pyramidModifiers:capturePyramidModifiers(this,pyramidStateAdapters)}:{},...t||s?{hand:e}:{},pickups:this.pickups.flatMap(r=>{
+    const e=this.state==="levelup"?this.hand:null,t=!!e&&"chest"in e&&(!!this.openingChest||this.bankOpen),s=!!e&&"level"in e&&this.pendingLevelUps>0,n=this.openingChest&&!t?1:0,o=t?this.openingChest:null,i=this.charExp;return{v:1,savedAt:Date.now(),stage:this.stageId,...this.noahRoute?{noahRouteVersion:noah.ROUTE_VERSION}:{},...glastRoute?{glastRoute}:{},...silenceLeft?{silenceLeft}:{},...captureClockCardTimers(this),...captureXmasCardState(this),...this.stageId===CLOCK_TOWER_ID?captureTimeStop(this):{},...marionetteLeft?{marionetteLeft}:{},...this.stageId==="pyramid"?{pyramidPlayer:capturePyramidPlayer(this)}:{},...this.stageId==="pyramid"&&this.dotSeen?{pyramidDotSeen:true}:{},...this.closeAt>=0?{closeAt:this.closeAt}:{},gate:this.gate?{open:this.gate.open,crossed:this.gate.crossed}:void 0,difficulty:{...this.difficulty},time:this.time,level:this.level,exp:this.exp,expNext:this.expNext,pendingLevelUps:this.pendingLevelUps,...this.autoPick?{autoPick:1}:{},...this.skillDeityPending?{skillDeityPending:1}:{},...this.autoChest?{autoChest:1}:{},...this.autoDeity?{autoDeity:1}:{},...this.bankedChests.length?{banked:[...this.bankedChests]}:{},hp:this.hp,zeny:this.zeny+(n?this.openingCost:0),kills:this.kills,bossKills:this.bossKills,mvpsKilled:[...this.mvpsKilled],killsBy:[...this.killsBy],perks:{left:{...this.perksLeft},banished:[...this.banished],focused:[...this.focused],banishedItems:[...this.banishedItems],focusedItems:[...this.focusedItems],upBanned:[...this.upBanned].map(([r,l])=>[r,[...l]])},dmgLog:[...this.dmgLog].map(([r,l])=>[r,[...l]]),dmgSince:[...this.dmgSince],dmgMax:[...this.dmgMax],chestsOpened:this.chestsOpened-n,revivesUsed:this.revivesUsed,nextBoss:this.nextBoss,...this.stageId===BIOLAB_ID?{biolabBossCount:this.script.bosses.length,biolabMap:this.script.map}:{},...this.hostLag>0?{hostLag:this.hostLag}:{},mvpUntil:this.mvpUntil,...this.script.mvpTime?{mvpTime:this.script.mvpTime}:{},nextEliteAt:this.nextEliteAt,player:{x:this.player.x,y:this.player.y},charExp:{base:i.base,job:i.job,level:i.level,exp:i.exp},weapons:this.weapons.map(r=>r.saveState()),slots:[...this.slots],passives:[...this.passives],passiveRank:[...this.passiveRank],runItems:[...this.runItems.slots].map(([r,l])=>[r,{...l,vals:[...l.vals]}]),runLoot:[...this.runLoot],mobLoot:this.mobLoot,runCards:[...this.runCards],runEggs:[...this.runEggs],...this.runJewels.length?{runJewels:[...this.runJewels]}:{},...this.localStageLoot&&this.script.season?{runBalls:[...this.runBalls]}:{},...this.localStageLoot&&this.rareId?{festivalRare:{at:this.script.bosses.find(b=>b.id===this.rareId).t,position:this.rareAt}}:{},disc:[this.discSum,this.discKills],...this.dropCap?{drops:{cap:this.dropCap,by:[...this.dropsBy],cards:this.mysteryCards,boss:[...this.bossDrops],...this.dropSeed!==null?{seed:this.dropSeed,idx:[...this.dropsIdx]}:{}}}:{},bosses:this.bosses.filter(r=>!r.dead).map(r=>({id:r.def.id,hp:r.hp,maxHp:r.maxHp,x:r.x,y:r.y,...captureBossFury(this,r),...this.stageId==="pyramid"?{combat:capturePyramidCombat(this,r,pyramidStateAdapters)}:{}})),...this.stageId==="pyramid"&&this.t3?{pyramidModifiers:capturePyramidModifiers(this,pyramidStateAdapters)}:{},...t||s?{hand:e}:{},pickups:this.pickups.flatMap(r=>{
     if(r.dead||r===o)return [];
     const resource=capturePyramidResource(this,r);if(resource)return [resource];
     const jewel=this.localStageLoot&&r.kind==="drop"&&r.value===2?r.jewel:null;
@@ -3314,7 +3315,7 @@ As("opt-defaults").classList.toggle("hidden",!LA[ki].length),As("opt-install").c
         <div>${d("Monstruos")}: <b>${$.totalKills}</b></div><div>${d("Tiempo jugado")}: <b>${L}</b></div></div>`,k.querySelector(".n").textContent=x.name}else k.innerHTML=d("Slot vacío. Pulsa <b>Crear</b> para hacer un personaje nuevo.");
     vendor.textContent = d("Vendedor de minerales");
     vendor.disabled = !x || !!s;
-    Ve("btn-town").classList.toggle("hidden",!!options.town),Ve("btn-play").textContent=options.town?"進入南門組隊聊天":d("Jugar"),Ve("btn-pvp-build").disabled=!x||!!s,Ve("btn-town").disabled=!x||!!s,Ve("btn-play").disabled=!x||!!s,Ve("btn-delete").disabled=!x||!!s,Ve("btn-create").disabled=!!x||!!s,Ve("btn-rename").disabled=!x||!!s,Ve("btn-sort").disabled=p.length<2||!!s;const M=Ve("btn-move");M.disabled=!x&&!s,M.textContent=s?d("Cancelar"):d("Mover")},i=()=>js().find(p=>p.slot===e),r=(p,b="",v="")=>{const x=document.createElement("b");x.textContent=p.name;const k=document.createElement("b");k.textContent=b,qe(d("Cambiar de nombre"),`<p>${p.rename?d("El nombre {who} ya lo usa otro jugador. Elige otro para seguir con este personaje.",{who:x.outerHTML}):d("Escribe el nombre nuevo de {who}.",{who:x.outerHTML})}</p><label class="field">${d("Nombre")} <input id="rename-input" maxlength="16" autocomplete="off" spellcheck="false" /></label>${b?`<p>${k.outerHTML}</p>`:""}`,[{label:d("Cancelar")},{label:d("Cambiar"),primary:!0,run:()=>void l(p,Ve("rename-input").value)}]);const M=document.getElementById("rename-input");M&&(M.value=v||(p.rename?"":p.name)),setTimeout(()=>M==null?void 0:M.select(),50)},l=async(p,b)=>{const v=b.trim();if(v===p.name&&!p.rename)return;const x=Mb(v,p.id);if(x)return r(p,x,v);try{await iT(p.id,v)}catch(k){return r(p,k.message,v)}p.name=v,delete p.rename,io(p),o()},c=()=>{const p=i();if(!(!p||s)){if(p.rename)return r(p);m(),ve("charselect"),a(p)}},u=()=>{i()||s||(m(),ve("charselect"),aG(e,p=>{if(p){const b=js().reduce((v,x)=>v|1<<x.slot,0);b&1<<p.slot&&(p.slot=uC(b))}p&&p.slot>=0&&(p.dev?H7(p):io(p)),jA(a,options)}))},h=p=>{p.key==="Enter"&&gi("charselect")&&!p.target?.closest?.("#save-transfer-actions button, #btn-vendor")&&document.getElementById("options").classList.contains("hidden")&&document.getElementById("npc-dialog").classList.contains("hidden")&&c()};
+    Ve("btn-town").classList.toggle("hidden",!!options.town),Ve("btn-play").textContent=options.town?(noah.routeEnabled()?"進入晨港城":"進入南門組隊聊天"):d("Jugar"),Ve("btn-pvp-build").disabled=!x||!!s,Ve("btn-town").disabled=!x||!!s,Ve("btn-play").disabled=!x||!!s,Ve("btn-delete").disabled=!x||!!s,Ve("btn-create").disabled=!!x||!!s,Ve("btn-rename").disabled=!x||!!s,Ve("btn-sort").disabled=p.length<2||!!s;const M=Ve("btn-move");M.disabled=!x&&!s,M.textContent=s?d("Cancelar"):d("Mover")},i=()=>js().find(p=>p.slot===e),r=(p,b="",v="")=>{const x=document.createElement("b");x.textContent=p.name;const k=document.createElement("b");k.textContent=b,qe(d("Cambiar de nombre"),`<p>${p.rename?d("El nombre {who} ya lo usa otro jugador. Elige otro para seguir con este personaje.",{who:x.outerHTML}):d("Escribe el nombre nuevo de {who}.",{who:x.outerHTML})}</p><label class="field">${d("Nombre")} <input id="rename-input" maxlength="16" autocomplete="off" spellcheck="false" /></label>${b?`<p>${k.outerHTML}</p>`:""}`,[{label:d("Cancelar")},{label:d("Cambiar"),primary:!0,run:()=>void l(p,Ve("rename-input").value)}]);const M=document.getElementById("rename-input");M&&(M.value=v||(p.rename?"":p.name)),setTimeout(()=>M==null?void 0:M.select(),50)},l=async(p,b)=>{const v=b.trim();if(v===p.name&&!p.rename)return;const x=Mb(v,p.id);if(x)return r(p,x,v);try{await iT(p.id,v)}catch(k){return r(p,k.message,v)}p.name=v,delete p.rename,io(p),o()},c=()=>{const p=i();if(!(!p||s)){if(p.rename)return r(p);m(),ve("charselect"),a(p)}},u=()=>{i()||s||(m(),ve("charselect"),aG(e,p=>{if(p){const b=js().reduce((v,x)=>v|1<<x.slot,0);b&1<<p.slot&&(p.slot=uC(b))}p&&p.slot>=0&&(p.dev?H7(p):io(p)),jA(a,options)}))},h=p=>{p.key==="Enter"&&gi("charselect")&&!p.target?.closest?.("#save-transfer-actions button, #btn-vendor")&&document.getElementById("options").classList.contains("hidden")&&document.getElementById("npc-dialog").classList.contains("hidden")&&c()};
   const refreshImportedSave=()=>{
     const first=js().sort((left,right)=>left.slot-right.slot)[0];
     e=first?.slot??0;
@@ -9360,6 +9361,42 @@ async function loadStandalonePartyBattle(launch){
   if(room.mode==="pvp")await W.world3d.whenReady();
 }
 
+let noahSoloStarting = false;
+async function startNoahSolo(characterId,onBack){
+  if(noahSoloStarting||southGateSoloLaunching||W||standalonePartyLaunch)return;
+  const current=st(characterId),saved=Ah(characterId);
+  if(!current)return;
+  if(saved&&saved.noahRouteVersion!==noah.ROUTE_VERSION){
+    qe("諾亞測試路線","仍有舊版未結算遠征；請先以原有入口繼續或結算，不會覆寫。",[{label:"確定",primary:true}]);return;
+  }
+  noahSoloStarting=true;southGateSoloLaunching=true;
+  try{
+    Ws();await Zi(current,saved??undefined,saved?.difficulty??Nr(),noah.STAGE);
+    if(!W||Ht?.id!==characterId||!W.noahRoute)throw Error("Noah field failed");
+    W.southGateReturn=()=>enterStandaloneSouthGate(characterId,onBack,{noahArrival:true});
+  }catch(error){cl();await enterStandaloneSouthGate(characterId,onBack,{noahArrival:true});
+    qe("諾亞測試路線","無法載入野外，已返回主城。",[{label:"確定",primary:true}]);console.error(error);
+  }finally{noahSoloStarting=false;southGateSoloLaunching=false;}
+}
+function installNoahReturn(game){
+  const latch=noah.gateLatch("field",ta);
+  const hint=noah.showRouteHint(document.body,"field");
+  const tick=game.tick.bind(game);
+  game.tick=(...args)=>{
+    const result=tick(...args);
+    if(W===game&&latch.poll(game.player,game.state==="playing"&&!game.player.dead&&!Js&&!game.world3d.loading)){
+      queueMicrotask(()=>{
+        if(W!==game||Js||game.player.dead||game.state!=="playing"){latch.release();return;}
+        game.noahGateReturn=true;
+        // Existing retreat settlement uses real collected loot and EXP. Never
+        // call the reward writer independently or manufacture a victory.
+        Pc(false,true);
+      });
+    }
+    return result;
+  };
+  game.cleanup.push(()=>hint.destroy());
+}
 let southGateOpening = false;
 let standalonePartyLaunch = null;
 // A party kept together after its battle, waiting for the south gate to pick it up.
@@ -9429,6 +9466,7 @@ function abandonStandalonePartyPendingRun(characterId) {
 }
 function canStartStandaloneParty(characterId, trip, mode="coop", rules="fair") {
   const character = st(characterId);
+  if(ce?.map?.name===noah.TOWN_MAP&&(mode!=="coop"||trip?.stage!==noah.STAGE))return "諾亞測試版目前只開放首張私人野外。";
   if (!character || character.dev || characterId === "dev") return "請使用一般角色加入隊伍。";
   if (!validatePartyTrip(trip)) return "這個地圖或難度目前不開放組隊。";
   if(mode==="pvp"&&["character","duel"].includes(rules))return null;
@@ -9505,7 +9543,7 @@ async function startStandaloneParty(characterId, client, room, onBack, fromPlaza
   if (blocked || standalonePartyLaunch) { client.close(); qe("組隊", blocked || "已在戰鬥中。", [{label:"確定",primary:true}]); return; }
   const original=st(characterId),resuming=room.mode==="pvp"&&room.pvp?.startAt!==null&&room.pvp?.serverNow>=room.pvp?.startAt;
   const build=room.mode==="pvp"&&!pvpCharacterBattle(room)?(resuming?standalonePvpBuilds.memory(pvpJob(original)).last?.build:null)??standalonePvpBuilds.current(pvpJob(original)):null;
-  const launch = {client, room, build, characterId, resuming, started:false, configuring:false, run:room.run, fromPlaza, onReturn:()=>fromPlaza?os(characterId):enterStandaloneSouthGate(characterId,onBack)};
+  const launch = {client, room, build, characterId, resuming, noahRoute:!fromPlaza&&ce?.map?.name===noah.TOWN_MAP&&room.mode==="coop"&&room.trip.stage===noah.STAGE, started:false, configuring:false, run:room.run, fromPlaza, onReturn:()=>fromPlaza?os(characterId):enterStandaloneSouthGate(characterId,onBack,{noahArrival:launch.noahRoute})};
   standalonePartyLaunch = launch;
   try {
     if(pvpCharacterBattle(room)){
@@ -9623,6 +9661,7 @@ function loadSouthGateModule() {
   return townModule;
 }
 async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
+  const noahTown = !options.quickTrip && (options.noahArrival ?? noah.routeEnabled());
   const kept = standalonePartyResume; standalonePartyResume = null;
   const resume = kept?.characterId === characterId ? kept.client : (kept?.client.close(), null);
   if (southGateOpening || !isStandaloneGame()) { resume?.close(); return; }
@@ -9635,12 +9674,12 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
     H.unlock();
     if (W) cl();
     Ws();
-    document.querySelector("#loading .loading-text").textContent = "正在前往普隆德拉南門…";
+    document.querySelector("#loading .loading-text").textContent = noahTown ? "正在前往晨港城…" : "正在前往普隆德拉南門…";
     gt("loading");
     re.releaseScene(["prt_fild08"]);
     const pet = Zn(character);
     const [source, parts, , specialDungeonParts, { prepareSouthGateMap, mountSouthGateTown, townArrivalPoint, createPostman }] = await Promise.all([
-      re.loadMap("prt_fild08"), Ta(Cn(character), characterSpriteLook(character), Qs(character)),
+      noahTown ? Promise.resolve(noah.makeMap("town")) : re.loadMap("prt_fild08"), Ta(Cn(character), characterSpriteLook(character), Qs(character)),
       re.loadSheets(["npc_knight",...SOUTH_GATE_SERVICE_SHEETS,...(pet ? [Wo(oo(pet))] : [])]),
       Ta(eV,aV,sV).catch(() => null),
       loadSouthGateModule(),
@@ -9648,9 +9687,10 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
     const { map, area } = prepareSouthGateMap(source, ta, dt);
     Gt.hide();
     const lobby = ce = new mU(map, { ...Oc(character), speed: area.speed / pm }, parts, character.name, Es);
-    const spawn = townArrivalPoint(area);
+    const spawn = noahTown&&options.noahArrival ? noah.entry("town",ta) : townArrivalPoint(area);
     lobby.player.x = spawn.x;
     lobby.player.y = spawn.y;
+    if(noahTown&&options.noahArrival)noah.placeActor(lobby,"town",area,ta);
     lobby.setPet(pet && oo(pet));
     lobby.inPlaza = (x, y) => area.clamp(x, y);
     pc = characterId;
@@ -9691,6 +9731,7 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
         onSolo:canLaunch=>openSouthGateExpedition(characterId,onBack,canLaunch),
       },
       party: {
+        configLoader: noahTown ? noah.partyLoader() : undefined,
         profile: (mode,rules="fair") => { const saved=st(characterId),current=mode==="pvp"&&!["character","duel"].includes(rules)?standalonePvpBuilds.character(saved,standalonePvpBuilds.current(pvpJob(saved))):saved.job==="novice"&&!(mode==="pvp"&&["character","duel"].includes(rules))?{...saved,job:"swordsman"}:saved; return {name:current.name,look:Yf(current)}; },
         pvpBuild:{open:callbacks=>openStandalonePvpBuild(characterId,callbacks),summary:()=>{const saved=st(characterId),build=standalonePvpBuilds.current(pvpJob(saved));return `屬性剩餘 ${_r(99,build.stats)} / ${$o(99)} 點；${ao(build.job).map(job=>`${La(_e(job),"m")}技能剩餘 ${UP(build.job,Wi(build.job),build.talents,job)} 點`).join("、")}`;}},
         showDialog: qe, hideDialog: () => ve("npc-dialog"),
@@ -9713,12 +9754,13 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
       inspect: { profile: () => { const saved=st(characterId); return saved?WA(saved):null; }, show: (name,look,profile) => QG(name,look,profile), close: () => Ru() },
       onCharacter: () => A3(characterId),
       onExit: leave,
+      noahRoute: noahTown ? {onSolo:()=>startNoahSolo(characterId,onBack)} : null,
       quick: options.quickTrip ?? null,
     });
     postman?.refresh();
     H.music("field");
     await lobby.world3d.whenReady();
-    if (ce === lobby) { ve("loading"); mountTownExtensions("prt_fild08"); }
+    if (ce === lobby) { ve("loading"); mountTownExtensions(noahTown?noah.TOWN_MAP:"prt_fild08"); }
   } catch (error) {
     console.error("[south-gate] Unable to enter map", error);
     resume?.close();
@@ -10303,6 +10345,7 @@ window.addEventListener("ro-perf-toggle",()=>{
     const dispose = extensions.mount("ready", { language: Be.lang });
     window.addEventListener("pagehide", event => { if (!event.persisted) dispose(); });
   }
+  noah.labelEntrances(document);
   const splashTown = document.getElementById("sp-town");
   if (splashTown) {
     splashTown.classList.toggle("hidden", !offline);
@@ -10370,7 +10413,7 @@ function RV(a){if(towerDefense)return towerDefense.escape();if(gi("npc-dialog"))
     ce.keys.clear();
     ce.movePath = null;
   }
-  LG(a,{onBack:()=>void tc(a),backLabel:inSouthGate ? "返回南門組隊聊天" : d("Volver a Prontera")});
+  LG(a,{onBack:()=>void tc(a),backLabel:inSouthGate ? (ce?.map?.name===noah.TOWN_MAP?"返回晨港城":"返回南門組隊聊天") : d("Volver a Prontera")});
 }async function os(a){if(Db())return T3();W&&cl();const e=st(a);if(!e)return jc();const t=document.querySelector("#loading .loading-text");if(t.textContent=d("Entrando en Prontera…"),gt("loading"),!ce&&await PR(a))return;!ce&&!W&&re.releaseScene([Hf]);const s=Zn(e);
   let n,o;
   for (;;) {
@@ -10745,7 +10788,9 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
   const glastExpedition = standalone && s === "glast_heim" && !i;
   const showGlastStory = glastExpedition && !n && !glastStoryCleared(a);
   const solo = standalone && !n && !i && !c && !m.story && !showGlastStory && !m.arena && !m.season && s !== ANT_NEST_STAGE;
-  const stageScript = solo ? extensions.soloStage(s, m) : m;
+  const nativeStageScript = solo ? extensions.soloStage(s, m) : m;
+  const noahField=standalone&&s===noah.STAGE&&!!(noahSoloStarting||localParty?.noahRoute||e?.noahRouteVersion===noah.ROUTE_VERSION);
+  const stageScript=noahField?{...nativeStageScript,map:noah.FIELD_MAP,start:noah.exits.field.arrival}:nativeStageScript;
   const x = c ? gA([0]) : eW(stageScript);
   const localFestival=standalone&&!n&&!i&&m.season;
   if(m.rare&&!localFestival&&!(localParty&&m.season))x.delete(m.rare.id);
@@ -10773,7 +10818,7 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
   for (;;) {
     try {
       [M, , , glastActors, labActors, palace] = await Promise.all([
-        Ta(Cn(a),characterSpriteLook(a),Qs(a)), re.loadMap(m.map),
+        Ta(Cn(a),characterSpriteLook(a),Qs(a)), noahField ? Promise.resolve(re.maps.set(noah.FIELD_MAP,noah.makeMap("field"))) : re.loadMap(m.map),
         requireSheets(re, [...x,...k,...v?[Wo(oo(v,a.pvpPets??Ln()))]:[]]),
         showGlastStory ? loadGlastStoryAssets(!e || e.time <= 0 ||
           (e.glastRoute?.phase !== "duel" && e.glastRoute?.phase !== "escort" &&
@@ -10800,7 +10845,7 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
       a = u.char;
     } catch (error) { return towerLaunchFailed(a.id, error); }
   }
-  ve("loading"),Gt.hide(),Ht=a,Js=!1;const E={...expeditionProgressionEvents(),onLoot:(T,q)=>yt==null?void 0:yt.toast(T,q),onDrop:T=>yt==null?void 0:yt.reveal(T,()=>{(W==null?void 0:W.state)==="reveal"&&(W.state="playing")}),onGameOver:T=>{Ko||(closeSharedHuntPick(W),Ot==null||Ot.gameOver(T),Pc(T))},onBosses:T=>yt==null?void 0:yt.bosses(T),onAnnounce:T=>!er&&(yt==null?void 0:yt.announce(T)),onBanhammer:()=>!er&&(yt==null?void 0:yt.banhammer())};if(c){const T=a.id,q=(u==null?void 0:u.last)??Math.max(1,Wc(a));gE=(u==null?void 0:u.wave)??Math.min(o,q),yE=u?{char:a,wave:u.wave,seed:u.seed,preset:u.preset??null}:{char:a,wave:gE,seed:(i==null?void 0:i.seed)??Gk(),tune:(i==null?void 0:i.tune)??QA()};const j=()=>{const D=W,R=()=>window.setTimeout(()=>W===D&&(W==null?void 0:W.endless)&&Pc(!0),4e3),B=D==null?void 0:D.endless;B&&!B.failed?q3(B.wave.n,R):R()},N={onStart:()=>{},onCleared:()=>{},onComplete:()=>{}};if(W=t9(Es,M,E,yE,i?N:u?{...N,onComplete:j,onPick:D=>{!er&&Qt?.local&&Qt.checkpoint();Rm(D)},onStart:()=>{!er&&Qt?.local&&Qt.checkpoint()},onCleared:(D,R)=>{!er&&Qt?.local&&Qt.clearFloor(D,R)}}:{onPick:Rm,onStart:D=>qu(T,R=>R.reached=Math.max(R.reached,D)),onCleared:(D,R)=>qu(T,B=>{B.best=Math.max(B.best,D),B.earned+=R,B.reached=Math.max(B.reached,Math.min(D+1,q))}),onComplete:j}),Qt==null||Qt.attach(W,D=>Gg(D.endless)),Qt){const D=W;Qt.onGone=()=>W===D&&!Js&&Pc(!1,!0)}!i&&W.endless&&rW(W.endless,u?u.best??0:Xn(a).best),!i&&!h&&((C=W.endless)!=null&&C.offer)&&Rm(W.endless)}else{sw(Gk()),W=new Is(Es,Oc(a),M,{...yg(a),pvpMapStart:localParty?.room.mode==="pvp"},E,s,stageScript),W.standaloneParty=localParty,W.localStageLoot=standalone&&!i&&(!n||!!localParty),W.serverLoot=!standalone&&zv(a),W.serverDrops=b,W.dropCap=b?p.cap??null:null,W.dropSeed=W.dropCap&&p.seed?p.seed:null,W.incenseNote="inc"in p&&p.inc?a.name:null;const T=b?(L=m.rare)==null?void 0:L.id:void 0;T&&(W.rareAsk=async()=>{const q=await tB();return q&&await Promise.race([re.loadSheets([T]).catch(()=>{}),new Promise(j=>window.setTimeout(j,15e3))]),q}),W.onDrop=W.dropCap?Qx:null;
+  ve("loading"),Gt.hide(),Ht=a,Js=!1;const E={...expeditionProgressionEvents(),onLoot:(T,q)=>yt==null?void 0:yt.toast(T,q),onDrop:T=>yt==null?void 0:yt.reveal(T,()=>{(W==null?void 0:W.state)==="reveal"&&(W.state="playing")}),onGameOver:T=>{Ko||(closeSharedHuntPick(W),Ot==null||Ot.gameOver(T),Pc(T))},onBosses:T=>yt==null?void 0:yt.bosses(T),onAnnounce:T=>!er&&(yt==null?void 0:yt.announce(T)),onBanhammer:()=>!er&&(yt==null?void 0:yt.banhammer())};if(c){const T=a.id,q=(u==null?void 0:u.last)??Math.max(1,Wc(a));gE=(u==null?void 0:u.wave)??Math.min(o,q),yE=u?{char:a,wave:u.wave,seed:u.seed,preset:u.preset??null}:{char:a,wave:gE,seed:(i==null?void 0:i.seed)??Gk(),tune:(i==null?void 0:i.tune)??QA()};const j=()=>{const D=W,R=()=>window.setTimeout(()=>W===D&&(W==null?void 0:W.endless)&&Pc(!0),4e3),B=D==null?void 0:D.endless;B&&!B.failed?q3(B.wave.n,R):R()},N={onStart:()=>{},onCleared:()=>{},onComplete:()=>{}};if(W=t9(Es,M,E,yE,i?N:u?{...N,onComplete:j,onPick:D=>{!er&&Qt?.local&&Qt.checkpoint();Rm(D)},onStart:()=>{!er&&Qt?.local&&Qt.checkpoint()},onCleared:(D,R)=>{!er&&Qt?.local&&Qt.clearFloor(D,R)}}:{onPick:Rm,onStart:D=>qu(T,R=>R.reached=Math.max(R.reached,D)),onCleared:(D,R)=>qu(T,B=>{B.best=Math.max(B.best,D),B.earned+=R,B.reached=Math.max(B.reached,Math.min(D+1,q))}),onComplete:j}),Qt==null||Qt.attach(W,D=>Gg(D.endless)),Qt){const D=W;Qt.onGone=()=>W===D&&!Js&&Pc(!1,!0)}!i&&W.endless&&rW(W.endless,u?u.best??0:Xn(a).best),!i&&!h&&((C=W.endless)!=null&&C.offer)&&Rm(W.endless)}else{sw(Gk()),W=new Is(Es,Oc(a),M,{...yg(a),pvpMapStart:localParty?.room.mode==="pvp"},E,s,stageScript),W.standaloneParty=localParty,W.noahRoute=noahField,W.localStageLoot=standalone&&!i&&(!n||!!localParty),W.serverLoot=!standalone&&zv(a),W.serverDrops=b,W.dropCap=b?p.cap??null:null,W.dropSeed=W.dropCap&&p.seed?p.seed:null,W.incenseNote="inc"in p&&p.inc?a.name:null;const T=b?(L=m.rare)==null?void 0:L.id:void 0;T&&(W.rareAsk=async()=>{const q=await tB();return q&&await Promise.race([re.loadSheets([T]).catch(()=>{}),new Promise(j=>window.setTimeout(j,15e3))]),q}),W.onDrop=W.dropCap?Qx:null;
   if(localFestival&&m.rare&&!e){
     const xmas=s===XMAS_STAGE,incense=xmas?useXmasStocking():useLocalFestivalIncense();
     if(incense)W.incenseNote=a.name;
@@ -10832,6 +10877,11 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
     }).catch(() => { /* The transition retries through the normal map loader. */ });
   }
   if(new URLSearchParams(location.search),W.world3d.loading){const T=W;gt("loading"),T.world3d.whenReady().then(()=>W===T&&ve("loading"))}h&&(await JV(h),Qt?.local&&Qt.restored());
+  if(noahField&&W){
+    if(!e)noah.placeActor(W,"field",W.map.walk,ta);
+    if(e&&!localParty&&!noahSoloStarting)W.southGateReturn=()=>enterStandaloneSouthGate(a.id,()=>void os(a.id),{noahArrival:true});
+    installNoahReturn(W);
+  }
   if (standalone && localParty?.room.mode !== "pvp" && !i && !a.dev && a.id !== "dev") rememberExpeditionStage(a, s);
 }
 let er=!1;async function JV(a){const e=W;if(!(e!=null&&e.endless))return;const t=document.querySelector("#loading .loading-text");gt("loading"),er=!0,H.hush=!0;const s=q1(a.runs);e.replayMoves=s,e.endless.scripted=a.picks;try{for(;e.ticks<a.ticks&&W===e;){for(let n=0;n<900&&e.ticks<a.ticks;n++)e.tick(Is.STEP);t.textContent=d("Recuperando tu partida… {p} %",{p:Math.floor(e.ticks/Math.max(1,a.ticks)*100)}),await new Promise(n=>setTimeout(n,0))}}finally{er=!1,H.hush=!1,ve("loading")}W!==e||!e.endless||(e.endless.beforeTick(),e.moves=s.slice(0,e.ticks*2),e.replayMoves=null,e.endless.scripted=null,yh=!0,e.endless.offer?Rm(e.endless):e.state==="playing"&&_c())}function Gg(a){const e=a.state==="fight"||a.state==="done"?a.wave.n:a.wave.n-1;return{wave:Math.max(e,a.startWave),cleared:a.cleared,points:a.points,bestWave:a.cleared>0?a.startWave+a.cleared-1:0,score:a.score}}async function QV(){const a=W,e=Qt;if(!(a!=null&&a.endless)||!e||!Ht)return;Qt=null;const t=Ht.id;a.state="paused";const s=await e.suspend(Gg(a.endless),a.endless.resumeTick());Js=!0,cl(),os(t),qe(d("Endless Tower"),"<p>"+(s?d("Partida guardada. Puedes seguirla desde el Guardián de la Torre durante los próximos 7 días, con tu personaje tal como entró. Vuelves al principio del piso en el que estabas, con la puntuación que tenías al empezarlo. Solo se puede retomar una vez: si vuelves a salir, la partida se acaba."):e.local?localTowerMessage({code:"storage"}):d("No se ha podido guardar la partida: el servidor la cerrará con lo que ya tenía."))+"</p>",[{label:d("Vale"),primary:!0}])}function eW(a){const e=new Set,t=new Set,s=(n,o)=>{if(typeof n=="string")!e.has(n)&&(re.manifest.sprites[n]?(e.add(n),Xe[n]&&s(Xe[n],0)):Xe[n]&&!t.has(Xe[n])&&s(Xe[n],0));else if(n&&typeof n=="object"&&o<6&&!t.has(n)){t.add(n);for(const i of Object.values(n))s(i,o+1)}};return s(a,0),e}function tW(){const a=NR(),e=o=>String(o??"").replace(/[&<>]/g,i=>({"&":"&amp;","<":"&lt;",">":"&gt;"})[i]),t=a.map(o=>`<p><b>${e(new Date(o.at).toLocaleString())}</b> · ${e(o.kind)}<br>${e(o.stage)} · ${e(o.job)} · ${Math.floor(o.t/60)}:${String(o.t%60).padStart(2,"0")} de partida (${Math.round((o.at-o.start)/1e3)} s reales)<br>${o.fps} FPS · frame peor ${o.worst} ms · lógica ${o.logic} ms · 3D ${o.world} ms · ${o.enemies} monstruos<br>GPU: ${o.tex} texturas · ${o.geo} geometrías · ${o.prog} shaders · ${o.calls} draw calls${o.heap?` · JS ${o.heap} MB`:""}<br>${e(o.screen)} · resolución ${e(o.res)}${o.events.length?"<br>"+o.events.map(e).join("<br>"):""}</p>`),s=document.getElementById("npc-dialog"),n=()=>s.style.removeProperty("z-index");qe("Diagnóstico",t.join("")||"<p>Sin cierres apuntados.</p>",[{label:"Borrar",run:()=>(localStorage.removeItem("ro-survivors.incidents"),n())},{label:"Cerrar",primary:!0,run:n}]),s.style.zIndex="40"}function P3(a,e){const glast = isStandaloneGame() && e === "glast_heim";
@@ -10895,7 +10945,7 @@ function standaloneRevivePrice(a){return 50*(a.level+vg(a))}function standaloneR
         Ht.advancedJob = next.id;
         W.jobLabel = Ju(Ht);
       }
-    }if(a&&W.promotion&&!p&&Aw(Ht,W.promotion),a&&(y!=null&&y.story)){for(const v of W.storyLoot)Tw(Ht,v.id);W.runLoot.push(...W.storyLoot)}s=Rw(Ht,{time:W.time,level:W.level,kills:W.kills,bossKills:W.bossKills,mvps:W.mvpsKilled,stage:W.stageId,win:a,loot:W.runLoot,cards:W.runCards,eggs:W.runEggs,jewels:W.runJewels,balls:W.runBalls,baseExp:W.charExp.base,jobExp:isStandaloneGame()&&a&&!p&&W.promotion&&Ht.job===W.promotion?0:W.charExp.job,killsBy:Object.fromEntries(W.killsBy)}),bT(W.stageId,W.time),a&&(y!=null&&y.arena)&&(isStandaloneGame()?Promise.resolve(grantStandaloneArenaPrize(Ht)):eB(Object.fromEntries(W.killsBy))).then(v=>{v==="sent"&&qe(d("¡Premio!"),"<p>"+(isStandaloneGame()?S("Has vencido a todos los jefes. Tu Baphomet Card [Premio] ya está en tus cartas.","You defeated every boss. Your Baphomet Card [Prize] is now in your cards.","你擊敗了所有頭目！Baphomet Card [獎品] 已放入你的卡片。","Você derrotou todos os chefes. Sua Carta Bafomé [Prêmio] já está nas suas cartas.","全てのボスを倒した！Baphomet Card [賞品] をカードに追加しました。"):d("Has vencido a todos los jefes. Tu Baphomet Card [Premio] te espera en el Cartero de Prontera."))+"</p>",[{label:d("Aceptar"),primary:!0}])}),W.serverDrops&&(n=yB(W.stageId,Object.fromEntries(W.killsBy),W.time,W.lootDisc(),W.dropCap?W.dropsOut():void 0,W.mvpDealt,C3(W))),n!=null&&n.gk&&((g=pt[W.stageId])!=null&&g.season)&&(o=n.gk,delete n.gk,t&&(n.gs=1));const b=ID();n&&b&&(n.pt=b)}const i=Ht.id,r=W,l=Ht,partyReturn=r.southGateReturn??r.standaloneParty?.onReturn,c=!a&&!!(Ot!=null&&Ot.leaderLeft);let u="plaza";const h=()=>{if(DC(r,a,s,l,()=>{cl(),i==="dev"?jc():partyReturn?partyReturn():u==="title"?qV():os(i)},n?n.gk?"group":"wait":null),n){let y=!1;const p=v=>{y=!0,u=v?"plaza":"title",Bx(u)};Bx("wait"),window.setTimeout(()=>y||p(!1),PV);const b=document.getElementById("go-server-loot");n.gk&&b?new qM(b,n,t,p):wB(n).then(v=>{if(f4(v),o&&v&&b){const x=document.createElement("div");x.className="go-season-group",b.append(x),new qM(x,{...n,gk:o},t?"view":!1,p)}else p(!!v)})}r.glastStory?.escortTimedOut?document.getElementById("go-title").textContent=glastText("The escort ran out of time","護送時間已到"):e?document.getElementById("go-title").textContent=d("Partida abandonada"):c&&(document.getElementById("go-title").textContent=d("Partida terminada"))},m=We.findIndex(y=>y.id===r.stageId),f=a&&m>=0&&!We[m].season&&!We.slice(m+1).some(y=>y.map&&!y.season);h(),worldBossResultScreen(r,a),f&&qe(d("Continuará..."),"<p>"+d("Has llegado al final de la aventura... por ahora.")+"</p><p>"+d("Tu historia continuará muy pronto: los próximos stages llegarán en una nueva actualización.")+"</p>",[{label:d("Aceptar"),primary:!0}])}// A world boss run's result: its points and rank above the usual summary.
+    }if(a&&W.promotion&&!p&&Aw(Ht,W.promotion),a&&(y!=null&&y.story)){for(const v of W.storyLoot)Tw(Ht,v.id);W.runLoot.push(...W.storyLoot)}s=Rw(Ht,{time:W.time,level:W.level,kills:W.kills,bossKills:W.bossKills,mvps:W.mvpsKilled,stage:W.stageId,win:a,loot:W.runLoot,cards:W.runCards,eggs:W.runEggs,jewels:W.runJewels,balls:W.runBalls,baseExp:W.charExp.base,jobExp:isStandaloneGame()&&a&&!p&&W.promotion&&Ht.job===W.promotion?0:W.charExp.job,killsBy:Object.fromEntries(W.killsBy)}),bT(W.stageId,W.time),a&&(y!=null&&y.arena)&&(isStandaloneGame()?Promise.resolve(grantStandaloneArenaPrize(Ht)):eB(Object.fromEntries(W.killsBy))).then(v=>{v==="sent"&&qe(d("¡Premio!"),"<p>"+(isStandaloneGame()?S("Has vencido a todos los jefes. Tu Baphomet Card [Premio] ya está en tus cartas.","You defeated every boss. Your Baphomet Card [Prize] is now in your cards.","你擊敗了所有頭目！Baphomet Card [獎品] 已放入你的卡片。","Você derrotou todos os chefes. Sua Carta Bafomé [Prêmio] já está nas suas cartas.","全てのボスを倒した！Baphomet Card [賞品] をカードに追加しました。"):d("Has vencido a todos los jefes. Tu Baphomet Card [Premio] te espera en el Cartero de Prontera."))+"</p>",[{label:d("Aceptar"),primary:!0}])}),W.serverDrops&&(n=yB(W.stageId,Object.fromEntries(W.killsBy),W.time,W.lootDisc(),W.dropCap?W.dropsOut():void 0,W.mvpDealt,C3(W))),n!=null&&n.gk&&((g=pt[W.stageId])!=null&&g.season)&&(o=n.gk,delete n.gk,t&&(n.gs=1));const b=ID();n&&b&&(n.pt=b)}const i=Ht.id,r=W,l=Ht,partyReturn=r.southGateReturn??r.standaloneParty?.onReturn,c=!a&&!!(Ot!=null&&Ot.leaderLeft);let u="plaza";const h=()=>{if(DC(r,a,s,l,()=>{cl(),i==="dev"?jc():partyReturn?partyReturn():u==="title"?qV():os(i)},n?n.gk?"group":"wait":null),n){let y=!1;const p=v=>{y=!0,u=v?"plaza":"title",Bx(u)};Bx("wait"),window.setTimeout(()=>y||p(!1),PV);const b=document.getElementById("go-server-loot");n.gk&&b?new qM(b,n,t,p):wB(n).then(v=>{if(f4(v),o&&v&&b){const x=document.createElement("div");x.className="go-season-group",b.append(x),new qM(x,{...n,gk:o},t?"view":!1,p)}else p(!!v)})}r.glastStory?.escortTimedOut?document.getElementById("go-title").textContent=glastText("The escort ran out of time","護送時間已到"):e?document.getElementById("go-title").textContent=d("Partida abandonada"):c&&(document.getElementById("go-title").textContent=d("Partida terminada"))},m=We.findIndex(y=>y.id===r.stageId),f=a&&m>=0&&!We[m].season&&!We.slice(m+1).some(y=>y.map&&!y.season);h(),r.noahGateReturn&&(Te("go-title").textContent="安全返回｜本次戰利品結算",Te("btn-restart").textContent="返回晨港城",notifyCloudCheckpoint()),worldBossResultScreen(r,a),f&&qe(d("Continuará..."),"<p>"+d("Has llegado al final de la aventura... por ahora.")+"</p><p>"+d("Tu historia continuará muy pronto: los próximos stages llegarán en una nueva actualización.")+"</p>",[{label:d("Aceptar"),primary:!0}])}// A world boss run's result: its points and rank above the usual summary.
 function worldBossResultScreen(game,win){const run=currentWorldBossRun();if(!run||run.game!==game)return;
   if(run.lastHitReward===MAYA_CARD)H.play("ef_blessing",.55);
   run.ended??=win?null:"dead";run.hud?.remove();if(run.ended==="time"||run.ended==="escaped"||arenaEndings(S)[run.ended])Te("go-title").textContent=S("Fin de la caza","Hunt over","討伐結束","Fim da caçada","討伐終了");mountWorldBossResult(run,document.getElementById("go-stats"),S)}

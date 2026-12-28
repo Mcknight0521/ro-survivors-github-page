@@ -1,3 +1,4 @@
+import * as noah from "./noah-route.js";
 import {DUEL_UI_ENABLED} from "./standalone-duel-protocol.js";
 import {createTownPvpChallenges} from "./standalone-town-pvp.js";
 import {mountTownPvpChallengeView} from "./standalone-town-pvp-ui.js";
@@ -163,7 +164,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
   };
 }
 
-export async function mountSouthGateTown({ lobby, area, three, camera, tileSize, name, look, jobs, equipment, encodeFacing, applyPeerPose, createChat, formatEmote, onCharacter, onExit, configLoader, party, captain, services = null, quick = null, inspect = null }) {
+export async function mountSouthGateTown({ lobby, area, three, camera, tileSize, name, look, jobs, equipment, encodeFacing, applyPeerPose, createChat, formatEmote, onCharacter, onExit, configLoader, party, captain, services = null, quick = null, inspect = null, noahRoute = null }) {
   const whisperIdentity = await (townFriendService?.officialTown?.() ?? createWhisperIdentity());
   const id = whisperIdentity.id, remote = new Map();
   const restoreCamera = installTownCameraGuard(lobby, area, camera, tileSize);
@@ -187,6 +188,14 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     roomCommand: text => guildService?.command(text) || rooms?.command(text) || false });
   lobby.chat = chatUI.chat;
   const ui = createUI(lobby, area, onExit, () => { partyUI?.editingCharacter(); onCharacter(); }, () => void boot(), chatUI);
+  const routeLatch=noahRoute?noah.gateLatch("town",area.cellSize):null;
+  const routeHint=noahRoute?noah.showRouteHint(document.body,"town"):null;
+  let routeReady=false;
+  if(noahRoute){
+    ui.root.querySelector(".town-heading .ro-title").textContent="晨港城｜諾亞開發版";
+    ui.root.querySelector(".town-place-body strong").textContent="共享主城 · 南門接續翠野";
+    const image=ui.root.querySelector(".town-minimap-image img");image.src=lobby.map.minimap;image.alt="晨港城原創測試地形";
+  }
   rooms = createTownRooms({lobby,root:ui.root,identity:whisperIdentity,name,
     stop:()=>{lobby.keys.clear();lobby.movePath=null;},notify:text=>chatUI.system(text)});
   const inspector = inspect ? createTownInspect({getNetwork:()=>network,readProfile:inspect.profile,system:chatUI.system,
@@ -319,11 +328,12 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     ui.count(0);
     if (disposed || generation !== bootGeneration) return;
     try {
-      const config = await (configLoader ? configLoader() : fetch(new URL("./standalone-town-config.json", import.meta.url)).then(response => {
+      let config = await (configLoader ? configLoader() : fetch(new URL("./standalone-town-config.json", import.meta.url)).then(response => {
         if (!response.ok) throw new Error("Configuration unavailable"); return response.json();
       }));
       if (disposed || generation !== bootGeneration) return;
       if (!config.supabaseUrl?.startsWith("https://") || !config.publishableKey?.startsWith("sb_publishable_") || !/^[a-z0-9-]{1,80}$/.test(config.room)) throw new Error("Invalid town configuration");
+      if(noahRoute)config=noah.townConfig(config);
       rooms.connect(config);
       chatUI.source(config.room);
       const next = await createTownNetwork({ config, id, metadata, area, jobs, equipment, whisperIdentity, partyInvites: !!partyUI, onParty: message => {if(message.data?.type?.startsWith("pvp-"))void pvpChallenges?.receive(message);else partyInvites?.receive(message);}, onInspect: message => inspector?.receive(message), onRelayStatus:chatUI.relayStatus, onPeer: addPeer, onMotion: setMotion, onLeave: leave,
@@ -362,7 +372,20 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     }
   };
   const render = lobby.render.bind(lobby);
-  lobby.render = () => { render(); if (!disposed) {ui.frame();rooms.frame();} };
+  lobby.render = () => {
+    render();if(disposed)return;ui.frame();rooms.frame();
+    if(!routeLatch||!routeReady||!routeLatch.poll(lobby.player,()=>!interactionBlocked()&&!document.querySelector("dialog[open], #loading:not(.hidden)")))return;
+    const room=partyUI?.room;
+    if(!room){queueMicrotask(()=>{if(!disposed){void Promise.resolve(noahRoute.onSolo()).finally(()=>routeLatch.release());}});return;}
+    if(room.mode!=="coop"||room.trip.stage!==noah.STAGE||room.phase!=="lobby"||room.leader!==partyUI.me||room.members.length<2||
+      !room.members.every(member=>member.online&&member.ready)){
+      routeHint.message("組隊出城：使用普通首張野外、全員準備，由隊長走入門區。");
+      routeLatch.release();return;
+    }
+    if(!partyUI.start())routeHint.message("隊伍尚未能出發，離開門區後再試。");
+    // A rejected start must permit a fresh entry, never retry every frame.
+    routeLatch.release();
+  };
   // Reuse native avatar hit testing and menu positioning with standalone actions.
   lobby.openMenu = value => partyInvites ? partyInvites.openMenu(value) : chatUI.whisperTo(value.id,value.name);
   lobby.onlineEl.onclick = null;
@@ -396,7 +419,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   const originalDestroy = lobby.destroy.bind(lobby);
   lobby.destroy = () => {
     if (!disposed) {
-      disposed = true; bootGeneration++;
+      disposed = true; bootGeneration++; routeHint?.destroy();
       detachGuild?.();
       townFriends.destroy();
       banners?.destroy();
@@ -415,7 +438,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     }
     originalDestroy();
   };
-  await partyReady;
+  await partyReady; routeReady=true;
   if (!disposed && guildService && three && partyUI?.serverUrl) {
     banners = mountTownBanners({
       area, three, world: lobby.world3d, root: ui.root, serverUrl: partyUI.serverUrl,
