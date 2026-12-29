@@ -1,0 +1,36 @@
+name: Noah guest save check
+on:
+  push:
+    branches: [noah-guest-save-fix]
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --check ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js && node --test tests/noah-*.test.mjs
+      - run: |
+          git show e15781047425ccc688306f00c406f72cba840639:ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js > /tmp/noah-guest-base.js
+          NOAH_GUEST_BASE_FILE=/tmp/noah-guest-base.js node tests/noah-guest-save-browser.mjs
+      - if: always()
+        run: node tests/noah-direct-entry-browser.mjs
+      - if: always()
+        run: node tests/noah-direct-entry-account-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: noah-guest-save-evidence
+          path: |
+            qa-guest-save/
+            qa-screenshots/
+          if-no-files-found: ignore
+          retention-days: 7
