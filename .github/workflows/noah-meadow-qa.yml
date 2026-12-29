@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 4
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -21,7 +22,18 @@ jobs:
       - run: npm ci
       - run: node --test tests/noah-meadow.test.mjs tests/noah-route.test.mjs tests/noah-direct-entry.test.mjs
       - name: Native direct-entry browser regression
+        id: direct
         run: node tests/noah-direct-entry-browser.mjs
+      - name: Original 2.7.2 comparison on direct-entry failure
+        if: failure() && steps.direct.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          file=ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js
+          cp "$file" "$RUNNER_TEMP/noah-candidate-main.js"
+          trap 'cp "$RUNNER_TEMP/noah-candidate-main.js" "$file"' EXIT
+          git show e15781047425ccc688306f00c406f72cba840639:"$file" > "$file"
+          node tests/noah-direct-entry-browser.mjs
+          mv qa-screenshots qa-baseline-screenshots
       - name: Real meadow gameplay with disposable guest
         if: always()
         run: node tests/noah-meadow-browser.mjs
@@ -32,4 +44,5 @@ jobs:
           name: noah-meadow-qa-evidence
           path: |
             qa-screenshots/
+            qa-baseline-screenshots/
             qa-meadow-evidence/

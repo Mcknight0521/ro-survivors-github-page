@@ -12,7 +12,7 @@ export const FREE_PAGES=2, MAX_PAGES=4, BAR_SIZE=6;
 export function nativeCatalog(job,loadout,available,defs,firstIds=[],learnedRanks={}){
   return [...new Set([job.start,...available.map(x=>x.id),...loadout.starts.map(x=>x.skill)])]
     .filter(id=>id&&defs[id]?.create)
-    .map(id=>({id,name:defs[id].name??id,rank:firstIds.includes(id)||id===job.start?1:Math.min(2,learnedRanks[id]??job.rank??1),
+    .map(id=>({id,name:defs[id].name??id,rank:loadout.advancedSkills?.includes(id)?3:firstIds.includes(id)||id===job.start?1:Math.min(2,learnedRanks[id]??job.rank??1),
       maxLevel:defs[id].maxLevel,usable:(!defs[id].needsShield||loadout.shield)&&(!defs[id].weapons||defs[id].weapons.includes(loadout.weapon?.wtype??""))}));
 }
 const blankPage=()=>({bindings:{},bars:[],levels:{}});
@@ -151,25 +151,25 @@ function line(parent,text){const el=document.createElement("div");el.textContent
 export function mountSkillPanel(read,save,swapTalent){
   const root=box(document.body,"noah-meadow-town-skills","right:12px;top:20%;max-width:min(340px,86vw);");
   const body=document.createElement("div");body.hidden=true;body.style.cssText="max-height:62vh;overflow:auto";
-  let tab=1,capture=null;
+  let tab=1,capture=null,saving=false;
   button(root,"技能",()=>{tab=1;body.hidden=false;render()});button(root,"配置",()=>{tab=0;body.hidden=false;render()});button(root,"收合",()=>{body.hidden=true;capture=null;});
   root.append(body);
   function render(){
     const model=read();body.replaceChildren();if(!model)return;
     const {catalog,config,locked,talents}=model, page=config.pages[config.active];
-    const update=next=>{if(locked||!save(next)){line(body,"未儲存：請先完成未結算遠征，或重試。");return;}render();};
+    const update=async next=>{if(saving)return;saving=true;body.inert=true;try{if(locked||!await save(next)){line(body,"本機存檔尚未確認，請先完成未結算遠征或重試。");return;}render();}finally{saving=false;body.inert=false;}};
     const modify=next=>update({...config,pages:config.pages.map((p,i)=>i===config.active?next:p)});
     if(locked)line(body,"有未結算遠征，僅可檢視。");
     if(tab===0){
       line(body,"技能配置");for(let i=0;i<FREE_PAGES;i++){const b=button(body,"配置 "+(i+1)+(config.active===i?" ✓":""),()=>update({...config,active:i}));b.disabled=locked;}
       line(body,"第 3、4 頁待購買規格確認，尚未開放。");
       line(body,"職業天賦配置（沿用現有天賦點）");
-      for(let i=0;i<FREE_PAGES;i++){const b=button(body,"天賦 "+(i+1)+(talents.active===i?" ✓":""),()=>{if(!locked&&swapTalent(i))render();});b.disabled=locked;}
+      for(let i=0;i<FREE_PAGES;i++){const b=button(body,"天賦 "+(i+1)+(talents.active===i?" ✓":""),async()=>{if(saving||locked)return;saving=true;body.inert=true;try{if(await swapTalent(i))render();else line(body,"天賦存檔未確認。");}finally{saving=false;body.inert=false;}});b.disabled=locked;}
       line(body,"兩類配置獨立；新 SP/TP 產量未定，尚未開放新配點或購買。");
       return;
     }
     for(let i=1;i<=3;i++)button(body,["一轉","二轉","三轉"][i-1],()=>{tab=i;render();});
-    if(tab===3){line(body,"三轉尚未開放");return;}
+    if(tab===3){line(body,"三轉未開放新解鎖");if(!catalog.some(s=>s.rank===3))return;}
     for(const s of catalog.filter(s=>s.rank===tab)){
       const row=line(body,s.name+" LV"+actualLevel(page,s)+(s.usable?"":"（裝備條件未滿足）"));
       const old=Object.keys(page.bindings).find(k=>page.bindings[k]===s.id);
@@ -195,12 +195,12 @@ export function mountSkillPanel(read,save,swapTalent){
 export function mountCombat(game,controller,labels,saveConfig){
   const root=box(document.body,"noah-meadow-combat","bottom:13%;left:50%;transform:translateX(-50%);max-width:90vw;text-align:center;");
   const status=document.createElement("div");root.append(status);
-  const mode=button(root,"手動",()=>{controller.auto=!controller.auto;if(!controller.auto)controller.stop();});
+  const mode=button(root,"手動",()=>{controller.auto=!controller.auto;if(!controller.auto)controller.stop();mode.textContent=controller.auto?"自動｜切回手動":"手動｜開始自動";});
   button(root,"選敵 Tab",()=>controller.cycle());button(root,"普攻 Space",()=>controller.request(game.basicAttack));button(root,"脫戰 X",()=>controller.stop());
-  const config=controller.config;let page=config.pages[config.active],groups=[];
+  const config=controller.config;let page=config.pages[config.active],groups=[],saving=false;
   const barsRoot=document.createElement("div");document.body.append(barsRoot);
-  const update=next=>{const whole={...config,pages:config.pages.map((p,i)=>i===config.active?next:p)};
-    if(!saveConfig(whole))return false;page=next;controller.config=whole;return true;};
+  const update=async next=>{if(saving)return false;saving=true;barsRoot.inert=true;const whole={...config,pages:config.pages.map((p,i)=>i===config.active?next:p)};
+    try{if(!await saveConfig(whole)){status.textContent="本機快捷欄存檔未確認";return false;}page=next;controller.config=whole;return true;}finally{saving=false;barsRoot.inert=false;}};
   function renderBars(){
     barsRoot.replaceChildren();groups=[];
     for(const bar of page.bars){
@@ -210,20 +210,20 @@ export function mountCombat(game,controller,labels,saveConfig){
       let dragging=false,ox=0,oy=0;
       handle.onpointerdown=e=>{e.preventDefault();e.stopPropagation();dragging=true;const r=el.getBoundingClientRect();ox=e.clientX-r.left;oy=e.clientY-r.top;handle.setPointerCapture(e.pointerId);};
       handle.onpointermove=e=>{if(!dragging)return;el.style.left=clamp(e.clientX-ox,0,Math.max(0,innerWidth-el.offsetWidth))+"px";el.style.top=clamp(e.clientY-oy,0,Math.max(0,innerHeight-el.offsetHeight))+"px";};
-      const finish=e=>{if(!dragging)return;dragging=false;const p={x:parseFloat(el.style.left)/Math.max(1,innerWidth-el.offsetWidth),y:parseFloat(el.style.top)/Math.max(1,innerHeight-el.offsetHeight)};update(setBar(page,bar.id,p));};
+      const finish=async e=>{if(!dragging)return;dragging=false;const p={x:parseFloat(el.style.left)/Math.max(1,innerWidth-el.offsetWidth),y:parseFloat(el.style.top)/Math.max(1,innerHeight-el.offsetHeight)};if(!await update(setBar(page,bar.id,p)))positionBar(el,page.bars.find(b=>b.id===bar.id));};
       handle.onpointerup=finish;handle.onpointercancel=finish;
-      button(el,bar.vertical?"橫向":"直向",()=>{if(update(setBar(page,bar.id,{vertical:!bar.vertical})))renderBars();});
-      button(el,"隱藏",()=>{if(update(setBar(page,bar.id,{hidden:true})))renderBars();});
+      button(el,bar.vertical?"橫向":"直向",async()=>{if(await update(setBar(page,bar.id,{vertical:!bar.vertical})))renderBars();});
+      button(el,"隱藏",async()=>{if(await update(setBar(page,bar.id,{hidden:true})))renderBars();});
       const slots=document.createElement("div");slots.style.cssText="display:grid;grid-template-columns:repeat("+(bar.vertical?1:6)+","+u(49)+");gap:2px";el.append(slots);
       bar.slots.forEach(id=>{const b=button(slots,id?labels(id):"—",()=>{if(id)controller.request(id)});b.style.cssText+=";width:100%;height:"+u(42)+";overflow:hidden;padding:0;margin:0;line-height:1.15;font-size:"+u(11);b.disabled=!id||!controller.controlled.has(id);const key=Object.keys(page.bindings).find(k=>page.bindings[k]===id);b.title=(key?key+" ":"")+(id?labels(id):"空欄");b.textContent=id?(key?key.replace("Key","").replace("Digit","")+" ":"")+labels(id):"—";});
       positionBar(el,bar);groups.push({el,id:bar.id});
     }
   }
-  button(root,"顯示已隱藏快捷欄",()=>{if(update({...page,bars:page.bars.map(b=>({...b,hidden:false}))}))renderBars();});
+  button(root,"顯示已隱藏快捷欄",async()=>{if(await update({...page,bars:page.bars.map(b=>({...b,hidden:false}))}))renderBars();});
   renderBars();const reposition=()=>{for(const {el,id} of groups){const b=page.bars.find(x=>x.id===id);if(b)positionBar(el,b);}};
   window.addEventListener("resize",reposition);
   const ob=new MutationObserver(reposition);ob.observe(document.documentElement,{attributes:true,attributeFilter:["style"]});
-  const keys=e=>{if(game.state!=="playing"||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target?.tagName))return;let used=true;
+  const keys=e=>{if(game.state!=="playing"||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName))return;let used=true;
     if(e.code==="Tab")controller.cycle();else if(e.code==="Space")controller.request(game.basicAttack);else if(e.code==="KeyX")controller.stop();else {const id=page.bindings[e.code];if(controller.controlled.has(id))controller.request(id);else used=false;}
     if(used){e.preventDefault();e.stopImmediatePropagation();}
     else if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)&&controller.auto)controller.stop();

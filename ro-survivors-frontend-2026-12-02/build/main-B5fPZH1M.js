@@ -9428,15 +9428,15 @@ function noahTalentModel(character){
   }
   return {v:1,job,active:0,pages:[{...character.talents},{...character.talents}]};
 }
-function noahSaveField(characterId,field,value,allowRun=false){
+async function noahSaveField(characterId,field,value,allowRun=false){
   if(!allowRun&&Ah(characterId))return false;
   const characters=Tn(),character=characters.find(c=>c.id===characterId);if(!character)return false;
   character[field]=value;
   if(!jw(xa(Cw),characters))return false;
   if(Ht?.id===characterId)Ht[field]=value;
-  notifyCloudCheckpoint();return true;
+  if(!await progressSaved())return false;notifyCloudCheckpoint();return true;
 }
-function noahSwitchTalent(characterId,index){
+async function noahSwitchTalent(characterId,index){
   if(Ah(characterId)||W||![0,1].includes(index))return false;
   const live=st(characterId),characters=Tn(),saved=characters.find(c=>c.id===characterId);
   if(!live||!saved)return false;
@@ -9445,7 +9445,7 @@ function noahSwitchTalent(characterId,index){
   const talents=RI(model.pages[index],live.job);
   if(ao(live.job).some(job=>UP(live.job,Wi(live),talents,job)<0))return false;
   saved.talents=talents;saved.noahMeadowTalents={...model,active:index};
-  if(!jw(xa(Cw),characters))return false;notifyCloudCheckpoint();return true;
+  if(!jw(xa(Cw),characters)||!await progressSaved())return false;notifyCloudCheckpoint();return true;
 }
 function noahMeadowLoadout(character){
   const model=noahSkillModel(character.id);
@@ -9465,7 +9465,8 @@ async function startNoahSolo(characterId,onBack){
   }
   noahSoloStarting=true;southGateSoloLaunching=true;
   try{
-    Ws();await Zi(current,saved??undefined,saved?.difficulty??Nr(),noah.STAGE);
+    if(!await progressSaved()){qe("翠野","本機技能或角色存檔尚未完成，請稍候重試。",[{label:"確定",primary:true}]);return;}
+    const latest=st(characterId);if(!latest)return;Ws();await Zi(latest,saved??undefined,saved?.difficulty??Nr(),noah.STAGE);
     if(!W||Ht?.id!==characterId||!W.noahRoute)throw Error("Noah field failed");
     W.southGateReturn=()=>enterStandaloneSouthGate(characterId,onBack,{noahArrival:true});
   }catch(error){cl();await enterStandaloneSouthGate(characterId,onBack,{noahArrival:true});
@@ -11058,7 +11059,7 @@ function standaloneRevivePrice(a){return 50*(a.level+vg(a))}function standaloneR
         Ht.advancedJob = next.id;
         W.jobLabel = Ju(Ht);
       }
-    }if(a&&W.promotion&&!p&&Aw(Ht,W.promotion),a&&(y!=null&&y.story)){for(const v of W.storyLoot)Tw(Ht,v.id);W.runLoot.push(...W.storyLoot)}s=Rw(Ht,{time:W.time,level:W.level,kills:W.kills,bossKills:W.bossKills,mvps:W.mvpsKilled,stage:W.stageId,win:a,loot:W.runLoot,cards:W.runCards,eggs:W.runEggs,jewels:W.runJewels,balls:W.runBalls,baseExp:W.charExp.base,jobExp:isStandaloneGame()&&a&&!p&&W.promotion&&Ht.job===W.promotion?0:W.charExp.job,killsBy:Object.fromEntries(W.killsBy)}),bT(W.stageId,W.time),a&&(y!=null&&y.arena)&&(isStandaloneGame()?Promise.resolve(grantStandaloneArenaPrize(Ht)):eB(Object.fromEntries(W.killsBy))).then(v=>{v==="sent"&&qe(d("¡Premio!"),"<p>"+(isStandaloneGame()?S("Has vencido a todos los jefes. Tu Baphomet Card [Premio] ya está en tus cartas.","You defeated every boss. Your Baphomet Card [Prize] is now in your cards.","你擊敗了所有頭目！Baphomet Card [獎品] 已放入你的卡片。","Você derrotou todos os chefes. Sua Carta Bafomé [Prêmio] já está nas suas cartas.","全てのボスを倒した！Baphomet Card [賞品] をカードに追加しました。"):d("Has vencido a todos los jefes. Tu Baphomet Card [Premio] te espera en el Cartero de Prontera."))+"</p>",[{label:d("Aceptar"),primary:!0}])}),W.serverDrops&&(n=yB(W.stageId,Object.fromEntries(W.killsBy),W.time,W.lootDisc(),W.dropCap?W.dropsOut():void 0,W.mvpDealt,C3(W))),n!=null&&n.gk&&((g=pt[W.stageId])!=null&&g.season)&&(o=n.gk,delete n.gk,t&&(n.gs=1));const b=ID();n&&b&&(n.pt=b)}const i=Ht.id,r=W,l=Ht,partyReturn=r.southGateReturn??r.standaloneParty?.onReturn,c=!a&&!!(Ot!=null&&Ot.leaderLeft);let u="plaza";const h=()=>{if(DC(r,a,s,l,()=>{cl(),i==="dev"?jc():partyReturn?partyReturn():u==="title"?qV():os(i)},n?n.gk?"group":"wait":null),n){let y=!1;const p=v=>{y=!0,u=v?"plaza":"title",Bx(u)};Bx("wait"),window.setTimeout(()=>y||p(!1),PV);const b=document.getElementById("go-server-loot");n.gk&&b?new qM(b,n,t,p):wB(n).then(v=>{if(f4(v),o&&v&&b){const x=document.createElement("div");x.className="go-season-group",b.append(x),new qM(x,{...n,gk:o},t?"view":!1,p)}else p(!!v)})}r.glastStory?.escortTimedOut?document.getElementById("go-title").textContent=glastText("The escort ran out of time","護送時間已到"):e?document.getElementById("go-title").textContent=d("Partida abandonada"):c&&(document.getElementById("go-title").textContent=d("Partida terminada"))},m=We.findIndex(y=>y.id===r.stageId),f=a&&m>=0&&!We[m].season&&!We.slice(m+1).some(y=>y.map&&!y.season);h(),r.noahGateReturn&&(Te("go-title").textContent="安全返回｜本次戰利品結算",Te("btn-restart").textContent="返回晨港城",notifyCloudCheckpoint()),worldBossResultScreen(r,a),f&&qe(d("Continuará..."),"<p>"+d("Has llegado al final de la aventura... por ahora.")+"</p><p>"+d("Tu historia continuará muy pronto: los próximos stages llegarán en una nueva actualización.")+"</p>",[{label:d("Aceptar"),primary:!0}])}// A world boss run's result: its points and rank above the usual summary.
+    }if(a&&W.promotion&&!p&&Aw(Ht,W.promotion),a&&(y!=null&&y.story)){for(const v of W.storyLoot)Tw(Ht,v.id);W.runLoot.push(...W.storyLoot)}s=Rw(Ht,{time:W.time,level:W.level,kills:W.kills,bossKills:W.bossKills,mvps:W.mvpsKilled,stage:W.stageId,win:a,loot:W.runLoot,cards:W.runCards,eggs:W.runEggs,jewels:W.runJewels,balls:W.runBalls,baseExp:W.charExp.base,jobExp:isStandaloneGame()&&a&&!p&&W.promotion&&Ht.job===W.promotion?0:W.charExp.job,killsBy:Object.fromEntries(W.killsBy)}),bT(W.stageId,W.time),a&&(y!=null&&y.arena)&&(isStandaloneGame()?Promise.resolve(grantStandaloneArenaPrize(Ht)):eB(Object.fromEntries(W.killsBy))).then(v=>{v==="sent"&&qe(d("¡Premio!"),"<p>"+(isStandaloneGame()?S("Has vencido a todos los jefes. Tu Baphomet Card [Premio] ya está en tus cartas.","You defeated every boss. Your Baphomet Card [Prize] is now in your cards.","你擊敗了所有頭目！Baphomet Card [獎品] 已放入你的卡片。","Você derrotou todos os chefes. Sua Carta Bafomé [Prêmio] já está nas suas cartas.","全てのボスを倒した！Baphomet Card [賞品] をカードに追加しました。"):d("Has vencido a todos los jefes. Tu Baphomet Card [Premio] te espera en el Cartero de Prontera."))+"</p>",[{label:d("Aceptar"),primary:!0}])}),W.serverDrops&&(n=yB(W.stageId,Object.fromEntries(W.killsBy),W.time,W.lootDisc(),W.dropCap?W.dropsOut():void 0,W.mvpDealt,C3(W))),n!=null&&n.gk&&((g=pt[W.stageId])!=null&&g.season)&&(o=n.gk,delete n.gk,t&&(n.gs=1));const b=ID();n&&b&&(n.pt=b)}const i=Ht.id,r=W,l=Ht,partyReturn=r.southGateReturn??r.standaloneParty?.onReturn,c=!a&&!!(Ot!=null&&Ot.leaderLeft);let u="plaza",meadowReturning=false;const finishReturn=()=>{cl(),i==="dev"?jc():partyReturn?partyReturn():u==="title"?qV():os(i)};const safeReturn=()=>{if(!r.noahMeadow)return finishReturn();if(meadowReturning)return;meadowReturning=true;void progressSaved().then(ok=>{meadowReturning=false;if(ok)finishReturn();else qe("翠野結算","本機存檔尚未完成。請勿重開網頁，確認儲存空間後重試。",[{label:"重試",primary:true,run:safeReturn}]);});};const h=()=>{if(DC(r,a,s,l,safeReturn,n?n.gk?"group":"wait":null),n){let y=!1;const p=v=>{y=!0,u=v?"plaza":"title",Bx(u)};Bx("wait"),window.setTimeout(()=>y||p(!1),PV);const b=document.getElementById("go-server-loot");n.gk&&b?new qM(b,n,t,p):wB(n).then(v=>{if(f4(v),o&&v&&b){const x=document.createElement("div");x.className="go-season-group",b.append(x),new qM(x,{...n,gk:o},t?"view":!1,p)}else p(!!v)})}r.glastStory?.escortTimedOut?document.getElementById("go-title").textContent=glastText("The escort ran out of time","護送時間已到"):e?document.getElementById("go-title").textContent=d("Partida abandonada"):c&&(document.getElementById("go-title").textContent=d("Partida terminada"))},m=We.findIndex(y=>y.id===r.stageId),f=a&&m>=0&&!We[m].season&&!We.slice(m+1).some(y=>y.map&&!y.season);h(),r.noahGateReturn&&(Te("go-title").textContent="安全返回｜本次戰利品結算",Te("btn-restart").textContent="返回晨港城",notifyCloudCheckpoint()),worldBossResultScreen(r,a),f&&qe(d("Continuará..."),"<p>"+d("Has llegado al final de la aventura... por ahora.")+"</p><p>"+d("Tu historia continuará muy pronto: los próximos stages llegarán en una nueva actualización.")+"</p>",[{label:d("Aceptar"),primary:!0}])}// A world boss run's result: its points and rank above the usual summary.
 function worldBossResultScreen(game,win){const run=currentWorldBossRun();if(!run||run.game!==game)return;
   if(run.lastHitReward===MAYA_CARD)H.play("ef_blessing",.55);
   run.ended??=win?null:"dead";run.hud?.remove();if(run.ended==="time"||run.ended==="escaped"||arenaEndings(S)[run.ended])Te("go-title").textContent=S("Fin de la caza","Hunt over","討伐結束","Fim da caçada","討伐終了");mountWorldBossResult(run,document.getElementById("go-stats"),S)}

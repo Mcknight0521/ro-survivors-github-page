@@ -6,7 +6,7 @@ const path="ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js";
 const server=spawn("python3",["serve_local.py","--no-browser","--port","0"]);
 const url=await new Promise((resolve,reject)=>{let output="";server.stdout.on("data",chunk=>{output+=chunk;const m=output.match(/http:\/\/127\.0\.0\.1:\d+\//);if(m)resolve(m[0]);});server.once("exit",()=>reject(Error("server exited")));setTimeout(()=>reject(Error("server timeout")),15000).unref();});
 // Response-only probe; no simulated damage, loot, eligibility or save writes.
-const source=readFileSync(path,"utf8")+'\nwindow.__meadowQA={town:()=>ce,game:()=>W,cell:ta,roster:()=>js().map(c=>({id:c.id,name:c.name,job:c.job,record:c.record,config:c.noahMeadowSkills,level:c.level,jobLevel:c.jobLevel})),model:()=>noahSkillModel(pc??Ht?.id),stash:()=>Pt(),saved:()=>Ah(Ht?.id??pc),char:()=>pc??Ht?.id,stage:pt,defs:Xe,seed:sw};';
+const source=readFileSync(path,"utf8")+'\nwindow.__meadowQA={town:()=>ce,game:()=>W,cell:ta,roster:()=>js().map(c=>({id:c.id,name:c.name,job:c.job,record:c.record,config:c.noahMeadowSkills,level:c.level,jobLevel:c.jobLevel})),model:()=>noahSkillModel(pc??Ht?.id),stash:()=>Pt(),saved:()=>Ah(Ht?.id??pc),char:()=>pc??Ht?.id,stage:pt,defs:Xe,savedDurable:()=>progressSaved(),armNativeDrop(){const g=W,orig=g.dropEnemyGear;g.dropEnemyGear=function(enemy,minimum,multiplier,rolls){if(enemy.def.id==="poring"){const row=qi.poring[0],chance=ry(row.id,row.rate,false)*multiplier*2;let seed=1,draw=1;for(;seed<=200000;seed++){sw(seed);draw=ge();if(draw<chance)break;}if(seed>200000)throw Error("No legal test seed");sw(seed);console.log("SEEDED_NATIVE_DROP",JSON.stringify({seed,draw,chance,item:row.id}));g.dropEnemyGear=orig;}return orig.call(this,enemy,minimum,multiplier,rolls);};}};';
 mkdirSync("qa-meadow-evidence",{recursive:true});
 const browser=await chromium.launch({channel:"chrome",headless:true,args:["--no-sandbox","--enable-unsafe-swiftshader","--use-angle=swiftshader","--disable-dev-shm-usage"]});
 const context=await browser.newContext({locale:"zh-TW",viewport:{width:1280,height:800},serviceWorkers:"block"});
@@ -38,14 +38,28 @@ try{
  await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"新增 6 格快捷欄"}).click();
  const selects=page.locator("#noah-meadow-town-skills select");assert.equal(await selects.count(),12);
  await selects.nth(0).selectOption(skills[0].id);await selects.nth(6).selectOption(skills[6].id);await shot("03-two-bars-config");
+ await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"配置",exact:true}).click();
+ await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"配置 2",exact:true}).click();
+ await wait(()=>__meadowQA.model().config.active===1);assert.deepEqual((await page.evaluate(()=>__meadowQA.model().config)).pages[1].bindings,{});
+ await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"配置 1",exact:true}).click();
+ await wait(()=>__meadowQA.model().config.active===0);assert.equal((await page.evaluate(()=>__meadowQA.model().config)).pages[0].bindings.Digit7,skills[6].id);
+ await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"天賦 2",exact:true}).click();
+ await wait(()=>__meadowQA.model().talents.active===1);
+ await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"天賦 1",exact:true}).click();await wait(()=>__meadowQA.model().talents.active===0);
  await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"收合"}).click();
+ assert.equal(await page.evaluate(()=>__meadowQA.savedDurable()),true);
  await page.evaluate(()=>{const {town,cell}=__meadowQA;town().moveTo(174.5*cell,94.5*cell)});
  await wait(()=>__meadowQA.game()?.map.name==="noah_meadow_v1"&&__meadowQA.game().state==="playing"&&!!__meadowQA.game().noahMeadow?.slots[0]?.enemy);
  console.log("FIELD",JSON.stringify(await fieldState()));await shot("04-meadow-entry");
  await page.waitForTimeout(1500);let st=await fieldState();assert.equal(st.kills,0);assert.equal(st.skills.reduce((n,w)=>n+w.casts,0),0);assert.equal(st.wave,0);
  const control=page.locator("#noah-meadow-combat");const bar=page.locator("#noah-meadow-bar1");await bar.getByRole("button",{name:"直向"}).click();const handle=bar.getByRole("button",{name:"↕ 拖曳"});const b=await handle.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+170,b.y+b.height/2-160,{steps:10});await page.mouse.up();await shot("05-drag-vertical");
  assert.equal((await fieldState()).skills.reduce((n,w)=>n+w.casts,0),0);
- await bar.getByRole("button",{name:"隱藏"}).click();assert.equal(await bar.count(),0);
+ await page.setViewportSize({width:900,height:700});await page.waitForTimeout(300);const rb=await bar.boundingBox();assert.ok(rb.x>=0&&rb.y>=0&&rb.x+rb.width<=900&&rb.y+rb.height<=700);await page.setViewportSize({width:1280,height:800});await page.waitForTimeout(300);
+ await bar.getByRole("button",{name:"隱藏"}).click();await bar.waitFor({state:"detached"});assert.equal(await bar.count(),0);
+ // The previous unseeded run killed all 16 without any gear. Choose a legal
+ // native PRNG seed for one roll so this path is reproducible, without adjusting
+ // the table, multiplier, cap, damage, drop creation, pickup or settlement.
+ await page.evaluate(()=>__meadowQA.armNativeDrop());
  // Walk toward the first actual map-native monster, then select by Tab.
  await page.evaluate(()=>{const g=__meadowQA.game(),e=g.noahMeadow.slots[0].enemy;g.moveTo(e.x,e.y-100);});
  await page.waitForTimeout(1400);await page.keyboard.press("Tab");await page.keyboard.press("7");
@@ -80,7 +94,7 @@ try{
  await click("#btn-restart");await wait(atTown);await shot("10-return");
  const saved=await page.evaluate(()=>__meadowQA.model().config);
  assert.equal(saved.pages[0].bindings.Digit7,skills[6].id);assert.equal(saved.pages[0].bars[1].hidden,true);assert.equal(saved.pages[0].bars[1].vertical,true);
- await click("#town-exit");await wait(atRoster);const beforeReload=await roster();
+ await click("#town-exit");await wait(atRoster);assert.equal(await page.evaluate(()=>__meadowQA.savedDurable()),true);const beforeReload=await roster();
  await titleToRoster();assert.deepEqual(await roster(),beforeReload);
  assert.deepEqual(await page.evaluate(()=>__meadowQA.stash().inventory),inventory);
  await slot("SwordQA").click();await wait(atTown);assert.equal(Object.keys((await page.evaluate(()=>__meadowQA.model().config)).pages[0].bindings).length,0);
