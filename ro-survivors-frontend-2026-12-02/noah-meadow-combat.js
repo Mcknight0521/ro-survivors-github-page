@@ -184,6 +184,25 @@ export function mountSkillPanel(read,save,swapTalent){
   const body=document.createElement("div");body.hidden=true;body.style.cssText="max-height:62vh;overflow:auto";
   let tab=1,capture=null,saving=false;
   button(root,"技能",()=>{tab=1;body.hidden=false;render()});button(root,"配置",()=>{tab=0;body.hidden=false;render()});button(root,"收合",()=>{body.hidden=true;capture=null;});
+  let trial;
+  function closeTrial(){
+    window.removeEventListener("message",exitTrial);
+    trial?.remove();trial=null;
+  }
+  function exitTrial(event){
+    if(event.origin===location.origin&&event.source===trial?.contentWindow&&event.data==="noah-close-trial")closeTrial();
+  }
+  button(root,"演武場",()=>{
+    const model=read();
+    if(!model||trial)return;
+    capture=null;
+    trial=document.createElement("iframe");
+    trial.title="晨港演武場 · 獨立試玩";
+    trial.style.cssText="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483646;background:#101f28";
+    trial.src=new URL("./noah-skill-trial.html",import.meta.url).href+"#hero="+encodeURIComponent(model.character?.name||"旅人");
+    window.addEventListener("message",exitTrial);
+    document.body.append(trial);trial.focus();
+  });
   root.append(body);
   function render(){
     const model=read();body.replaceChildren();if(!model)return;
@@ -221,7 +240,7 @@ export function mountSkillPanel(read,save,swapTalent){
     // never override native movement/pause. No numeric skill count limit.
     const next=bindSkill(c.page,e.code,c.id,m.catalog);if(next)c.modify(next);else{render();line(body,"此按鍵暫不可用或已綁定，請選其他鍵。");}};
   window.addEventListener("keydown",key,true);
-  return ()=>{window.removeEventListener("keydown",key,true);root.remove();};
+  return ()=>{closeTrial();window.removeEventListener("keydown",key,true);root.remove();};
 }
 export function mountCombat(game,controller,labels,saveConfig){
   const root=box(document.body,"noah-meadow-combat","bottom:13%;left:50%;transform:translateX(-50%);max-width:90vw;text-align:center;");
@@ -274,3 +293,4 @@ export function mountCombat(game,controller,labels,saveConfig){
   const timer=setInterval(()=>{const m=controller.target;mode.textContent=controller.auto?"自動｜切回手動":"手動｜開始自動";status.textContent=alive(m)?labels(m.def.id)+" HP "+Math.ceil(m.hp)+"/"+m.maxHp:"未選敵";},150);
   return ()=>{clearInterval(timer);ob.disconnect();controlsResize.disconnect();root.remove();barsRoot.remove();window.removeEventListener("resize",reposition);window.removeEventListener("keydown",keys,true);window.removeEventListener("pointerdown",mouse,true);};
 }
+

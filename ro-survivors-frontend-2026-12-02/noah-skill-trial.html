@@ -1,0 +1,168 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>諾亞 · 晨港演武場</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#23454a,#101f28 75%);margin:auto;max-width:920px;padding:12px;color:#f2ecd9;font:15px/1.45 system-ui;min-height:100vh}header,nav,.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}header{justify-content:space-between}b{letter-spacing:.08em;color:#ffdb92}button,select{border:1px solid #577571;border-radius:8px;background:#223f46;color:inherit;padding:9px;cursor:pointer;font:inherit;touch-action:manipulation}button:hover,button.on{border-color:#f7d496;background:#41635e}nav button,.row button{flex:1;white-space:nowrap}nav{margin:10px 0}canvas{width:100%;display:block;background:#345646;border-radius:12px;touch-action:none;border:1px solid #8b9b78}small,#note{color:#abd0c8;font-size:13px}#hud{display:flex;justify-content:space-between;margin:6px 0;flex-wrap:wrap;gap:6px}#msg{color:#ffdc95;min-height:27px;padding:3px}.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:5px 0}.slots button{padding:8px 1px;font-weight:bold;background:linear-gradient(#395964,#23434b)}.slots small{display:block;font-weight:400}.slots .busy{opacity:.65}details{margin-top:9px;background:#132931;padding:10px;border-radius:8px}summary{cursor:pointer}p{margin:6px 0;padding:6px;border-bottom:1px solid #35515a}input{accent-color:#ffda90} @media(max-width:600px){body{font-size:13px;padding:7px}nav{display:grid;grid-template-columns:repeat(3,1fr)}button{padding:6px 2px}small{font-size:11px}canvas{height:34vh}}
+</style>
+<header><b>諾亞　／　晨港演武場</b><small id="who">試玩版 0.1 · 不寫入存檔</small><button id="exit" hidden>返回晨港城</button></header>
+<nav></nav>
+<div class="row"><select id="lv"><option value="1">技能 LV1</option><option value="5">LV5</option><option value="10">LV10</option><option value="20">各技滿級</option></select><select id="scene"><option>五怪實戰</option><option>單體木樁</option><option>五靶練習</option></select><button id="reset">重新開始</button><button id="pause">暫停</button></div>
+<div id="hud"></div><canvas width="900" height="390"></canvas><div id="msg"></div><div class="slots"></div>
+<div class="row"><button id="attack">普攻</button><button id="target">切換目標</button><button id="auto">自動戰鬥</button><button id="friend">治療自己</button></div>
+<div id="note">點地移動，點敵鎖定，靠近後按技能開戰。金圈是目標，白圈是普攻距離。鍵盤 WASD 移動、1–4 施放、空白普攻。點選技能或普攻才開始計時。</div>
+<details open><summary>技能與被動 · 可逐一開關被動比較，變更會重開</summary><div id="info"></div></details>
+<details><summary>試算條件</summary>獨立練習角色，基礎生命 600、魔力 300、攻擊 100。每秒回魔 6。傷害用提案係數直接試算，物防每點抵銷 1 點物理傷害，元素抗性每點暫抵 1% 元素傷害。旋風斬與重擊每逢偶數級增加消耗，旋風斬範圍線性成長。敵人輪流使用物理與元素傷害。牧師配一位模擬友軍。無裝備、掉落、網路同步、障礙或正式傷害公式。</details>
+<script>
+const data=[["強健體魄","10","基礎 HP 每級 +5，滿級 +50","被動"],["鋼鐵之軀","10","每級物防 +3，每 2 級元素抗性 +1，滿級 +30／+5","被動"],["自我修補","5","每級每秒自然回復 +10 HP，滿級 +50 HP／秒","被動"],["武器大師","20","每級物攻 +2，滿級 +40","被動"],["重擊","20","單體物理 110% → 300%，每級 +10 個百分點。距離同普攻","瞬發，15 MP 起，每 2 級 +5，冷卻 2"],["旋風斬","20","周身物理每段 70% → 165%，每級 +5 個百分點。攻速影響頻率，面積 100% → 140%，受增加範圍影響","引導，每秒 3 MP 起，每 2 級 +2，無冷卻。移速 80%，有 MP 可持續，期間禁普攻及其他技能"],["衝鋒","10","朝 2–7 米內敵人突進，抵達近戰距離造成單體物理 80% → 152%。遇牆停止，未抵達不命中","瞬發，12 MP，冷卻 7"],["防禦姿態","10","3 秒內自身一般減傷 +10 → +19 個百分點，仍受上限限制。可攻擊，不保證格擋","瞬發，15 MP，冷卻 15"],["弓術基礎","20","持弓物攻每級 +2，滿級 +40","被動"],["穩定放弦","10","攻速每級 +1%，滿級 +10%","被動"],["追風步","5","移速每級 +1%，滿級 +5%","被動"],["遠望","10","弓系普攻與射擊射程每級 +0.1 米，滿級 +1 米","被動"],["雙發矢","20","單體物理兩箭，每箭 60% → 155%，分開判定，距離同弓普攻","瞬發，14 MP，冷卻 2"],["留傷箭","20","弓普攻距離，物理 55% → 150%，另每 2 秒物理 20% → 58%，共 4 次。同來源刷新續跳，不疊層","瞬發，16 MP，冷卻 6"],["扇形散射","20","前方 60°、6 米物理 90% → 223%，每敵一次，貼臉不重複命中","瞬發，22 MP，冷卻 5"],["撤步射擊","10","向目標射出物理 60% → 132% 的一箭，同時後撤 3 米，遇牆縮短，無無敵","瞬發，12 MP，冷卻 9，弓普攻距離"],["魔力研習","20","魔攻每級 +2，滿級 +40","被動"],["魔力容器","10","基礎 MP 每級 +8，滿級 +80","被動"],["調息","5","自然回魔每級 +1 MP／秒，滿級 +5","被動"],["咒文熟讀","10","詠唱速度每級 +1%，滿級 +10%","被動"],["火矢","20","9 米單體火 150% → 378%，持續施壓","詠唱 1，20 MP，冷卻 3"],["冰針","20","8 米單體冰 75% → 189%，瞬發補刀，無保證冰凍","瞬發，12 MP，冷卻 4"],["落焰","20","8 米內指定地面，半徑 2.5 米火 160% → 426%。開始詠唱後落點固定","詠唱 2，32 MP，冷卻 7"],["魔力衣","10","自身 4 秒護盾吸收魔攻 60% → 150% 的傷害，同技不疊加","瞬發，24 MP，冷卻 18"],["短刃精通","20","持短刃物攻每級 +2，滿級 +40","被動"],["察隙","10","暴擊率每級 +0.5 個百分點，滿級 +5","被動"],["輕身","10","迴避率每級 +0.5 個百分點，滿級 +5","被動"],["夜行步","5","潛行時移速每級 +3%，滿級 +15%","被動"],["潛行","10","隱身 4 → 8.5 秒，主動攻擊或受傷現形。已鎖定攻擊仍能命中，不清除首領仇恨","瞬發，18 MP，冷卻 18"],["破隱斬","20","近戰單體物理 120% → 310%，出手前若隱身，本擊乘 1.5 後現形。不要求背面","瞬發，20 MP，冷卻 6"],["雙刃","20","近戰單體物理兩段，每段 55% → 150%，兩次可各自暴擊","瞬發，13 MP，冷卻 2"],["迴身刃","20","周身半徑 2 米物理 95% → 228%，每敵一次","瞬發，19 MP，冷卻 5"],["祈禱研習","20","魔攻每級 +2，滿級 +40","被動"],["慈心","10","自身施出的治療量每級 +1%，滿級 +10%","被動"],["靜心","5","自然回魔每級 +1 MP／秒，滿級 +5","被動"],["信念","10","基礎 MP 每級 +6，滿級 +60","被動"],["曙光彈","20","8 米單體光 105% → 276%，目標周圍 1.5 米的其他敵人承受一半，主目標不重複受擊","詠唱 0.8，12 MP，冷卻 2"],["治療術","20","8 米內單一友方或自己回復魔攻 120% → 310% 的 HP","詠唱 1，18 MP，冷卻 2"],["晨光","20","自身 4 米內自己與隊友各回復魔攻 65% → 160% 的 HP，每人一次","詠唱 1.5，36 MP，冷卻 8"],["祝禱","10","8 米內單一友方或自己，20 秒內物攻與魔攻 +3% → +7.5%，同名取高，不疊乘","瞬發，20 MP，冷卻 5"],["拳法基礎","20","使用拳系武器物攻每級 +2，滿級 +40","被動"],["壯骨","10","基礎 HP 每級 +8，滿級 +80","被動"],["快拳","10","攻速每級 +1.5%，滿級 +15%","被動"],["吐納","5","每級自然回復 +6 HP／秒，滿級 +30","被動"],["三連拳","20","近戰單體物理三段，每段 38% → 95%，逐段判定，保留合法多段觸發","瞬發，14 MP，冷卻 2"],["踏步拳","10","向 4 米內敵人踏近至普攻距離，單體物理 65% → 128%，不可穿障礙","瞬發，9 MP，冷卻 4"],["掃堂腿","20","周身半徑 2 米物理 85% → 218%，不附必定擊倒","瞬發，18 MP，冷卻 4"],["疾拳","10","5 秒內自身攻速 +8% → +17%，增加普攻機會，三連拳仍固定三段","瞬發，18 MP，冷卻 14"]],jobs=['劍士','弓箭手','法師','盜賊','牧師','格鬥家']
+const $=s=>document.querySelector(s),cv=$('canvas'),c=cv.getContext('2d'),D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),keys=new Set()
+let j=0,p,mobs,t,ally,healFriend,cd,casting,fx,clock,total,started,paused,done,auto,basic,spin,spinTime,spinCost,enabled=[1,1,1,1],stats,previous=0
+const rows=()=>data.slice(j*8,j*8+8),L=i=>Math.min(+$('#lv').value,+data[j*8+i][1])*(i<4?enabled[i]:1),say=s=>$('#msg').textContent=s
+const hero=new URLSearchParams(location.hash.slice(1)).get('hero')
+if(parent!==window){$('#who').textContent=(hero||'旅人')+' · 練習分身';$('#exit').hidden=false;$('#exit').onclick=()=>parent.postMessage('noah-close-trial',location.origin)}
+jobs.forEach((name,i)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>{j=i;enabled=[1,1,1,1];reset()};$('nav').append(b)})
+function reset(){
+ document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',j===i))
+ const [a,b,d,e]=[0,1,2,3].map(L)
+ stats={hp:600+[5*a,0,0,0,0,8*b][j],mp:300+[0,0,8*b,0,6*e,0][j],atk:100+2*(j?a:e),speed:1+(j===1?b*.01:j===5?d*.015:0),range:[2,8+e*.1,8,2,8,2][j],regen:j===0?10*d:j===5?6*e:0,mana:6+([2,4].includes(j)?d:0)}
+ p={x:300,y:195,hp:stats.hp,mp:stats.mp,shield:0,guard:0,hide:0,haste:0,buff:0,aa:0}
+ ally={x:245,y:115,hp:360,buff:0,aa:0};healFriend=false
+ mobs=Array.from({length:$('#scene').selectedIndex===1?1:5},(_,i)=>({x:350+36*i,y:195+[0,-50,50,-85,85][i],hp:$('#scene').selectedIndex?99999:650,max:$('#scene').selectedIndex?99999:650,aa:1+i*.32,hits:0}))
+ t=mobs[0];cd=[0,0,0,0];casting=[];fx=[];clock=total=spinTime=spinCost=0;started=done=paused=auto=basic=spin=false;keys.clear()
+ $('#pause').textContent='暫停';$('#friend').hidden=j!==4
+ $('.slots').innerHTML=rows().slice(4).map((r,i)=>'<button>'+ (i+1)+' '+r[0]+'<small></small></button>').join('')
+ document.querySelectorAll('.slots button').forEach((b,i)=>b.onclick=()=>cast(i))
+ $('#info').innerHTML=rows().map((r,i)=>'<p>'+(i<4?'<input type=checkbox '+(enabled[i]?'checked':'')+'>':'')+'<b>'+r[0]+' LV'+L(i)+'</b>　'+r[2]+' <small>'+r[3]+'</small></p>').join('')
+ document.querySelectorAll('#info input').forEach((b,i)=>b.onchange=()=>{enabled[i]=+b.checked;reset()})
+ say(['先試重擊，再按旋風斬，重按可停轉','留傷箭起手，撤步再散射','先落焰，接著火矢，觀察同時命中','潛行後用破隱斬，傷害提高 50%','切換治療對象，施法時仍能攻擊','先開疾拳和普攻，再打三連拳'][j])
+}
+const live=()=>mobs.filter(m=>m.hp>0),nearest=()=>live().sort((a,b)=>D(a,p)-D(b,p))[0]
+function move(a,b,n){let k=Math.min(1,n/(D(a,b)||1));a.x=clamp(a.x+(b.x-a.x)*k,18,882);a.y=clamp(a.y+(b.y-a.y)*k,22,365)}
+function pop(m,s,color='#ffe8a4'){fx.push({x:m.x+Math.random()*30-15,y:m.y-22,s,color,life:.8})}
+function hit(m,pct,n=1){if(!m||m.hp<=0)return;for(let i=0;i<n&&m.hp>0;i++){let v=Math.round(stats.atk*pct/100*(p.buff>0?1+p.power:1)*(j===3&&Math.random()<L(1)*.005?1.5:1));total+=Math.min(v,m.hp);m.hp=Math.max(0,m.hp-v);pop({...m,y:m.y-i*19},v);fx.push({x:p.x,y:p.y,end:m,life:.16})}}
+function area(o,r,fn){fx.push({x:o.x,y:o.y,r,life:.35});live().filter(m=>D(m,o)<=r).forEach(fn)}
+function heal(m,q){if(m.hp<=0)return;let v=Math.min((m===p?stats.hp:600)-m.hp,stats.atk*q/100*(1+L(1)*.01)*(p.buff>0?1+p.power:1));m.hp+=v;pop(m,'+'+Math.round(v),'#82ffbc')}
+const cost=i=>[[15+5*Math.floor(L(4)/2),3+2*Math.floor(L(5)/2),12,15],[14,16,22,12],[20,12,32,24],[18,20,13,19],[12,18,36,20],[14,9,18,18]][j][i]
+function cast(i,silent=false){
+ if(paused||done)return
+ if(spin){if(i===1)spin=false;else say('先停止旋風斬');return}
+ if(cd[i]>0||casting.some(o=>o.i===i))return
+ if(!t?.hp)t=nearest()
+ if(!t)return
+ const m=t,o={x:m.x,y:m.y},f=healFriend?ally:p,k=L(i+4)-1,id=j*4+i,r=stats.range
+ const range=[2,0,7,0,r,r,6,r,9,8,8,0,0,2,2,0,8,0,0,0,2,4,0,0][id]
+ const fail=s=>{if(!silent)say(s)}
+ if([17,19].includes(id)&&(!f.hp||D(f,p)>240))return fail('友方超出範圍或倒下')
+ if(range&&D(p,m)>range*30)return fail('距離太遠，點地靠近或選下一隻')
+ if(id===2&&D(p,m)<60)return fail('衝鋒需要至少 2 米')
+ if(p.mp<cost(i))return fail('魔力不足')
+ started=true;p.mp-=cost(i);cd[i]=[[2,0,7,15],[2,6,5,9],[3,4,7,18],[18,6,2,5],[2,2,8,5],[2,4,4,14]][j][i]
+ const delay=({8:1,10:2,16:.8,17:1,18:1.5}[id]||0)/(j===2?1+L(3)*.01:1)
+ const execute=()=>{
+ const hidden=p.hide>0;if(j===3&&id!==12)p.hide=0
+ switch(id){
+ case 0:hit(m,110+10*k);break
+ case 1:spin=true;spinTime=0;spinCost=1;basic=false;break
+ case 2:case 21:p.dest=null;move(p,m,Math.max(0,D(p,m)-42));hit(m,id===2?80+8*k:65+7*k);break
+ case 3:p.guard=3;p.reduce=.1+.01*k;break
+ case 4:hit(m,60+5*k,2);break
+ case 5:hit(m,55+5*k);m.dot=4;m.next=m.next||2;m.power=20+2*k;break
+ case 6:area(p,180,x=>{if((m.x-p.x)*(x.x-p.x)+(m.y-p.y)*(x.y-p.y)>=.866*D(p,m)*D(p,x))hit(x,90+7*k)});break
+ case 7:hit(m,60+8*k);p.dest=null;move(p,{x:p.x+100*(p.x-m.x),y:p.y+100*(p.y-m.y)},90);break
+ case 8:hit(m,150+12*k);break
+ case 9:hit(m,75+6*k);break
+ case 10:area(o,75,x=>hit(x,160+14*k));break
+ case 11:p.shield=stats.atk*(.6+.1*k);p.ward=4;break
+ case 12:p.hide=4+.5*k;basic=false;break
+ case 13:hit(m,(120+10*k)*(hidden?1.5:1));break
+ case 14:hit(m,55+5*k,2);break
+ case 15:area(p,60,x=>hit(x,95+7*k));break
+ case 16:area(m,45,x=>hit(x,(105+9*k)*(x===m?1:.5)));break
+ case 17:heal(f,120+10*k);break
+ case 18:for(let a of [p,ally])if(D(p,a)<=120)heal(a,65+5*k);break
+ case 19:f.buff=20;f.power=.03+.005*k;break
+ case 20:hit(m,38+3*k,3);break
+ case 22:area(p,60,x=>hit(x,85+7*k));break
+ case 23:p.haste=5;p.bonus=.08+.01*k;break
+ }}
+ if(delay)casting.push({i,o,left:delay,execute});else execute()
+ say(rows()[i+4][0]+(delay?' · 詠唱中':' · 已施放'))
+}
+
+function tick(dt){
+ if(done||paused)return
+ if(!t?.hp)t=nearest()
+ if(!t||!p.hp){done=true;say(p.hp?'清場完成！按重新開始再試一次。':'倒下了，請重新開始');return}
+ const dx=keys.has('d')-keys.has('a'),dy=keys.has('s')-keys.has('w')
+ if(dx||dy)p.dest={x:p.x+dx*12,y:p.y+dy*12}
+ else if(auto&&D(p,t)>stats.range*29)p.dest={x:t.x,y:t.y,follow:true}
+ if(p.dest?.follow&&D(p,t)<=stats.range*29)p.dest=null
+ if(p.dest){move(p,p.dest,dt*125*(spin?.8:1)*(1+(j===1?L(2)*.01:p.hide>0?L(3)*.03:0)));if(D(p,p.dest)<2||dx||dy)p.dest=null}
+ if(!started)return
+ clock+=dt
+ for(let key of ['guard','hide','haste','ward','buff','aa'])p[key]-=dt
+ if(p.ward<=0)p.shield=0
+ p.hp=Math.min(stats.hp,p.hp+stats.regen*dt);p.mp=Math.min(stats.mp,p.mp+stats.mana*dt)
+ cd=cd.map(x=>Math.max(0,x-dt))
+ casting=casting.filter(q=>{q.left-=dt;if(q.left>0)return true;q.execute();return false})
+ if(auto&&!spin){
+ const order=[[2,3,0,1],[1,2,0,3],[2,0,1,3],[0,1,2,3],[3,0,1,2],[3,1,0,2]][j]
+ for(let i of order){if(j===3&&i===0&&cd[1]>0||j===3&&p.hide>0&&i!==1||j===4&&(i===1||i===2)&&p.hp>stats.hp*.75&&ally.hp>420)continue
+ if(j===4)healFriend=ally.hp>0&&ally.hp/600<p.hp/stats.hp
+ if(j===0&&i===1&&D(p,t)>65)continue
+ cast(i,true)}
+ }
+ if(spin){
+ if(auto&&D(p,t)>70)spin=false
+ else if((spinCost-=dt)<=0){if(p.mp<cost(1))spin=false;else{p.mp-=cost(1);spinCost+=1}}
+ if(spin&&(spinTime-=dt)<=0){spinTime+=1/stats.speed;area(p,70*Math.sqrt(1+.4*(L(5)-1)/19),m=>hit(m,70+5*(L(5)-1)))}
+ }else if((basic||auto&&p.hide<=0)&&p.aa<=0&&D(p,t)<=stats.range*30){p.hide=0;hit(t,85);p.aa=1/(stats.speed+(p.haste>0?p.bonus:0))}
+ if(j===4&&ally.hp>0){ally.buff-=dt;if((ally.aa-=dt)<=0){let v=ally.buff>0?Math.round(28*(1+ally.power)):28;t.hp=Math.max(0,t.hp-v);pop(t,v,'#acf');ally.aa=1.4}}
+ for(let m of live()){
+ if(m.dot&&(m.next-=dt)<=0){hit(m,m.power);m.dot--;m.next=m.dot?2:0}
+ if(!m.hp||$('#scene').selectedIndex)continue
+ let a=j===4&&ally.hp>0&&mobs.indexOf(m)%2?ally:p
+ if(a===p&&p.hide>0)continue
+ if(D(m,a)>43)move(m,a,dt*39) 
+ for(let other of live())if(m!==other&&D(m,other)<36)move(m,{x:2*m.x-other.x,y:2*m.y-other.y},dt*65)
+ if((m.aa-=dt)<=0&&D(m,a)<=44){m.aa=1.65;let v=31,element=m.hits++%2
+ if(a===p){
+ if(j===3&&Math.random()<L(2)*.005){pop(p,'閃避');continue}
+ if(j===0)v=element?v*(1-Math.floor(L(1)/2)/100):Math.max(1,v-3*L(1))
+ if(p.guard>0)v*=1-p.reduce
+ let absorb=Math.min(v,p.shield);v-=absorb;p.shield-=absorb}
+ a.hp=Math.max(0,a.hp-v);pop(a,'−'+Math.round(v),element?'#ffb1ee':'#ff9389')
+ }}
+ fx=fx.filter(q=>(q.life-=dt)>0)
+}
+function circle(x,y,r,color,stroke=false){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=c.strokeStyle=color;stroke?c.stroke():c.fill()}
+function label(x,y,s,color){c.fillStyle=color;c.textAlign='center';c.font='bold 17px system-ui';c.fillText(s,x,y)}
+function draw(){
+ c.fillStyle='#244841';c.fillRect(0,0,900,390)
+ for(let i=0;i<150;i++)circle(i*173%900,i*i*41%390,2+i%3,'#34594b')
+ c.lineWidth=2;for(let r of [110,166,175])circle(450,195,r,'#527263',true)
+ circle(p.x,p.y,stats.range*30,'#ffffff26',true)
+ for(let q of casting)if(j===2&&q.i===2)circle(q.o.x,q.o.y,75,'#ffbe65',true)
+ function unit(a,name,color,max){
+ circle(a.x,a.y+10,17,'#112e30');circle(a.x,a.y,15,color);circle(a.x-5,a.y-2,2,'#152d35');circle(a.x+5,a.y-2,2,'#152d35')
+ c.fillStyle='#142e31';c.fillRect(a.x-23,a.y-26,46,5);c.fillStyle=color;c.fillRect(a.x-23,a.y-26,46*a.hp/max,5);label(a.x,a.y+43,name,'#fff')}
+ for(let m of live()){if(m===t)circle(m.x,m.y,21,'#ffdf80',true);unit(m,Math.ceil(m.hp),'#ed9077',m.max)}
+ if(j===4&&ally.hp)unit(ally,'隊友','#a4efae',600)
+ unit(p,jobs[j],p.hide>0?'#9087c8':'#8cdded',stats.hp)
+ if(p.guard>0||p.shield>0||p.buff>0)circle(p.x,p.y,24,'#9adfff',true)
+ for(let q of fx){if(q.r)circle(q.x,q.y,q.r,'#ffd78b66');else if(q.end){c.beginPath();c.moveTo(q.x,q.y);c.lineTo(q.end.x,q.end.y);c.strokeStyle='#ffdd98';c.stroke()}else label(q.x,q.y-55*(.8-q.life),q.s,q.color)}
+ label(450,24,casting.map(q=>rows()[q.i+4][0]+' '+q.left.toFixed(1)).join('　')||[spin?'旋風斬':'',p.hide>0?'潛行':'',p.guard>0?'防禦':'',p.haste>0?'疾拳':'',p.shield>0?'護盾 '+Math.ceil(p.shield):'',p.buff>0?'祝禱':''].filter(Boolean).join(' '),'#ffdb92')
+ $('#hud').textContent='HP '+Math.ceil(p.hp)+'/'+stats.hp+'　MP '+Math.floor(p.mp)+'/'+stats.mp+'　'+clock.toFixed(1)+' 秒　傷害 '+total+'　DPS '+Math.round(total/Math.max(1,clock))
+ document.querySelectorAll('.slots small').forEach((b,i)=>{b.textContent=spin&&i===1?'停止引導':cd[i]>0?cd[i].toFixed(1)+' 秒':cost(i)+' MP'+(j===0&&i===1?'/秒':'');b.parentNode.classList.toggle('busy',cd[i]>0)})
+ $('#friend').textContent=healFriend?'友方選擇 · 隊友':'友方選擇 · 自己'
+ $('#auto').classList.toggle('on',auto);$('#attack').classList.toggle('on',basic)
+}
+cv.onpointerdown=e=>{const b=cv.getBoundingClientRect(),o={x:(e.clientX-b.left)*900/b.width,y:(e.clientY-b.top)*390/b.height},m=live().sort((a,b)=>D(a,o)-D(b,o))[0];if(m&&D(m,o)<26)t=m;else if(j===4&&D(o,ally)<22)healFriend=true;else p.dest=o}
+$('#target').onclick=()=>t=live()[(live().indexOf(t)+1)%live().length]
+$('#attack').onclick=()=>{if(!spin){started=true;basic=!basic}}
+$('#auto').onclick=()=>{started=true;auto=!auto;basic=false;if(!auto){spin=false;p.dest=null}}
+$('#friend').onclick=()=>healFriend=!healFriend
+$('#reset').onclick=$('#lv').onchange=$('#scene').onchange=reset
+$('#pause').onclick=()=>{$('#pause').textContent=(paused=!paused)?'繼續':'暫停'}
+onkeydown=e=>{if(e.repeat||e.altKey||e.metaKey||e.ctrlKey)return;let k=e.key.toLowerCase();if('1234'.includes(k))cast(+k-1);if(k===' '){e.preventDefault();$('#attack').click()}keys.add(k)}
+onkeyup=e=>keys.delete(e.key.toLowerCase());onblur=()=>keys.clear()
+reset()
+function frame(now){let dt=Math.min(.08,(now-previous)/1000);previous=now;tick(dt);draw();requestAnimationFrame(frame)}requestAnimationFrame(frame)
+</script></html>
