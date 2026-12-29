@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {geometry} from "../ro-survivors-frontend-2026-12-02/noah-route.js";
-import {Meadow,HOMES,MONSTER,normalizeSkills,nativeCatalog,startsFor,bindSkill,legalBinding,createBar,setBar,positionBar,actualLevel} from "../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js";
+import {Meadow,HOMES,MONSTER,normalizeSkills,nativeCatalog,startsFor,bindSkill,legalBinding,createBar,setBar,positionBar,actualLevel,initialBarPosition,layoutBars} from "../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js";
 const defs=Object.fromEntries(Array.from({length:9},(_,i)=>["s"+i,{name:"Skill "+i,create:()=>{},maxLevel:10}]));
 defs.s8.needsShield=true;
 const ids=Array.from({length:9},(_,i)=>({id:"s"+i}));
@@ -39,6 +39,25 @@ test("each bar has six slots, independent geometry/rotation, hidden doesn't revo
  const el={style:{},offsetWidth:100,offsetHeight:200};positionBar(el,p.bars[0],300,300);
  assert.equal(el.style.left,"200px");assert.equal(el.style.top,"100px");
  positionBar(el,p.bars[0],80,100);assert.equal(el.style.left,"0px");assert.equal(el.style.top,"0px");
+});
+test("new bars avoid one another and combat controls without resizing; dragged bar preserved",()=>{
+ const box=(w,h)=>({style:{},offsetWidth:w,offsetHeight:h});
+ const rect=el=>({left:parseFloat(el.style.left),top:parseFloat(el.style.top),right:parseFloat(el.style.left)+el.offsetWidth,bottom:parseFloat(el.style.top)+el.offsetHeight});
+ const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+ let page=createBar(createBar(normalizeSkills(null).pages[0]));
+ for(const [width,height] of [[1280,800],[900,700],[390,700]]){
+   const control={left:(width-320)/2,right:(width+320)/2,top:height-190,bottom:height-92};
+   const a=box(330,96),b=box(330,96);
+   layoutBars([{el:a,bar:page.bars[0]},{el:b,bar:page.bars[1]}],[control],width,height);
+   assert.ok(!overlaps(rect(a),rect(b)));assert.ok(!overlaps(rect(a),control));assert.ok(!overlaps(rect(b),control));
+   for(const r of [rect(a),rect(b)])assert.ok(r.left>=0&&r.top>=0&&r.right<=width&&r.bottom<=height);
+ }
+ page=setBar(page,page.bars[0].id,{x:.35,y:.2,autoPosition:false});
+ const a=box(330,96),b=box(100,278),control={left:440,right:840,top:600,bottom:690};
+ layoutBars([{el:a,bar:page.bars[0]},{el:b,bar:{...page.bars[1],vertical:true}}],[control],1280,800);
+ assert.equal(parseFloat(a.style.left),.35*(1280-330));assert.equal(parseFloat(a.style.top),.2*(800-96));assert.ok(!overlaps(rect(a),rect(b)));
+ assert.equal(normalizeSkills({v:2,pages:[page]}).pages[0].bars[0].autoPosition,false);
+ assert.equal(initialBarPosition(50,50,330,96,[control]).x,0);
 });
 const game=()=>({player:{x:0,y:0},enemies:[],loadout:{noahMeadowStarts:ids.slice(0,8).map(x=>({skill:x.id,level:1})),noahMeadowConfig:normalizeSkills(null)},basicAttack:"basic",slots:ids.map(x=>x.id),mobHp:2,walk:{lineClear:()=>true},weapons:[],inView:()=>true,moveTo(x,y){this.movePath=[{x,y}]},spawnEnemy(id,mult,elite,home){assert.equal(id,MONSTER);assert.equal(mult,2);assert.equal(elite,false);const e={def:{id},...home,hp:30,maxHp:30};this.enemies.push(e);return e;}});
 test("map native population, dead slots not rerolled, partial HP restored, aggro/leash",()=>{

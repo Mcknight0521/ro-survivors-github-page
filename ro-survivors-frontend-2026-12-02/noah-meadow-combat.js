@@ -19,6 +19,7 @@ const blankPage=()=>({bindings:{},bars:[],levels:{}});
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 const codeOk=code=>typeof code==="string"&&/^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|F[1-9]|F1[0-2])$/.test(code)&&!["KeyW","KeyA","KeyS","KeyD","KeyX","KeyB","KeyV"].includes(code);
 const readBar=(bar,i)=>({id:typeof bar?.id==="string"?bar.id:"bar"+i,vertical:bar?.vertical===true,hidden:bar?.hidden===true,
+  autoPosition:bar?.autoPosition===true||!bar||(!Number.isFinite(bar.x)&&!Number.isFinite(bar.y)),
   x:Number.isFinite(bar?.x)?clamp(bar.x,0,1):.5,y:Number.isFinite(bar?.y)?clamp(bar.y,0,1):.8,
   slots:Array.from({length:BAR_SIZE},(_,j)=>typeof bar?.slots?.[j]==="string"?bar.slots[j]:null)});
 export function normalizeSkills(saved){
@@ -46,6 +47,36 @@ export function setBar(page,id,patch){return {...page,bars:page.bars.map((b,i)=>
 export function positionBar(el,bar,w=window.innerWidth,h=window.innerHeight){
   const x=bar.x*Math.max(0,w-el.offsetWidth),y=bar.y*Math.max(0,h-el.offsetHeight);
   el.style.left=x+"px";el.style.top=y+"px";
+}
+// Layout only unplaced bars against actual measured dimensions. Dragged bars
+// keep their saved relative coordinates, even after reload or viewport changes.
+export function initialBarPosition(width,height,w,h,reserved,gap=8){
+  const maxX=Math.max(0,width-w),maxY=Math.max(0,height-h);
+  const xs=new Set([Math.round(maxX/2),0,maxX]),ys=new Set([maxY,0]);
+  for(const r of reserved){
+    xs.add(clamp(Math.floor(r.left-w-gap),0,maxX));xs.add(clamp(Math.ceil(r.right+gap),0,maxX));
+    ys.add(clamp(Math.floor(r.top-h-gap),0,maxY));ys.add(clamp(Math.ceil(r.bottom+gap),0,maxY));
+  }
+  const free=(x,y)=>reserved.every(r=>x+w+gap<=r.left||x>=r.right+gap||y+h+gap<=r.top||y>=r.bottom+gap);
+  const center=maxX/2;
+  for(const y of [...ys].sort((a,b)=>b-a))for(const x of [...xs].sort((a,b)=>Math.abs(a-center)-Math.abs(b-center))){
+    if(free(x,y))return {x,y,fit:true};
+  }
+  // A small viewport or arbitrarily many user-created groups can exhaust space.
+  // Keep controls reachable; users can hide/reposition groups, no hard count cap.
+  return {x:0,y:0,fit:false};
+}
+export function layoutBars(groups,reserved,width,height){
+  const occupied=[...reserved],rect=(x,y,w,h)=>({left:x,top:y,right:x+w,bottom:y+h});
+  for(const {el,bar} of groups.filter(g=>!g.bar.autoPosition)){
+    positionBar(el,bar,width,height);
+    occupied.push(rect(parseFloat(el.style.left),parseFloat(el.style.top),el.offsetWidth,el.offsetHeight));
+  }
+  for(const {el,bar} of groups.filter(g=>g.bar.autoPosition)){
+    const p=initialBarPosition(width,height,el.offsetWidth,el.offsetHeight,occupied);
+    el.style.left=p.x+"px";el.style.top=p.y+"px";
+    occupied.push(rect(p.x,p.y,el.offsetWidth,el.offsetHeight));
+  }
 }
 export class Meadow {
   constructor(game,size,snapshot){
@@ -197,7 +228,7 @@ export function mountCombat(game,controller,labels,saveConfig){
   const status=document.createElement("div");root.append(status);
   const mode=button(root,"手動",()=>{controller.auto=!controller.auto;if(!controller.auto)controller.stop();mode.textContent=controller.auto?"自動｜切回手動":"手動｜開始自動";});
   button(root,"選敵 Tab",()=>controller.cycle());button(root,"普攻 Space",()=>controller.request(game.basicAttack));button(root,"脫戰 X",()=>controller.stop());
-  const config=controller.config;let page=config.pages[config.active],groups=[],saving=false;
+  const config=controller.config;let page=config.pages[config.active],groups=[],saving=false,activeDrag=false;
   const barsRoot=document.createElement("div");document.body.append(barsRoot);
   const update=async next=>{if(saving)return false;saving=true;barsRoot.inert=true;const whole={...config,pages:config.pages.map((p,i)=>i===config.active?next:p)};
     try{if(!await saveConfig(whole)){status.textContent="本機快捷欄存檔未確認";return false;}page=next;controller.config=whole;return true;}finally{saving=false;barsRoot.inert=false;}};
@@ -208,20 +239,23 @@ export function mountCombat(game,controller,labels,saveConfig){
       const el=box(barsRoot,"noah-meadow-"+bar.id,"padding:3px;");
       const handle=button(el,"↕ 拖曳",()=>{});handle.style.touchAction="none";
       let dragging=false,ox=0,oy=0;
-      handle.onpointerdown=e=>{e.preventDefault();e.stopPropagation();dragging=true;const r=el.getBoundingClientRect();ox=e.clientX-r.left;oy=e.clientY-r.top;handle.setPointerCapture(e.pointerId);};
+      handle.onpointerdown=e=>{e.preventDefault();e.stopPropagation();dragging=true;activeDrag=true;const r=el.getBoundingClientRect();ox=e.clientX-r.left;oy=e.clientY-r.top;handle.setPointerCapture(e.pointerId);};
       handle.onpointermove=e=>{if(!dragging)return;el.style.left=clamp(e.clientX-ox,0,Math.max(0,innerWidth-el.offsetWidth))+"px";el.style.top=clamp(e.clientY-oy,0,Math.max(0,innerHeight-el.offsetHeight))+"px";};
-      const finish=async e=>{if(!dragging)return;dragging=false;const p={x:parseFloat(el.style.left)/Math.max(1,innerWidth-el.offsetWidth),y:parseFloat(el.style.top)/Math.max(1,innerHeight-el.offsetHeight)};if(!await update(setBar(page,bar.id,p)))positionBar(el,page.bars.find(b=>b.id===bar.id));};
+      const finish=async e=>{if(!dragging)return;dragging=false;activeDrag=false;const p={autoPosition:false,x:parseFloat(el.style.left)/Math.max(1,innerWidth-el.offsetWidth),y:parseFloat(el.style.top)/Math.max(1,innerHeight-el.offsetHeight)};await update(setBar(page,bar.id,p));reposition();};
       handle.onpointerup=finish;handle.onpointercancel=finish;
       button(el,bar.vertical?"橫向":"直向",async()=>{if(await update(setBar(page,bar.id,{vertical:!bar.vertical})))renderBars();});
       button(el,"隱藏",async()=>{if(await update(setBar(page,bar.id,{hidden:true})))renderBars();});
       const slots=document.createElement("div");slots.style.cssText="display:grid;grid-template-columns:repeat("+(bar.vertical?1:6)+","+u(49)+");gap:2px";el.append(slots);
       bar.slots.forEach(id=>{const b=button(slots,id?labels(id):"—",()=>{if(id)controller.request(id)});b.style.cssText+=";width:100%;height:"+u(42)+";overflow:hidden;padding:0;margin:0;line-height:1.15;font-size:"+u(11);b.disabled=!id||!controller.controlled.has(id);const key=Object.keys(page.bindings).find(k=>page.bindings[k]===id);b.title=(key?key+" ":"")+(id?labels(id):"空欄");b.textContent=id?(key?key.replace("Key","").replace("Digit","")+" ":"")+labels(id):"—";});
-      positionBar(el,bar);groups.push({el,id:bar.id});
+      groups.push({el,id:bar.id});
     }
+    reposition();
   }
   button(root,"顯示已隱藏快捷欄",async()=>{if(await update({...page,bars:page.bars.map(b=>({...b,hidden:false}))}))renderBars();});
-  renderBars();const reposition=()=>{for(const {el,id} of groups){const b=page.bars.find(x=>x.id===id);if(b)positionBar(el,b);}};
+  const reposition=()=>!activeDrag&&layoutBars(groups.map(({el,id})=>({el,bar:page.bars.find(x=>x.id===id)})).filter(g=>g.bar),[root.getBoundingClientRect()],innerWidth,innerHeight);
+  renderBars();
   window.addEventListener("resize",reposition);
+  const controlsResize=new ResizeObserver(reposition);controlsResize.observe(root);
   const ob=new MutationObserver(reposition);ob.observe(document.documentElement,{attributes:true,attributeFilter:["style"]});
   const keys=e=>{if(game.state!=="playing"||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName))return;let used=true;
     if(e.code==="Tab")controller.cycle();else if(e.code==="Space")controller.request(game.basicAttack);else if(e.code==="KeyX")controller.stop();else {const id=page.bindings[e.code];if(controller.controlled.has(id))controller.request(id);else used=false;}
@@ -238,5 +272,5 @@ export function mountCombat(game,controller,labels,saveConfig){
   };
   window.addEventListener("keydown",keys,true);window.addEventListener("pointerdown",mouse,true);
   const timer=setInterval(()=>{const m=controller.target;mode.textContent=controller.auto?"自動｜切回手動":"手動｜開始自動";status.textContent=alive(m)?labels(m.def.id)+" HP "+Math.ceil(m.hp)+"/"+m.maxHp:"未選敵";},150);
-  return ()=>{clearInterval(timer);ob.disconnect();root.remove();barsRoot.remove();window.removeEventListener("resize",reposition);window.removeEventListener("keydown",keys,true);window.removeEventListener("pointerdown",mouse,true);};
+  return ()=>{clearInterval(timer);ob.disconnect();controlsResize.disconnect();root.remove();barsRoot.remove();window.removeEventListener("resize",reposition);window.removeEventListener("keydown",keys,true);window.removeEventListener("pointerdown",mouse,true);};
 }
