@@ -28,22 +28,22 @@ const titleToRoster=async()=>{await page.goto(url,{waitUntil:"domcontentloaded"}
 const create=async(name,job)=>{await click("#btn-create");console.log("JOBS",await page.locator("#cc-jobs button").allTextContents());if(job)await page.locator("#cc-jobs button").filter({hasText:job}).click();await page.locator("#cc-name").fill(name);await click("#cc-ok");await wait(atRoster);await slot(name).waitFor();};
 const fieldState=()=>page.evaluate(()=>{const g=__meadowQA.game();return g&&{state:g.state,player:[g.player.x,g.player.y],hp:g.hp,level:g.level,kills:g.kills,time:g.time,wave:g.waveTime,skills:g.weapons.map(w=>({id:w.id,lv:w.level,rank:w.rank,casts:w.casts,casting:!!w.casting})),enemies:g.enemies.filter(e=>!e.dead).map(e=>({id:e.def.id,hp:e.hp,max:e.maxHp,damage:e.damage,gem:e.gemMult,x:e.x,y:e.y})),loot:g.runLoot,cards:g.runCards,eggs:g.runEggs,base:g.charExp?.base,job:g.charExp?.job,pickups:g.pickups.filter(p=>!p.dead).map(p=>({kind:p.kind,x:p.x,y:p.y,ref:p.ref})),mode:g.noahMeadow?.auto};});
 try{
- await titleToRoster();await create("MageQA",/Mage|法師|Mago/);await page.locator("#slots .slot.empty").first().click();await create("SwordQA",/Swordsman|劍士|Espadach/);
- console.log("ROSTER",await roster());await slot("MageQA").click();await wait(atTown);await shot("01-mage-town");
+ await titleToRoster();await create("NinjaQA",/Ninja|忍者/);await page.locator("#slots .slot.empty").first().click();await create("SwordQA",/Swordsman|劍士|Espadach/);
+ console.log("ROSTER",await roster());await slot("NinjaQA").click();await wait(atTown);await shot("01-mage-town");
  const before=await page.evaluate(()=>__meadowQA.model().catalog);console.log("CATALOG",before);
  await page.evaluate(()=>{const {town,cell}=__meadowQA;town().moveTo(174.5*cell,94.5*cell)});
  await wait(()=>__meadowQA.game()?.map.name==="noah_meadow_v1"&&__meadowQA.game().state==="playing"&&!!__meadowQA.game().noahMeadow?.slots[0]?.enemy);
  console.log("FIELD",JSON.stringify(await fieldState()));await shot("04-meadow-entry");
- await page.evaluate(()=>{const g=__meadowQA.game(),e=g.noahMeadow.slots[0].enemy;g.moveTo(e.x,e.y-100);});
+ await page.evaluate(()=>{const g=__meadowQA.game(),e=g.noahMeadow.slots[0].enemy;g.moveTo(e.x,e.y-25);});
  await page.waitForTimeout(1400);await page.keyboard.press("Tab");
  const bar=page.locator("#noah-meadow-combat");console.log("FIELD BAR",await bar.innerText());
- await bar.getByRole("button",{name:/火矢/}).click({timeout:5000});
- await wait(()=>__meadowQA.game().dmgLog.has("noah_lv1_8"));
- console.log("REAL FIRE HIT",JSON.stringify(await fieldState()));
- await page.keyboard.press("2");await wait(()=>__meadowQA.game().dmgLog.has("noah_lv1_9")||__meadowQA.game().kills>0);
+ await bar.getByRole("button",{name:/潛行/}).click({timeout:5000});
+ await wait(()=>__meadowQA.game().noahMeadow.kit.hide>0);await page.keyboard.press("2");await wait(()=>__meadowQA.game().dmgLog.has("noah_lv1_13"));
+ console.log("REAL NINJA HIT",JSON.stringify(await fieldState()));
+
  await shot("fire");await page.setViewportSize({width:390,height:844});
- await bar.getByRole("button",{name:/魔力衣/}).click({timeout:5000});
- await wait(()=>__meadowQA.game().noahMeadow.kit.ward>0);
+ await bar.getByRole("button",{name:/迴身刃/}).click({timeout:5000});
+ await wait(()=>__meadowQA.game().noahMeadow.kit.left(15)>0);
  await shot("mobile");assert.deepEqual(errors,[]);console.log("PASS LIVE SKILLS");
 }catch(e){console.log("FAIL",e.stack);console.log("STATE",await fieldState().catch(()=>null));console.log("BODY",await page.locator("body").innerText().then(s=>s.slice(0,1000)).catch(()=>null));await shot("failure").catch(()=>{});process.exitCode=1;}
 finally{console.log("PAGEERRORS",errors);await browser.close();server.kill();}
