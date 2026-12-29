@@ -123,6 +123,7 @@ export function makeMap(scene) {
 export function showRouteHint(root,scene){
   const el=document.createElement("div");
   el.style.cssText="position:fixed;left:50%;bottom:18%;width:max-content;max-width:80vw;text-align:center;transform:translateX(-50%);padding:8px 13px;background:#172c27ed;color:#ffedba;border:1px solid #dbb968;border-radius:5px;z-index:10;pointer-events:none;font:14px sans-serif";
+  el.classList.add("noah-route-hint");
   el.textContent=scene==="town"?"晨港城　沿大道向南走，穿過金色城門前往翠野":"翠野　沿小徑向北走，穿過金色城門回城";
   root.append(el);
   return {message(text){el.textContent=text;},destroy(){el.remove();}};

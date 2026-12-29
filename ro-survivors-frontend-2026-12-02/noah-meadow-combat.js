@@ -215,6 +215,7 @@ function line(parent,text){const el=document.createElement("div");el.textContent
 function uiStyle(){
  const style=document.createElement("style");
  style.textContent=`
+ body:has(#charpanel:not(.hidden)) .noah-route-hint{display:none!important}
  #charpanel.noah-open .panel-body>.tab:not(#noah-meadow-town-skills){display:none!important}
  #charpanel .cp-tabrow:has(.noah-switch){display:flex;justify-content:center;flex-wrap:wrap;gap:4px}
  #charpanel .cp-tabrow:has(.noah-switch) .tabs{flex-wrap:wrap}
@@ -786,7 +787,7 @@ export function allocate(page,j,budget,i,delta){
 }
 const costAt=(n,l)=>mana[n]+(n===0?5:n===1?2:0)*Math.floor(l/2);
 const amountAt=(n,l)=>[110,70,80,10,60,55,90,60,150,75,160,60,4,120,55,95,105,120,65,3,38,65,85,8][n]+(l-1)*[10,5,8,1,5,5,7,8,12,6,14,10,.5,10,5,7,9,10,5,.5,3,7,7,1][n];
-function description(j,i,l){
+export function description(j,i,l){
   if(i<4)return [
     "基礎 HP +"+5*l,"物防 +"+3*l+" · 元素抗性 +"+Math.floor(l/2),"每秒回復 "+10*l+" HP","物攻 +"+2*l,
     "遠攻 +"+2*l,"普攻速度 +"+l+"%","移速 +"+l+"%","新射擊射程 +"+l/10+" 格",
@@ -795,7 +796,7 @@ function description(j,i,l){
     "魔攻 +"+2*l,"治療效果 +"+l+"%","每秒回復 "+l+" MP","MP 上限 +"+6*l,
     "物攻 +"+2*l,"基礎 HP +"+8*l,"普攻速度 +"+l*1.5+"%","每秒回復 "+6*l+" HP"
   ][j*4+i];
-  const n=j*4+i,v=amountAt(n,l);
+  const n=j*4+(i-4),v=amountAt(n,l);
   return ["近戰重擊 "+v+"%","周身每段 "+v+"% · 範圍 "+Math.round(100+40*(l-1)/19)+"% · 移速 80%，再按停轉","突進 2–7 格 · "+v+"%","減傷 +"+v+" 百分點 · 3 秒",
     "雙箭各 "+v+"%","射擊 "+v+"% · 每 2 秒 "+(18+2*l)+"%，共四次","前方扇形 "+v+"%","射擊 "+v+"% · 後撤 3 格",
     "火屬性 "+v+"% · 9 格","冰屬性 "+v+"% · 8 格","半徑 2.5 格 · 火 "+v+"%","4 秒內吸收魔攻 "+v+"% 傷害",

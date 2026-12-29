@@ -24,3 +24,13 @@ test('preserve existing hotkeys and native ranks; passives and active costs scal
  const k=new FieldKit({game:g,config},nativeCatalog({id:"swordsman"},{starts:[]},[],{}));
  assert.equal(k.value(0),300);assert.equal(k.cost(0),65);assert.equal(g.hp,140);assert.equal(p.levels.bash,3);assert.equal(p.bindings.Digit1,"bash");
 });
+
+import {description} from '../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js';
+test('active descriptions match each family and slot at both levels',()=>{
+ const prefixes=['近戰重擊','周身每段','突進 2','減傷','雙箭','射擊','前方扇形','射擊','火屬性','冰屬性','半徑','4 秒','潛行','斬擊','雙擊','周身 2','光','自身治療','自身治療','新技能','三拳','突進 4','周身 2','普攻速度'];
+ for(const l of [1,2])prefixes.forEach((p,n)=>assert.ok(description(Math.floor(n/4),4+n%4,l).startsWith(p)));
+ assert.equal(description(0,4,1),'近戰重擊 110%');
+ assert.equal(description(0,4,2),'近戰重擊 120%');
+ assert.match(description(0,5,1),/^周身每段 70%/);
+ assert.match(description(0,5,2),/^周身每段 75%/);
+});
