@@ -32,27 +32,26 @@ try{
  console.log("ROSTER",await roster());await slot("MageQA").click();await wait(atTown);await shot("01-mage-town");
  const before=await page.evaluate(()=>__meadowQA.model().catalog);console.log("CATALOG",before);
  await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"技能",exact:true}).click();
- const skills=before.filter(s=>s.usable&&s.rank===1);assert.ok(skills.length>=7,"native mage has seven active skills");for(let i=0;i<7;i++){const row=page.locator("#noah-meadow-town-skills div").filter({has:page.getByRole("button",{name:"綁定",exact:true})}).filter({hasText:skills[i].name+" LV1"}).last();await row.getByRole("button",{name:"綁定",exact:true}).click();await page.keyboard.press(String(i+1));}
+ const skills=before.filter(s=>s.usable&&s.rank===1);assert.ok(skills.length>=7,"native mage has seven active skills");for(let i=0;i<7;i++){const row=page.locator("#noah-meadow-town-skills div").filter({has:page.getByRole("button",{name:"綁定",exact:true})}).filter({hasText:skills[i].name+" LV1"}).last();await row.getByRole("button",{name:"綁定",exact:true}).click();await page.keyboard.press(String(i+1));await page.waitForFunction(({code,id})=>{const m=__meadowQA.model();return m.config.pages[m.config.active].bindings[code]===id&&!document.querySelector("#noah-meadow-town-skills div[inert]");},{code:"Digit"+(i+1),id:skills[i].id});}
  console.log("CONFIG",await page.evaluate(()=>__meadowQA.model().config));await shot("02-mage-bind");
- await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"新增 6 格快捷欄"}).click();
- await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"新增 6 格快捷欄"}).click();
+ for(let i=1;i<=2;i++){await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"新增 6 格快捷欄"}).click();await page.waitForFunction(n=>document.querySelectorAll("#noah-meadow-town-skills select").length===n*6&&!document.querySelector("#noah-meadow-town-skills div[inert]"),i);}
  const selects=page.locator("#noah-meadow-town-skills select");assert.equal(await selects.count(),12);
- await selects.nth(0).selectOption(skills[0].id);await selects.nth(6).selectOption(skills[6].id);await shot("03-two-bars-config");
+ await selects.nth(0).selectOption(skills[0].id);await page.waitForFunction(id=>__meadowQA.model().config.pages[0].bars[0].slots[0]===id&&!document.querySelector("#noah-meadow-town-skills div[inert]"),skills[0].id);await selects.nth(6).selectOption(skills[6].id);await page.waitForFunction(id=>__meadowQA.model().config.pages[0].bars[1].slots[0]===id&&!document.querySelector("#noah-meadow-town-skills div[inert]"),skills[6].id);await shot("03-two-bars-config");
  await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"配置",exact:true}).click();
  await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"配置 2",exact:true}).click();
- await wait(()=>__meadowQA.model().config.active===1);assert.deepEqual((await page.evaluate(()=>__meadowQA.model().config)).pages[1].bindings,{});
+ await wait(()=>__meadowQA.model().config.active===1&&!document.querySelector("#noah-meadow-town-skills div[inert]"));assert.deepEqual((await page.evaluate(()=>__meadowQA.model().config)).pages[1].bindings,{});
  await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"配置 1",exact:true}).click();
- await wait(()=>__meadowQA.model().config.active===0);assert.equal((await page.evaluate(()=>__meadowQA.model().config)).pages[0].bindings.Digit7,skills[6].id);
+ await wait(()=>__meadowQA.model().config.active===0&&!document.querySelector("#noah-meadow-town-skills div[inert]"));assert.equal((await page.evaluate(()=>__meadowQA.model().config)).pages[0].bindings.Digit7,skills[6].id);
  await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"天賦 2",exact:true}).click();
- await wait(()=>__meadowQA.model().talents.active===1);
- await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"天賦 1",exact:true}).click();await wait(()=>__meadowQA.model().talents.active===0);
+ await wait(()=>__meadowQA.model().talents.active===1&&!document.querySelector("#noah-meadow-town-skills div[inert]"));
+ await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"天賦 1",exact:true}).click();await wait(()=>__meadowQA.model().talents.active===0&&!document.querySelector("#noah-meadow-town-skills div[inert]"));
  await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"收合"}).click();
  assert.equal(await page.evaluate(()=>__meadowQA.savedDurable()),true);
  await page.evaluate(()=>{const {town,cell}=__meadowQA;town().moveTo(174.5*cell,94.5*cell)});
  await wait(()=>__meadowQA.game()?.map.name==="noah_meadow_v1"&&__meadowQA.game().state==="playing"&&!!__meadowQA.game().noahMeadow?.slots[0]?.enemy);
  console.log("FIELD",JSON.stringify(await fieldState()));await shot("04-meadow-entry");
  await page.waitForTimeout(1500);let st=await fieldState();assert.equal(st.kills,0);assert.equal(st.skills.reduce((n,w)=>n+w.casts,0),0);assert.equal(st.wave,0);
- const control=page.locator("#noah-meadow-combat");const bar=page.locator("#noah-meadow-bar1");await bar.getByRole("button",{name:"直向"}).click();const handle=bar.getByRole("button",{name:"↕ 拖曳"});const b=await handle.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+170,b.y+b.height/2-160,{steps:10});await page.mouse.up();await shot("05-drag-vertical");
+ const control=page.locator("#noah-meadow-combat");const bar=page.locator("#noah-meadow-bar1");await bar.getByRole("button",{name:"直向"}).click();await bar.getByRole("button",{name:"橫向"}).waitFor();const handle=bar.getByRole("button",{name:"↕ 拖曳"});const b=await handle.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+170,b.y+b.height/2-160,{steps:10});await page.mouse.up();await wait(()=>!document.querySelector("#noah-meadow-bar1")?.parentElement.inert);await shot("05-drag-vertical");
  assert.equal((await fieldState()).skills.reduce((n,w)=>n+w.casts,0),0);
  await page.setViewportSize({width:900,height:700});await page.waitForTimeout(300);const rb=await bar.boundingBox();assert.ok(rb.x>=0&&rb.y>=0&&rb.x+rb.width<=900&&rb.y+rb.height<=700);await page.setViewportSize({width:1280,height:800});await page.waitForTimeout(300);
  await bar.getByRole("button",{name:"隱藏"}).click();await bar.waitFor({state:"detached"});assert.equal(await bar.count(),0);
@@ -102,7 +101,7 @@ try{
  const swordSkill=sword.find(x=>x.usable&&x.id==="bash");assert.ok(swordSkill);
  await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"技能",exact:true}).click();
  const swordRow=page.locator("#noah-meadow-town-skills div").filter({has:page.getByRole("button",{name:"綁定",exact:true})}).filter({hasText:swordSkill.name+" LV1"}).last();
- await swordRow.getByRole("button",{name:"綁定",exact:true}).click();await page.keyboard.press("1");
+ await swordRow.getByRole("button",{name:"綁定",exact:true}).click();await page.keyboard.press("1");await page.waitForFunction(id=>__meadowQA.model().config.pages[0].bindings.Digit1===id&&!document.querySelector("#noah-meadow-town-skills div[inert]"),swordSkill.id);
  await page.locator("#noah-meadow-town-skills").getByRole("button",{name:"收合"}).click();
  await page.evaluate(()=>{const {town,cell}=__meadowQA;town().moveTo(174.5*cell,94.5*cell)});
  await wait(()=>__meadowQA.game()?.noahMeadow?.slots[0]?.enemy&&__meadowQA.game().state==="playing");

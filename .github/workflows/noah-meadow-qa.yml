@@ -21,7 +21,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test tests/noah-meadow.test.mjs tests/noah-route.test.mjs tests/noah-direct-entry.test.mjs
+      - name: Real meadow gameplay with disposable guest
+        if: always()
+        run: node tests/noah-meadow-browser.mjs
       - name: Native direct-entry browser regression
+        if: always()
         id: direct
         run: node tests/noah-direct-entry-browser.mjs
       - name: Original 2.7.2 comparison on direct-entry failure
@@ -32,11 +36,13 @@ jobs:
           cp "$file" "$RUNNER_TEMP/noah-candidate-main.js"
           trap 'cp "$RUNNER_TEMP/noah-candidate-main.js" "$file"' EXIT
           git show e15781047425ccc688306f00c406f72cba840639:"$file" > "$file"
+          mv qa-screenshots "$RUNNER_TEMP/noah-candidate-screenshots"
+          set +e
           node tests/noah-direct-entry-browser.mjs
+          result=$?
           mv qa-screenshots qa-baseline-screenshots
-      - name: Real meadow gameplay with disposable guest
-        if: always()
-        run: node tests/noah-meadow-browser.mjs
+          mv "$RUNNER_TEMP/noah-candidate-screenshots" qa-screenshots
+          exit "$result"
       - name: Evidence
         if: always()
         uses: actions/upload-artifact@v4
