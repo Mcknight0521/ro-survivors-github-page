@@ -79,9 +79,29 @@ export function layoutBars(groups,reserved,width,height){
   }
 }
 export const RESPAWN_SECONDS=10;
+// https://rodatabase.com/monster/id/1002 (normal drops, independent rolls)
+export const materials=[['jellopy','傑勒比結晶',70],['wing','蒼蠅翅膀',5],['mucus','黏稠液體',4],['apple','蘋果',1.5],['greenApple','青蘋果',0.2]];
+function quantities(data){
+ return Object.fromEntries(materials.map(([id])=>[id,Number.isSafeInteger(data?.[id])&&data[id]>0?data[id]:0]));
+}
+function summaryOf(data){
+ const q=quantities(data);
+ return materials.filter(([id])=>q[id]).map(([id,name])=>name+" × "+q[id]).join("、");
+}
+export function bankMaterials(character,controller){
+ if(controller.banked)return;
+ const q=quantities(character.noahMaterials),extra=quantities(controller.materials);
+ for(const [id] of materials)q[id]+=extra[id];
+ character.noahMaterials=q;controller.banked=true;
+}
 export class Meadow {
+  collectMaterials(random=Math.random){
+    const got=[];
+    for(const [id,name,p] of materials)if(random()<p/100){this.materials[id]++;got.push(name)}
+    if(got.length){this.pickupText=got.join("、")+" +1";this.pickupUntil=this.game.time+3}
+  }
   constructor(game,size,snapshot){
-    this.resuming=!!snapshot;this.game=game;this.size=size;this.auto=false;this.target=null;this.queue=new Set();this.repeatBasic=false;
+    this.materials=quantities(snapshot?.meadowMaterials);this.resuming=!!snapshot;this.game=game;this.size=size;this.auto=false;this.target=null;this.queue=new Set();this.repeatBasic=false;
     this.slots=HOMES.map(([x,y],i)=>({i,home:{x:(x+.5)*size,y:(y+.5)*size},enemy:null,done:false,engaged:false}));
     this.saved=Array.isArray(snapshot?.meadowSlots)?snapshot.meadowSlots:null;this.controlled=new Set(game.loadout.noahMeadowStarts.map(x=>x.skill));this.config=game.loadout.noahMeadowConfig;this.wrapped=new WeakSet();this.lastCheckpoint="";
   }
@@ -253,6 +273,10 @@ export function mountSkillPanel(read,save,swapTalent){
   const style=uiStyle(),root=document.createElement("div"),body=root;
   root.id="noah-meadow-town-skills";root.className="tab";root.hidden=true;
   panel.querySelector(".panel-body").append(root);
+  const bag=document.createElement("div");bag.id="noah-materials";
+  bag.style.cssText="font-size:var(--fs-sm,13px);padding:4px 8px;color:#294779;max-height:5em;overflow:auto";
+  bag.textContent="翠野材料　"+(summaryOf(read()?.character?.noahMaterials)||"尚未取得");
+  panel.querySelector("#cp-tab-inv .inv-box .box-title")?.after(bag);
   const trigger=document.createElement("button");trigger.type="button";trigger.className="tab-btn noah-switch";trigger.dataset.tab="noah";trigger.textContent="技能";
   tabs.querySelector('[data-tab="talents"]').before(trigger);
   let tab=1,capture=null,saving=false,oldTab;
@@ -350,7 +374,7 @@ export function mountSkillPanel(read,save,swapTalent){
     // never override native movement/pause. No numeric skill count limit.
     const next=bindSkill(c.page,e.code,c.id,m.catalog);if(next)c.modify(next);else{render();line(body,"此按鍵暫不可用或已綁定，請選其他鍵。");}};
   window.addEventListener("keydown",key,true);
-  return ()=>{window.removeEventListener("keydown",key,true);observer.disconnect();tabs.removeEventListener("click",click,true);close();root.remove();trigger.remove();style.remove();};
+  return ()=>{window.removeEventListener("keydown",key,true);bag.remove();observer.disconnect();tabs.removeEventListener("click",click,true);close();root.remove();trigger.remove();style.remove();};
 }
 export function mountCombat(game,controller,labels,saveConfig){
   const style=uiStyle(),dock=document.getElementById("skillbar");
@@ -420,9 +444,10 @@ export function mountCombat(game,controller,labels,saveConfig){
     const names=ground.map(x=>x.kind==="card"?card(x.ref):item(x.ref));
     const possible=[...(info.gear??[]),info.card,info.egg].filter(Boolean);
     const counts=items=>{const entries=new Map();for(const x of items)entries.set(x,(entries.get(x)||0)+1);return Array.from(entries,([k,v])=>k+(v>1?" × "+v:"")).join("、")||"無"};
-    pending.textContent=["波利 · 可能掉落（依條件）",counts(possible),info.count>=info.cap?"本次小怪裝備掉落已達上限":"","地面待撿 · 靠近拾取",counts(names),"已拾取 · 回城自動入帳",counts(drops)].filter(Boolean).join("\n");
+    pending.textContent=["波利 · 可能掉落（依條件）",materials.map(([,name,p])=>name+" "+p+"%").join("、"),"材料自動拾取，回城存入背包","其他掉落 · "+counts(possible),info.count>=info.cap?"本次小怪裝備掉落已達上限":"","地面待撿 · 靠近拾取",counts(names),"已拾取 · 回城自動入帳",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");
   }
   const timer=setInterval(()=>{refreshLoot();const m=controller.target;mode.textContent=controller.auto?"自動":"手動";mode.classList.toggle("primary",controller.auto);revealBars.hidden=!page.bars.some(b=>b.hidden);status.textContent=alive(m)?labels(m.def.id)+" HP "+Math.ceil(m.hp)+"/"+m.maxHp:"未選敵";
+    if(game.time<controller.pickupUntil)status.textContent="拾取 "+controller.pickupText;
     const wait=controller.slots.filter(x=>x.done);
     if(wait.length)status.textContent+=" · "+wait.length+" 處重生中，最近 "+Math.ceil(Math.max(0,Math.min(...wait.map(x=>x.due))-game.time))+" 秒";
   },150);
