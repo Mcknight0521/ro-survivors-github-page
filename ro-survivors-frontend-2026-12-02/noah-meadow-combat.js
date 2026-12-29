@@ -78,6 +78,7 @@ export function layoutBars(groups,reserved,width,height){
     occupied.push(rect(p.x,p.y,el.offsetWidth,el.offsetHeight));
   }
 }
+export const RESPAWN_SECONDS=10;
 export class Meadow {
   constructor(game,size,snapshot){
     this.resuming=!!snapshot;this.game=game;this.size=size;this.auto=false;this.target=null;this.queue=new Set();this.repeatBasic=false;
@@ -87,7 +88,7 @@ export class Meadow {
   populate(){
     for(const slot of this.slots){
       const old=this.saved?.find(x=>x.i===slot.i);
-      if(old?.done){slot.done=true;continue;}
+      if(old?.done){slot.done=true;slot.due=(this.game.time||0)+(Number.isFinite(old.remaining)?clamp(old.remaining,0,RESPAWN_SECONDS):RESPAWN_SECONDS);continue;}
       const {home}=slot;
       const e=this.game.spawnEnemy(MONSTER,this.game.mobHp,false,home);
       if(!e)throw Error("Meadow native spawn failed");
@@ -97,7 +98,30 @@ export class Meadow {
     }
     this.saved=null;
   }
-  snapshot(){return this.slots.map(({i,enemy,done})=>done||enemy&&!alive(enemy)?{i,done:true}:enemy?{i,hp:enemy.hp,x:enemy.x,y:enemy.y}:{i});}
+  scheduleDeaths(){
+    for(const slot of this.slots){
+      if(!slot.done&&slot.enemy&&!alive(slot.enemy)){
+        slot.done=true;slot.due=(this.game.time||0)+RESPAWN_SECONDS;
+        slot.engaged=false;slot.returning=false;
+      }
+    }
+  }
+  respawn(){
+    const g=this.game;
+    if(g.state!=="playing"||g.player.dead)return;
+    this.scheduleDeaths();
+    for(const slot of this.slots){
+      if(!slot.done||g.time<slot.due)continue;
+      const enemy=g.spawnEnemy(MONSTER,g.mobHp,false,slot.home);
+      if(!enemy){slot.due=g.time+1;continue}
+      Object.assign(slot,{enemy,done:false,due:0,engaged:false,returning:false});
+      this.lastCheckpoint="";
+    }
+  }
+  snapshot(){
+    this.scheduleDeaths();
+    return this.slots.map(({i,enemy,done,due})=>done?{i,done:true,remaining:clamp(due-(this.game.time||0),0,RESPAWN_SECONDS)}:enemy?{i,hp:enemy.hp,x:enemy.x,y:enemy.y}:{i});
+  }
   chaseTarget(enemy){
     const slot=this.slots.find(s=>s.enemy===enemy);
     if(!slot)return this.game.player;
@@ -115,6 +139,7 @@ export class Meadow {
     if(skills.length===4&&!this.kit){this.kit=new FieldKit(this,skills);this.kit.restore(Array.isArray(saved)?saved:[])}
     for(const row of Array.isArray(saved)?saved:[]){const w=this.game.weapons.find(w=>w.id===row.id);if(w&&Number.isFinite(row.timer)&&row.timer>=0){w.timer=row.timer;if(Number.isFinite(row.cdTotal))w.cdTotal=row.cdTotal;}}}
   checkpoint(){
+    this.respawn();
     const g=this.game,key=[g.kills,g.runLoot.length,g.runCards.length,g.runEggs.length,g.runJewels.length].join(":");
     if(this.lastCheckpoint===key)return;this.lastCheckpoint=key;this.onCheckpoint?.();
   }
@@ -190,15 +215,61 @@ function line(parent,text){const el=document.createElement("div");el.textContent
 export function mountSkillPanel(read,save,swapTalent){
   const root=box(document.body,"noah-meadow-town-skills","right:12px;top:20%;max-width:min(340px,86vw);");
   const body=document.createElement("div");body.hidden=true;body.style.cssText="max-height:62vh;overflow:auto";
-  let tab=1,capture=null,saving=false;
+  let tab=1,capture=null,saving=false,category="全部",sort=false;
+  const open=n=>{capture=null;tab=n;body.hidden=false;body.scrollTop=0;render()};
+  button(root,"角色",()=>open(-1));button(root,"裝備",()=>open(-2));
   button(root,"技能",()=>{tab=1;body.hidden=false;render()});button(root,"配置",()=>{tab=0;body.hidden=false;render()});button(root,"收合",()=>{body.hidden=true;capture=null;});
+  button(root,"天賦",()=>open(-3));button(root,"背包",()=>{category="全部";open(-4)});
   root.append(body);
+  let db;
+  import("./build/soul_linker-JI7_ZzFw.js").then(m=>{db=m;if(!body.hidden&&tab<0)render()}).catch(()=>{});
   function render(){
     const model=read();body.replaceChildren();if(!model)return;
     const {catalog,config,locked,talents}=model, page=config.pages[config.active];
     const update=async next=>{if(saving)return;saving=true;body.inert=true;try{if(locked||!await save(next)){line(body,"本機存檔尚未確認，請先完成未結算遠征或重試。");return;}render();}finally{saving=false;body.inert=false;}};
     const modify=next=>update({...config,pages:config.pages.map((p,i)=>i===config.active?next:p)});
     if(locked)line(body,"有未結算遠征，僅可檢視。");
+    const fieldSkills=catalog.filter(s=>s.fieldAction),j=fieldSkills.length?fieldSkills[0].n>>2:-1;
+    const ch=model.character;
+    if(tab<0){
+      const title=line(body,(ch.name||"旅人")+"　LV "+ch.level+"　JOB "+ch.jobLevel+" · 晨港城");
+      title.style.cssText="color:#ffdf95;font-weight:bold;margin:6px";
+      if(tab===-1){
+        line(body,"職業　"+(db?.j?translate(db,db.j(ch.promotion||ch.job)?.name):ch.job));
+        line(body,"EXP "+ch.exp+" · JOB EXP "+ch.jobExp);
+        for(const key of ["str","agi","vit","int","dex","luk"])line(body,key.toUpperCase()+"　"+(ch.stats?.[key]??"—"));
+        if(j>=0){line(body,"翠野 · "+familyNames[j]+"系");line(body,"MP 上限 "+mpMax(j)+"　自然回復 "+mpRate(j)+"／秒");
+          line(body,locked?"繼續遠征時讀取場內剩餘 MP。":"新遠征以滿 MP 出發，旋風斬引導時暫停回魔。");
+          line(body,"試玩數值，僅本職新技能使用。")}
+        button(body,"查看技能",()=>open(1));return;
+      }
+      if(tab===-3){
+        for(const [id,level] of Object.entries(ch.talents??{}).filter(([,v])=>v>0))line(body,translate(db,db?.d?.[id]?.name??id)+"　LV "+level);
+        if(!Object.values(ch.talents??{}).some(v=>v>0))line(body,"尚未分配天賦");
+        button(body,"切換配置",()=>open(0));return;
+      }
+      const rows=bagRows(ch,db),gear=tab===-2;
+      if(!gear){
+        for(const cat of ["全部","裝備","卡片","消耗品","材料","通貨","其他"])button(body,(category===cat?"✓ ":"")+cat,()=>{category=cat;render()});
+        button(body,sort?"恢復順序":"按名稱整理",()=>{sort=!sort;render()});
+        line(body,"角色持有物 · 不含共用倉庫、帳號錢包與未結算拾取");
+      }
+      const shown=rows.filter(r=>gear?r.worn:category==="全部"||r.cat===category);
+      if(sort)shown.sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"));
+      if(!shown.length)line(body,!gear&&["消耗品","通貨","其他","材料"].includes(category)?"此分類尚未接入角色背包":"此處沒有物品");
+      for(const r of shown){
+        const detail=document.createElement("details"),head=document.createElement("summary");
+        head.style.cssText="cursor:pointer;padding:6px;border-bottom:1px solid #ffffff24";
+        head.textContent=(r.worn?"◆ ":"")+r.name+" × "+r.count;
+        if(r.icon){const img=document.createElement("img");img.src=r.icon;img.alt="";img.style.cssText="width:26px;height:26px;vertical-align:middle;margin-right:5px";head.prepend(img)}
+        detail.append(head);line(detail,r.description);
+        if(r.slot&&!r.worn){const equipped=rows.filter(x=>x.worn&&x.slot===r.slot);
+          for(const x of equipped)line(detail,"已穿戴　"+x.name+" · "+x.description)}
+        body.append(detail);
+      }
+      if(gear)button(body,"查看背包裝備",()=>{category="裝備";open(-4)});
+      return;
+    }
     if(tab===0){
       line(body,"技能配置");for(let i=0;i<FREE_PAGES;i++){const b=button(body,"配置 "+(i+1)+(config.active===i?" ✓":""),()=>update({...config,active:i}));b.disabled=locked;}
       line(body,"第 3、4 頁待購買規格確認，尚未開放。");
@@ -211,8 +282,17 @@ export function mountSkillPanel(read,save,swapTalent){
     if(tab===3){line(body,"三轉未開放新解鎖");if(!catalog.some(s=>s.rank===3))return;}
     const field=catalog.filter(s=>s.fieldAction);
     if(tab===1&&field.length){const j=field[0].n>>2;line(body,"翠野 · "+familyNames[j]+" LV1　直接點按或用未占用的 1–4 鍵");line(body,"被動已啟用 · "+skillNames.slice(8*j,8*j+4).join("／"));}
-    for(const s of catalog.filter(s=>s.rank===tab)){
+    if(tab===1&&j>=0){
+      line(body,"MP 上限 "+mpMax(j)+" · 每秒 +"+mpRate(j)+" · 僅下列新技能消耗");
+      for(const text of passiveInfo[j])line(body,text);
+    }
+    for(const s of catalog.filter(s=>s.rank===tab).sort((a,b)=>Number(!!b.fieldAction)-Number(!!a.fieldAction))){
       const row=line(body,s.name+" LV"+actualLevel(page,s)+(s.usable?"":"（裝備條件未滿足）"));
+      if(s.fieldAction){
+        const n=s.n;row.style.cssText="border-top:1px solid #ffffff22;padding:6px 0;color:#ffdf95";
+        line(row,actionInfo[n]).style.color="#ecf2de";
+        line(row,mana[n]+" MP"+(n===1?"／秒":"")+" · "+(n===1?"引導":(castBase[n]?castBase[n]+" 秒詠唱":"瞬發"))+" · 冷卻 "+cooldown[n]+" 秒").style.color="#9edff8";
+      }
       const old=Object.keys(page.bindings).find(k=>page.bindings[k]===s.id);
       const bind=button(row,old??"綁定",()=>{capture={id:s.id,page,modify};bind.textContent="按下要綁定的鍵";});bind.disabled=locked;
       if(old){const b=button(row,"解除",()=>modify(unbindSkill(page,s.id)));b.disabled=locked;}
@@ -283,7 +363,18 @@ export function mountCombat(game,controller,labels,saveConfig){
     else if(controller.auto||controller.repeatBasic)controller.stop();
   };
   window.addEventListener("keydown",keys,true);window.addEventListener("pointerdown",mouse,true);
-  const timer=setInterval(()=>{const m=controller.target;mode.textContent=controller.auto?"自動｜切回手動":"手動｜開始自動";status.textContent=alive(m)?labels(m.def.id)+" HP "+Math.ceil(m.hp)+"/"+m.maxHp:"未選敵";},150);
+  const loot=button(root,"拾取清單",()=>{pending.hidden=!pending.hidden;refreshLoot()});
+  const pending=line(root,"");pending.hidden=true;pending.style.cssText="max-height:15vh;overflow:auto;white-space:pre-line";
+  let db;import("./build/soul_linker-JI7_ZzFw.js").then(m=>db=m).catch(()=>{});
+  function refreshLoot(){
+    if(pending.hidden)return;
+    const drops=[...(game.runLoot??[]).map(r=>(db?.d0?.(r.id)??r.id)+(r.autoSold?"（自售）":"")),...(game.runCards??[]).map(r=>(db?.c$?.(r.id??r)??r.id??r))];
+    pending.textContent="本次裝備與卡片 · 回城結算\n"+(drops.join("、")||"尚無拾取");
+  }
+  const timer=setInterval(()=>{refreshLoot();const m=controller.target;mode.textContent=controller.auto?"自動｜切回手動":"手動｜開始自動";status.textContent=alive(m)?labels(m.def.id)+" HP "+Math.ceil(m.hp)+"/"+m.maxHp:"未選敵";
+    const wait=controller.slots.filter(x=>x.done);
+    if(wait.length)status.textContent+=" · "+wait.length+" 處重生中，最近 "+Math.ceil(Math.max(0,Math.min(...wait.map(x=>x.due))-game.time))+" 秒";
+  },150);
   return ()=>{unmount();clearInterval(timer);ob.disconnect();controlsResize.disconnect();root.remove();barsRoot.remove();window.removeEventListener("resize",reposition);window.removeEventListener("keydown",keys,true);window.removeEventListener("pointerdown",mouse,true);};
 }
 
@@ -314,7 +405,7 @@ export class FieldKit{
   constructor(controller,skills){
     this.c=controller;const g=this.g=controller.game;
     this.skills=skills;this.j=skills[0].n>>2;
-    this.max=300+[0,0,8,0,6,0][this.j];this.mp=this.max;
+    this.max=mpMax(this.j);this.mp=this.max;
     this.ready=new Map();this.effects=[];this.casts=[];this.dots=new Map();
     this.last=g.time;this.guard=this.ward=this.shield=this.bless=this.rush=this.hide=0;
     this.message="";this.until=0;this.spin=false;
@@ -426,7 +517,7 @@ export class FieldKit{
     const ground=t&&point(t),hidden=this.hide>now;
     if(n!==12)this.reveal();
     this.mp-=mana[n];this.ready.set(n,now+cooldown[n]);
-    const delay=({8:1,10:2,16:.8,17:1,18:1.5}[n]||0)/(1+Math.max(0,g.stats.castHaste||0));
+    const delay=(castBase[n]||0)/(1+Math.max(0,g.stats.castHaste||0));
     if(this.j===2||this.j===4)p.cast();else p.attack();
     this.notice(this.skills[n%4].name);
     const fire=()=>{
@@ -468,7 +559,7 @@ export class FieldKit{
     const g=this.g,c=this.c,now=g.time,p=g.player,u=c.size;
     if(now<=this.last||g.state!=="playing"||p.dead)return;
     const dt=Math.min(.25,now-this.last);this.last=now;
-    this.mp=Math.min(this.max,this.mp+(this.spin?0:dt)*([2,4].includes(this.j)?7:6));
+    this.mp=Math.min(this.max,this.mp+(this.spin?0:dt)*mpRate(this.j));
     this.casts=this.casts.filter(q=>{if(q.end>now)return true;q.fire();return false});
     for(const [m,d] of this.dots){
       if(!alive(m)){this.dots.delete(m);continue}
@@ -496,7 +587,9 @@ export class FieldKit{
 function mountFieldSkills(root,controller,pageOf){
   const kit=controller.kit,g=controller.game;
   if(!kit)return ()=>{};
-  const meter=line(root,""),row=line(root,"");
+  const meter=line(root,""),track=line(root,""),fill=line(track,""),row=line(root,"");
+  track.style.cssText="height:6px;background:#10212f;border-radius:4px;overflow:hidden;margin:3px";
+  fill.style.cssText="height:100%;background:linear-gradient(90deg,#4394ed,#75d8ff)";
   row.style.cssText="display:grid;grid-template-columns:repeat(4,1fr)";
   const buttons=kit.skills.map(s=>button(row,s.name,()=>controller.request(s.id)));
   const cv=document.createElement("canvas");
@@ -525,6 +618,7 @@ function mountFieldSkills(root,controller,pageOf){
   function refresh(){
     const now=g.time,page=pageOf();
     const buffs=[["防禦",kit.guard],["護盾",kit.shield>0?kit.ward:0],["祝禱",kit.bless],["疾拳",kit.rush],["潛行",kit.hide]].filter(([,end])=>end>now).map(([s,end])=>s+Math.ceil(end-now));
+    fill.style.width=100*kit.mp/kit.max+"%";
     meter.textContent=familyNames[kit.j]+" LV1 · MP "+Math.floor(kit.mp)+"/"+kit.max+" "+buffs.join(" ")+" "+(kit.until>now?kit.message:"");
     kit.skills.forEach((s,i)=>{
       const b=buttons[i],q=kit.casts.find(q=>q.n===s.n),left=kit.left(s.n);
@@ -536,4 +630,42 @@ function mountFieldSkills(root,controller,pageOf){
   }
   refresh();const timer=setInterval(refresh,100);
   return ()=>{clearInterval(timer);cancelAnimationFrame(frame);cv.remove()};
+}
+
+const mpMax=j=>300+[0,0,8,0,6,0][j];
+const mpRate=j=>[2,4].includes(j)?7:6;
+const castBase={8:1,10:2,16:.8,17:1,18:1.5};
+const passiveInfo=[
+ ["強健體魄 HP +5 · 鋼鐵之軀 物防 +3","自我修補 每秒 +10 HP · 武器大師 物攻 +2"],
+ ["弓術基礎 遠攻 +2 · 穩定放弦 普攻速度 +1%","追風步 移速 +1% · 遠望 新射擊距離 +0.1 格"],
+ ["魔力研習 魔攻 +2 · 魔力容器 MP +8","調息 每秒 +1 MP · 咒文熟讀 詠唱速度 +1%"],
+ ["短刃精通 物攻 +2 · 察隙 暴擊 +0.5 百分點","輕身 迴避 +0.5 百分點 · 夜行步 潛行移速 +3%"],
+ ["祈禱研習 魔攻 +2 · 慈心 治療量 +1%","靜心 每秒 +1 MP · 信念 MP +6"],
+ ["拳法基礎 物攻 +2 · 壯骨 HP +8","快拳 普攻速度 +1.5% · 吐納 每秒 +6 HP"]
+];
+const actionInfo=[
+ "單體物理 110%，距離同普攻","周身每段 70%，移速 80%，再按停轉。引導中不能普攻或施放其他技能","突進 2–7 格，物理 80%","自身減傷提高 10 百分點，維持 3 秒",
+ "單體雙箭，每箭 60%","物理 55%，每 2 秒再造成 20%，共 4 次","前方扇形 6 格，物理 90%","射擊 60%，後退 3 格",
+ "單體火 150%，9 格","單體冰 75%，8 格","目標位置半徑 2.5 格，火 160%","4 秒內吸收魔攻 60% 的傷害",
+ "潛行 4 秒，攻擊或受傷現形","物理 120%，潛行起手 180%","近戰兩段，每段 55%","周身 2 格，物理 95%",
+ "單體光 105%，周圍敵人承受一半","自身治療 120% 魔攻","自身治療 65% 魔攻，隊友尚未接入","新技能攻擊與治療基礎值 +3%，持續 20 秒",
+ "三段攻擊，每段 38%","4 格內踏近，物理 65%","周身 2 格，物理 85%","普攻速度 +8%，持續 5 秒"
+];
+function translate(db,name){
+  if(!name)return "未命名";
+  try{return db?.t?.(name)||String(name)}catch{return String(name)}
+}
+export function bagRows(ch,db){
+  const rows=[],worn=new Set(Object.values(ch.equipped??{}));
+  for(const entry of ch.inventory??[]){
+    const def=db?.bg?.[entry.itemId],slot=def?.slot;
+    const cards=(entry.cards??[]).map(id=>id?(db?.c$?.(id)??id):"空");
+    const description=[worn.has(entry.uid)?"穿戴中":"背包",db?.bU?.find(x=>x.gear===slot)?.name??slot,entry.ilvl?"物等 "+entry.ilvl:"",entry.tier?"階級 "+entry.tier:"",db?.bs?.[entry.quality]?.name??entry.quality,entry.unid?"未鑑定":"",cards.length?"卡槽 "+cards.join("／"):""].filter(Boolean).join(" · ");
+    rows.push({icon:db?.c_?.(entry.itemId),name:db?.bk?.(entry.itemId,entry.unid?"":db?.bl?.(entry.affixes))??String(entry.itemId),count:1,cat:"裝備",slot,worn:worn.has(entry.uid),description});
+  }
+  for(const [id,count] of Object.entries(ch.cards??{})){
+    if(!Number.isFinite(count)||count<=0)continue;
+    rows.push({name:(db?.c$?.(id)??id),count,cat:"卡片",description:"未鑲嵌卡片 · "+id});
+  }
+  return rows;
 }
