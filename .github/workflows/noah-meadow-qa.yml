@@ -1,0 +1,35 @@
+name: Noah meadow isolated QA
+on:
+  push:
+    branches: [noah-meadow-combat]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  meadow:
+    if: github.ref == 'refs/heads/noah-meadow-combat'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/noah-meadow.test.mjs tests/noah-route.test.mjs tests/noah-direct-entry.test.mjs
+      - name: Native direct-entry browser regression
+        run: node tests/noah-direct-entry-browser.mjs
+      - name: Real meadow gameplay with disposable guest
+        if: always()
+        run: node tests/noah-meadow-browser.mjs
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: noah-meadow-qa-evidence
+          path: |
+            qa-screenshots/
+            qa-meadow-evidence/
