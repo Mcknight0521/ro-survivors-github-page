@@ -1,0 +1,57 @@
+name: Noah meadow isolated QA
+on:
+  push:
+    branches: [noah-ward19-1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  meadow:
+    if: github.ref == 'refs/heads/noah-ward19-1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Integrated Node tests
+        run: node --test tests/noah-*.test.mjs
+      - name: Stage exact Pages content and verify generated cache
+        run: |
+          npm run check:light
+          node scripts/stage-pages.mjs "$RUNNER_TEMP/noah-pages"
+          python3 - "$RUNNER_TEMP/noah-pages" <<'PY'
+          import base64,json,re,hashlib,sys
+          from pathlib import Path
+          staged=Path(sys.argv[1]); source=Path("ro-survivors-frontend-2026-12-02")
+          sw=(staged/"sw.js").read_text()
+          files={r[0]:r[1:] for r in json.loads(base64.b64decode(re.search(r"atob\('([^']+)'\)",sw).group(1)))}
+          assert 'const RELEASE = "2.7.19"' in sw
+          assert json.loads((staged/"release.json").read_text())["version"]=="2.7.19"
+          shell=re.search(r"ro-shell-([0-9a-f]{12})",sw).group(1)
+          assert shell!="52e220575544"
+          for name in ["noah-meadow-combat.js","build/main-B5fPZH1M.js","release.json"]:
+              body=(staged/name).read_bytes()
+              assert body==(source/name).read_bytes()
+              assert files[name]==[len(body),hashlib.sha256(body).hexdigest()]
+              print("PACKED_CACHE",name,files[name])
+          print("STAGED_RELEASE 2.7.19",shell)
+          PY
+      - name: Real meadow gameplay with disposable guest
+        if: always()
+        run: timeout 155 node tests/noah-live-browser.mjs
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: noah-meadow-qa-evidence
+          path: |
+            qa-screenshots/
+            qa-guest-save/
+            qa-meadow-evidence/
