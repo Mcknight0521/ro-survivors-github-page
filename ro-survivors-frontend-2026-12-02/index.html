@@ -2,7 +2,7 @@
 <html lang="en" translate="no" data-game-mode="standalone" data-pvp-fair-ui="false">
   <head>
     <meta charset="UTF-8" />
-    <meta name="noah-release" content="2.7.15">
+    <meta name="noah-release" content="2.7.16">
     <!-- el juego trae su propio inglés: el traductor del navegador rompía textos («+1 VIT» salía como «+1 years») -->
     <meta name="google" content="notranslate" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -262,7 +262,9 @@
     <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-f37ada66db9f5fc6.bin" />
     <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-9018ae3bf207542e.bin" />
     <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-a5fa81448671c3fd.bin" />
-  </head>
+  <style>
+#charpanel [data-tab="talents"],#cp-tab-talents,#cp-points,#cp-reset,#cp-spec-reset,#ins-trees,[data-tab="job"],#ins-job-detail,#talents-btn,#cp-inv-skills,#shop-skills,#smith-skills,#cp-inv-sort [data-s="skill"],#cp-pvp-build {display:none!important}
+</style></head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->
     <!--email_off-->
@@ -628,7 +630,7 @@
             <button class="tab-btn" data-tab="pets">Pets</button>
             <button class="tab-btn" data-tab="cos">Cosméticos</button>
             <button class="tab-btn" data-tab="stats">Estado</button>
-            <button class="tab-btn" data-tab="talents">Job</button>
+
           </div>
           <div id="cp-gs" class="gs-total"></div>
           </div>
@@ -683,10 +685,7 @@
             <div id="cp-stats" class="stat-strip"></div>
             <div class="btn-row cp-reset-row"><span class="muted desktop-only">+: subir · Clic derecho en +: subir 10 · −: bajar</span><span class="muted touch-only">+: subir · −: bajar</span><span class="spacer"></span><button class="ro-btn small" id="cp-stat-reset">Reiniciar estadísticas</button></div>
           </div>
-          <div id="cp-tab-talents" class="tab hidden">
-            <div id="cp-trees" class="talent-trees"></div>
-            <div class="btn-row cp-reset-row"><span class="muted desktop-only">Clic: añadir punto · Clic derecho: quitar</span><span class="muted touch-only">Toca un talento para ver su ficha y subirlo o bajarlo</span><span class="spacer"></span><button class="ro-btn small hidden" id="cp-spec-reset">Reiniciar especialización</button><button class="ro-btn small" id="cp-reset">Reiniciar talentos</button></div>
-          </div>
+
         </div>
         <!-- a los campos se sale desde el capitán de expediciones del lobby -->
         <div class="btn-row pad cp-foot">
@@ -1158,7 +1157,7 @@
       <div class="sp-links sp-top-links"><a class="discord" target="_blank" rel="noopener">Discord</a></div>
       <!-- la wiki del Bibliotecario (wiki.ts), también sin entrar en la plaza -->
       <button class="sp-news-btn" id="wiki-btn" type="button">Wiki</button>
-      <a class="sp-news-btn sp-dl-btn" id="talents-btn" href="talents.html" target="_blank" rel="noopener">Talentos</a>
+
       <button class="sp-news-btn" id="news-btn">Novedades</button>
       <div class="sp-lang" id="sp-lang">
         <button class="sp-lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Idioma"><b></b><i class="sp-caret"></i></button>

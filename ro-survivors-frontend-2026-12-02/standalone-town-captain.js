@@ -20,8 +20,8 @@ export function mountTownCaptain({lobby,area,getParty,onSolo,showDialog,optionsR
   }
   function chooseSolo(){
     if(destroyed)return;
-    const result=requestSoloLaunch({getParty,showDialog,title:'單人遠征',npcTitle:'遠征隊長',closeLabel:'返回南門',
-      text:'<p>你目前已有隊伍。進行單人遠征需要先離隊，隊友不會跟隨出發。</p>',leaveLabel:'離隊並選擇單人關卡',onStay:open,launch:onSolo});
+    const result=requestSoloLaunch({getParty,showDialog,title:'練等模式',npcTitle:'遠征隊長',closeLabel:'返回南門',
+      text:'<p>你目前已有隊伍。進行練等模式需要先離隊，隊友不會跟隨出發。</p>',leaveLabel:'離隊並選擇單人關卡',onStay:open,launch:onSolo});
     if(result==='room')decorate(['cancel-solo','leave-solo'],[],['leave-solo']);
   }
   function open(){
@@ -30,8 +30,8 @@ export function mountTownCaptain({lobby,area,getParty,onSolo,showDialog,optionsR
     // 快速組隊 matches players here who chose the same map.
     const quick=onQuick&&!party?.room&&!getQuick()?.seeking;
     const quickHint=quick?`<p>快速組隊會自動配對在南門選擇相同地圖的玩家。難度固定為一般，細項採用預設值，戰鬥速度固定為 ${QUICK_PARTY_PACE}x。</p>`:'';
-    showDialog('遠征隊長',`<div class="town-captain-menu"><p>選擇單人遠征，或與隊友組隊遠征。</p><p>單人遠征可選擇你已解鎖的關卡、劇情與難度。</p>${quickHint}</div>`,[
-      {label:'單人遠征',primary:!party?.room,disabled:!!party?.working,run:chooseSolo},
+    showDialog('遠征隊長',`<div class="town-captain-menu"><p>選擇練等模式，或與隊友組隊遠征。</p><p>練等模式可選擇你已解鎖的關卡、劇情與難度。</p>${quickHint}</div>`,[
+      {label:'練等模式',primary:!party?.room,disabled:!!party?.working,run:chooseSolo},
       {label:'組隊',primary:!!party?.room,disabled:!party||party.working,run:()=>party?.open()},
       ...quick?[{label:'快速組隊',disabled:!party||party.working,run:onQuick}]:[],
       {label:'返回南門'},
