@@ -1,0 +1,8 @@
+Official candidate: BrokenDesk — MAGICAL X SPIRAL Effects, preview 04.
+CC0, as listed at https://effekseer.github.io/en/contribute.html
+Author page: https://effekseer.github.io/en/contributes/MAGICALxSPIRAL/index.html
+Source: https://effekseer.github.io/images/contributes/MAGICALxSPIRAL/04.gif
+Git blob SHA: 47a00613eb117e2d9348e3bfcd4824c8f0cbed89
+Adaptation: GIF frames 2–13, black-background alpha conversion and an 8px edge fade; 4x3 200px cells.
+The original native Effekseer project has not been imported; the preview is baked 2D animation.
+Original Noah candidate: new procedural rendering in noah-whirlwind-fx.js.

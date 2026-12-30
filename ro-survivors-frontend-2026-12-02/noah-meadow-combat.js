@@ -1,3 +1,4 @@
+import {createWhirlwindPainter} from "./noah-whirlwind-fx.js";
 import {effect as newPixelEffect} from "./noah-pixelfx.js";
 // Noah meadow: separate map policy, input and loadout. The host owns all stats,
 // damage, cast/cooldown, loot, experience and settlement.
@@ -765,7 +766,7 @@ export class FieldKit{
       const hit=(m,v,k)=>this.hit(n,m,v,k),d=t?Math.max(1,distance(p,t)):1;
       switch(n){
         case 0:hit(t,v);break;
-        case 1:this.spinStart=now;this.autoSpin=automatic;this.spin=true;this.paid=now+1;this.next=now;c.repeatBasic=false;c.queue.clear();break;
+        case 1:this.spinStart=now;this.spinVisualInterval=1;this.autoSpin=automatic;this.spin=true;this.paid=now+1;this.next=now;c.repeatBasic=false;c.queue.clear();break;
         case 2:case 21:{
           const f=Math.max(0,1-u/d);this.step(p.x+(t.x-p.x)*f,p.y+(t.y-p.y)*f);
           if(distance(p,t)<=reach+t.def.radius)hit(t,v);break;
@@ -832,7 +833,8 @@ export class FieldKit{
       if(now>=this.paid){if(this.mp<this.cost(1))this.spin=false;else{this.mp-=this.cost(1);this.paid+=1}}
       if(this.spin&&now>=this.next){
         const basic=g.weapons.find(w=>w.id===g.basicAttack);
-        this.next=now+clamp(basic?.finalCooldown?.(g)||basic?.cdTotal||1,.12,2);
+        const interval=clamp(basic?.finalCooldown?.(g)||basic?.cdTotal||1,.12,2);
+        this.next=now+interval;this.spinVisualInterval=interval;
         this.fxSkill=1;p.attack();this.area(p,2.3*u*Math.sqrt(1+.4*(this.rank(1)-1)/19),m=>this.hit(1,m,this.value(1)));
       }
     }
@@ -1006,6 +1008,17 @@ function mountFieldSkills(root,controller,pageOf){
   cv.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4";
   document.body.append(cv);const ctx=cv.getContext("2d");
   const pixel=pixelLayer(ctx);
+  const whirlwind=kit.j===0?createWhirlwindPainter():null;
+  let whirlwindMode="official";
+  if(kit.j===0){
+    const fxButton=combatButton(root,"旋風斬：官方",()=>{
+      whirlwindMode=whirlwindMode==="official"?"original":"official";
+      fxButton.textContent=whirlwindMode==="official"?"旋風斬：官方":"旋風斬：原創";
+      fxButton.setAttribute("aria-pressed",String(whirlwindMode==="original"));
+    });
+    fxButton.title="切換旋風斬視覺，不影響傷害、MP 或技能";
+    fxButton.setAttribute("aria-pressed","false");
+  }
   let frame;
   function draw(){
     frame=requestAnimationFrame(draw);
@@ -1044,7 +1057,8 @@ function mountFieldSkills(root,controller,pageOf){
     const ray=(a,b,col,width)=>{ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=width;ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()};
     if(kit.spin){
       const radius=scale*2.3*Math.sqrt((1+.4*(kit.rank(1)-1)/19)*Math.max(.01,g.stats.areaMult||1));
-      bladeTrail(ctx,player,radius,now-kit.spinStart);
+      if(!whirlwind?.draw(ctx,player,radius,now,kit.spinStart,kit.spinVisualInterval,whirlwindMode))
+        bladeTrail(ctx,player,radius,now-kit.spinStart);
     }
     for(const e of kit.effects){
       const a=project(e.a),b=project(e.b),k=clamp((now-e.start)/.56,0,1),n=e.n;
