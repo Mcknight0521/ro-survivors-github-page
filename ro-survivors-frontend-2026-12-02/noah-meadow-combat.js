@@ -320,6 +320,17 @@ export class Meadow {
 // The host UI defines --ui globally; there is no per-bar scale.
 const u=n=>"calc("+n+"px * var(--ui, 1))";
 function box(parent,id,css){const el=document.createElement("section");el.id=id;el.className="noah-float";el.style.cssText="position:fixed;z-index:30;padding:4px;font-size:"+u(13)+";"+css;for(const evt of ["pointerdown","pointerup","click","wheel"])el.addEventListener(evt,e=>e.stopPropagation());parent.append(el);return el;}
+function combatButton(parent,label,act){
+  const b=button(parent,label,act);
+  b.style.touchAction="none";
+  b.addEventListener("touchstart",e=>{
+    if(b.disabled)return;
+    e.stopPropagation();
+    e.preventDefault();
+    act();
+  },{passive:false});
+  return b;
+}
 function button(parent,label,act){const e=document.createElement("button");e.type="button";e.textContent=label;e.className="ro-btn small";e.onclick=act;parent.append(e);return e;}
 function line(parent,text){const el=document.createElement("div");el.textContent=text;parent.append(el);return el;}
 function uiStyle(){
@@ -466,11 +477,11 @@ export function mountCombat(game,controller,labels,saveConfig){
   for(const type of ["click","pointerdown","pointerup","wheel"])root.addEventListener(type,e=>e.stopPropagation());
   const status=line(root,"");status.className="noah-note";
   const actions=line(root,"");actions.className="noah-actions";
-  const mode=button(actions,"手動",()=>{controller.auto=!controller.auto;if(!controller.auto)controller.stop()});
+  const mode=combatButton(actions,"手動",()=>{controller.auto=!controller.auto;if(!controller.auto)controller.stop()});
   mode.title="手動／自動戰鬥";
-  button(actions,"選敵",()=>controller.cycle()).title="Tab";
-  button(actions,"普攻",()=>controller.request(game.basicAttack)).title="Space";
-  button(actions,"脫戰",()=>controller.stop()).title="X";
+  combatButton(actions,"選敵",()=>controller.cycle()).title="Tab";
+  combatButton(actions,"普攻",()=>controller.request(game.basicAttack)).title="Space";
+  combatButton(actions,"脫戰",()=>controller.stop()).title="X";
   const config=controller.config;let page=config.pages[config.active],groups=[],saving=false,activeDrag=false;
   const unmount=mountFieldSkills(root,controller,()=>page);
   const label=labels;labels=id=>controller.kit?.skills.find(x=>x.id===id)?.name??label(id);
@@ -491,7 +502,7 @@ export function mountCombat(game,controller,labels,saveConfig){
       button(el,bar.vertical?"橫向":"直向",async()=>{if(await update(setBar(page,bar.id,{vertical:!bar.vertical})))renderBars();});
       button(el,"隱藏",async()=>{if(await update(setBar(page,bar.id,{hidden:true})))renderBars();});
       const slots=document.createElement("div");slots.style.cssText="display:grid;grid-template-columns:repeat("+(bar.vertical?1:6)+","+u(49)+");gap:2px";el.append(slots);
-      bar.slots.forEach(id=>{const b=button(slots,id?labels(id):"—",()=>{if(id)controller.request(id)});b.style.cssText+=";width:100%;height:"+u(42)+";overflow:hidden;padding:0;margin:0;line-height:1.15;font-size:"+u(11);b.disabled=!id||(!controller.controlled.has(id)&&!controller.kit?.skills.some(x=>x.id===id));const key=Object.keys(page.bindings).find(k=>page.bindings[k]===id);b.title=(key?key+" ":"")+(id?labels(id):"空欄");b.textContent=id?(key?key.replace("Key","").replace("Digit","")+" ":"")+labels(id):"—";});
+      bar.slots.forEach(id=>{const b=combatButton(slots,id?labels(id):"—",()=>{if(id)controller.request(id)});b.style.cssText+=";width:100%;height:"+u(42)+";overflow:hidden;padding:0;margin:0;line-height:1.15;font-size:"+u(11);b.disabled=!id||(!controller.controlled.has(id)&&!controller.kit?.skills.some(x=>x.id===id));const key=Object.keys(page.bindings).find(k=>page.bindings[k]===id);b.title=(key?key+" ":"")+(id?labels(id):"空欄");b.textContent=id?(key?key.replace("Key","").replace("Digit","")+" ":"")+labels(id):"—";});
       groups.push({el,id:bar.id});
     }
     reposition();
@@ -977,7 +988,7 @@ function mountFieldSkills(root,controller,pageOf){
   const fill=line(track,""),mp=document.createElement("span");track.append(mp);
   document.querySelector("#basic-info .bar.hp").after(track);
   const buttons=kit.skills.map((s,i)=>{
-    const b=button(row,"",()=>controller.request(s.id));b.className="skill-slot";
+    const b=combatButton(row,"",()=>controller.request(s.id));b.className="skill-slot";
     const label=document.createElement("span");label.textContent=s.name;
     b.append(icon(kit.j,i+4),label);
     const key=line(b,""),lvl=line(b,""+kit.rank(s.n)),shade=line(b,""),time=line(b,"");
