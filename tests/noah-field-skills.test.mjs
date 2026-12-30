@@ -62,3 +62,19 @@ test('independent cast visuals use target and fixed ground without changing timi
  g.enemies[0].x=54;g.player.x=12;assert.equal(area.ground.x,42);assert.equal(bolt.target.x,54);
  tick(1.01);assert.equal(k.casts.length,1);tick(1);assert.equal(k.casts.length,0);
 });
+test("moving spell group, native bars and outside targets",()=>{
+ const {g,c,k,act,tick}=host("mage");g.casts=[];g.addFx=()=>{};c.castBar=()=>({});
+ act(2);act(0);assert.equal(g.casts.length,2);tick(.3);assert.ok(g.casts[0].progress>0);
+ const first=g.enemies[0];first.x=180;
+ for(const x of [162,240,45])g.enemies.push({...first,x});
+ tick(.8);assert.equal(g.casts.length,1);tick(1);assert.equal(g.casts.length,0);
+ assert.deepEqual(g.enemies.map(e=>e.hp<500),[true,true,true,false]);assert.equal(g.hits.length,4);
+});
+test("archer includes edge overlap, excludes rear and blocked, no single-target cap",()=>{
+ const {g,act}=host("archer");for(const [x,y] of [[120,16],[100,65],[100,91],[-55,0],[66,0]])g.enemies.push({...g.enemies[0],x,y});
+ g.walk.lineClear=(a,b,x)=>x!==66;act(2);
+ assert.deepEqual(g.enemies.map(e=>e.hp<500),[true,true,true,false,false,false]);
+});
+test("spin render independent from attack timer",()=>{
+ const {g,k,act,tick}=host("swordsman");act(1);tick(.1);tick(.7);assert.equal(g.hits.length,1);assert.equal(k.spin,true);tick(.31);assert.equal(g.hits.length,2);act(1);tick(1.1);assert.equal(g.hits.length,2)
+});

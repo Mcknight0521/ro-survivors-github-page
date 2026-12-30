@@ -472,7 +472,7 @@ export function mountCombat(game,controller,labels,saveConfig){
   }
   const loot=button(actions,"掉落",()=>{chooser.hidden=true;pending.hidden=!pending.hidden;refreshLoot()});
   const pending=line(root,"");pending.hidden=true;pending.className="ro-window noah-loot";
-  let db;import("./build/soul_linker-JI7_ZzFw.js").then(m=>db=m).catch(()=>{});
+  let db;import("./build/soul_linker-JI7_ZzFw.js").then(m=>{db=m;controller.castBar=m.noahCastBar}).catch(()=>{});
   function refreshLoot(){
     const ground=(game.pickups??[]).filter(p=>!p.dead&&["loot","card","egg"].includes(p.kind));
     loot.textContent="掉落"+(ground.length?" "+ground.length:"");
@@ -607,13 +607,16 @@ export class FieldKit{
     const g=this.g;
     if(!alive(m))return;
     this.fxSkill=n;this.fx(g.player,m,({8:"#ff9346",9:"#80e8ff",10:"#ff6638",16:"#fff4ae"})[n]??["#ffd082","#a5ffba","#68dcff","#de96ff","#fff7ac","#ffbd84"][this.j]);
+    const hpBefore=m.hp;
     for(let i=0;i<count&&alive(m);i++)
       g.damageEnemy(m,this.power()*pct/100,{src:this.skills[n%4].id,part:this.skills[n%4].name,fromX:g.player.x,fromY:g.player.y});
+    if((m.hp<hpBefore||m.dead)&&g.time>=(this.lastImpact??-1)+.15){this.lastImpact=g.time;g.shake?.(.055,[0,10,20].includes(n)?2.2:1.2)}
   }
   area(o,r,fn,color="#ffce76"){
     const g=this.g;r*=Math.sqrt(Math.max(.01,g.stats.areaMult||1));
-    this.fx(o,o,color,r);
-    for(const m of this.c.candidates())if(distance(o,m)<=r+(m.def.radius||0)&&g.walk.lineClear(o.x,o.y,m.x,m.y))fn(m);
+    if(this.fxSkill!==1&&this.fxSkill!==6)this.fx(o,o,color,r);
+    const targets=this.c.candidates().filter(m=>distance(o,m)<=r+(m.def.radius||0)&&g.walk.lineClear(o.x,o.y,m.x,m.y));
+    for(const m of new Set(targets))fn(m);
   }
   cast(n,automatic=false){
     const g=this.g,c=this.c,p=g.player,u=c.size,now=g.time;
@@ -646,7 +649,7 @@ export class FieldKit{
       const hit=(m,v,k)=>this.hit(n,m,v,k),d=t?Math.max(1,distance(p,t)):1;
       switch(n){
         case 0:hit(t,v);break;
-        case 1:this.autoSpin=automatic;this.spin=true;this.paid=now+1;this.next=now;c.repeatBasic=false;c.queue.clear();break;
+        case 1:this.spinStart=now;this.autoSpin=automatic;this.spin=true;this.paid=now+1;this.next=now;c.repeatBasic=false;c.queue.clear();break;
         case 2:case 21:{
           const f=Math.max(0,1-u/d);this.step(p.x+(t.x-p.x)*f,p.y+(t.y-p.y)*f);
           if(distance(p,t)<=reach+t.def.radius)hit(t,v);break;
@@ -654,7 +657,14 @@ export class FieldKit{
         case 3:this.guard=now+3;this.fx(p,p,"#a3d9ff",u);break;
         case 4:hit(t,v,2);break;
         case 5:hit(t,v);if(alive(t))this.dots.set(t,{next:this.dots.get(t)?.next??now+2,left:4});break;
-        case 6:this.area(p,6*u,m=>{if((t.x-p.x)*(m.x-p.x)+(t.y-p.y)*(m.y-p.y)>=.866*d*distance(m,p))hit(m,v)},"#a5ffba");break;
+        case 6:{
+          // Test a monster's entire collision disk against the 60-degree cone.
+          const dx=(t.x-p.x)/d,dy=(t.y-p.y)/d;
+          this.area(p,6*u,m=>{
+            const x=m.x-p.x,y=m.y-p.y,forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx);
+            if(m===t||forward>=0&&side*Math.sqrt(.75)-forward*.5<=(m.def.radius||0))hit(m,v);
+          },"#a5ffba");break;
+        }
         case 7:hit(t,v);this.step(p.x+3*u*(p.x-t.x)/d,p.y+3*u*(p.y-t.y)/d);break;
         case 8:hit(t,v);break;
         case 9:hit(t,v);break;
@@ -673,7 +683,12 @@ export class FieldKit{
       }
       this.sync();
     };
-    if(delay){this.casts.push({n,start:now,end:now+delay,fire,ground,target:t});try{castColumn(g,u,n,delay)}catch(error){console.warn("cast column unavailable",error)}}else fire();
+    if(delay){const q={n,start:now,end:now+delay,fire,ground,target:t,progress:0,done:false};
+      this.casts.push(q);
+      if(c.castBar&&Array.isArray(g.casts)&&g.addFx){
+        g.casts.push(q);
+        g.addFx(c.castBar(g,q));q.native=true;
+      }try{castColumn(g,u,n,delay)}catch(error){console.warn("cast column unavailable",error)}}else fire();
     return true;
   }
 
@@ -682,7 +697,14 @@ export class FieldKit{
     if(now<=this.last||g.state!=="playing"||p.dead)return;
     const dt=Math.min(.25,now-this.last);this.last=now;
     this.mp=Math.min(this.max,this.mp+(this.spin?0:dt)*manaRate(this.j,this.ranks));
-    this.casts=this.casts.filter(q=>{if(q.end>now)return true;q.fire();return false});
+    this.casts=this.casts.filter(q=>{
+      q.progress=clamp((now-q.start)/(q.end-q.start),0,1);
+      if(q.n===10&&alive(q.target)&&distance(p,q.target)<=8*u+(q.target.def.radius||0)&&g.walk.lineClear(p.x,p.y,q.target.x,q.target.y))Object.assign(q.ground,point(q.target));
+      if(q.end>now)return true;
+      q.done=true;
+      if(q.native){const at=g.casts.indexOf(q);if(at>=0)g.casts.splice(at,1)}
+      q.fire();return false
+    });
     for(const [m,d] of this.dots){
       if(!alive(m)){this.dots.delete(m);continue}
       if(now>=d.next){this.hit(5,m,18+2*this.rank(5));d.next+=2;if(!--d.left)this.dots.delete(m)}
@@ -828,6 +850,12 @@ function mountFieldSkills(root,controller,pageOf){
     const player=project(g.player);
     const scale=clamp(distance(player,project({x:g.player.x+controller.size,y:g.player.y})),13,50);
     const ray=(a,b,col,width)=>{ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=width;ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()};
+    if(kit.spin){
+      const theta=(now-kit.spinStart)*Math.PI*3.8;
+      const radius=scale*2.3*Math.sqrt((1+.4*(kit.rank(1)-1)/19)*Math.max(.01,g.stats.areaMult||1));
+      for(let i=0;i<3;i++)crescent(player,radius*(1-.07*i),theta+i*tau/3,1.93,"#52bcff",.54);
+      pixel("spin",{x:player.x,y:player.y+scale*.44},.07+((now-kit.spinStart)*2.2%1)*.32,radius/84,false,"frost",.75);
+    }
     for(const e of kit.effects){
       const a=project(e.a),b=project(e.b),k=clamp((now-e.start)/.56,0,1),n=e.n;
       const hue=({8:"#ff6a21",9:"#52ceff",10:"#ff5b19",11:"#609cff",16:"#ffd760",17:"#40eea3",18:"#40eea3",19:"#ffd56e"})[n]??e.color;
@@ -888,7 +916,7 @@ function mountFieldSkills(root,controller,pageOf){
     if(kit.guard>now||kit.ward>now&&kit.shield>0){
       for(let i=0;i<3;i++)crescent({...player,y:player.y-10},scale*1.05,now*1.3+i*tau/3,1.8,"#81caff",1.23)
     }
-    if(kit.hide>now||kit.spin||kit.rush>now||kit.bless>now) crescent(player,scale*1.12,now*5,4.6,colors[kit.j],.5);
+    if(kit.hide>now||kit.rush>now||kit.bless>now) crescent(player,scale*1.12,now*5,4.6,colors[kit.j],.5);
     kit.casts.forEach((q,i)=>{
       const f=clamp((now-q.start)/(q.end-q.start),0,1),tint=q.n>=17?"#65ffc1":q.n===16?"#ffdb76":"#ff8449";
       if(i===0){
@@ -920,6 +948,7 @@ function mountFieldSkills(root,controller,pageOf){
         arc(loc,r,0,tau,tint,1);
         for(let j=0;j<4;j++)crescent(loc,r,now*3+j*tau/4,.84,tint,.62);
       }
+      if(q.native)return;
       const x=clamp(Math.round(player.x-49),3,cv.width-101),y=Math.max(3+19*(kit.casts.length-1),Math.round(player.y-79))-i*19;
       ctx.globalCompositeOperation="source-over";ctx.globalAlpha=.95;ctx.fillStyle="#14223be6";ctx.fillRect(x,y,98,17);
       ctx.fillStyle=tint;ctx.fillRect(x+2,y+13,94*f,3);
