@@ -7,7 +7,7 @@ function host(id,saved){
  const config=normalizeSkills(null);
  const stats=()=>({maxHp:100,int:10,atk:22,matk:20,atkRanged:24,def:0,regen:0,speedMult:1,damageReduction:0,critChance:0,flee:0,castHaste:0,areaMult:1});
  const g={time:0,state:'playing',stats:stats(),hp:70,weapons:[],basicAttack:"basic",hitElem:new Map(),enemies:[{x:42,y:0,def:{radius:10},hp:500}],player:{x:0,y:0,attack(){g.attacks++},cast(){g.spells++}},attacks:0,spells:0,hiddenUntil:0,pickShieldUntil:0,walk:{lineClear:()=>true,resolve:(x,y,a,b)=>[a,b]},inView:()=>true,
- loadout:{noahMeadowCatalog:catalog,noahMeadowConfig:config,noahMeadowStarts:startsFor(config,catalog)},hits:[],damageEnemy(m,v,s){assert.ok(Number.isFinite(v)&&v>0);this.hits.push(s);m.hp-=v;if(m.hp<=0)m.dead=true},healPlayer(v){this.hp=Math.min(this.hp+v,this.stats.maxHp)},recomputeStats(){this.stats=stats()},hurtPlayer(v){this.hp-=v}};
+ loadout:{noahMeadowCatalog:catalog,noahMeadowConfig:config,noahMeadowStarts:startsFor(config,catalog)},hits:[],damageEnemy(m,v,s){assert.ok(Number.isFinite(v)&&v>0);this.hits.push(s);m.hp-=v;if(m.hp<=0)m.dead=true},healPlayer(v){this.hp=Math.min(this.hp+v,this.stats.maxHp)},recomputeStats(){this.stats=stats()},hurtPlayer(v){this.hp-=c.kit.splitWardDamage(v)}};
  const c=new Meadow(g,32,saved);c.restoreTimers(saved?.timers);c.select(g.enemies[0]);
  return {g,c,k:c.kit,act:i=>c.request(c.kit.skills[i].id),tick:dt=>{g.time+=dt;c.prepare()}};
 }
@@ -37,7 +37,7 @@ test('overlapping casts retain individual completion and ground point',()=>{
 });
 test('heal, ward, dot and death use host methods',()=>{
  let a=host('priest');a.act(1);a.tick(1.2);assert(Math.abs(a.g.hp-(70+15*1.2*1.01))<1e-6);
- a=host('mage');a.act(3);a.g.hurtPlayer(10);assert.equal(a.g.hp,70);
+ a=host('mage');a.act(3);const start=a.k.mp;a.g.hurtPlayer(10);assert.equal(a.g.hp,68);assert.equal(a.k.mp,start-8);
  a=host('archer');a.act(1);for(let i=0;i<5;i++)a.tick(2);assert.equal(a.g.hits.length,5);
  a.g.enemies[0].hp=1;a.act(0);assert.equal(a.g.enemies[0].dead,true);assert.equal(a.g.hits.length,6);
 });
@@ -93,4 +93,13 @@ test('archer fan visual is one volley and not five damage events per monster',()
  const {g,k,c,act}=host('archer'),sounds=[];c.hitAudio=s=>sounds.push(s);
  g.enemies.push({...g.enemies[0]});act(2);assert.equal(g.hits.length,2);
  assert.equal(k.effects.filter(e=>e.fan).length,1);assert.deepEqual(sounds,['hit_arrow']);
+});
+
+test('ward conserves damage, runs out and expires',()=>{
+ const {g,k,act}=host('mage');assert.equal(k.splitWardDamage(10),10);
+ act(3);assert.equal(k.mp,k.max-24);k.mp=3;
+ g.hurtPlayer(10);assert.equal(g.hp,63);assert.equal(k.mp,0);
+ g.hurtPlayer(5);assert.equal(g.hp,58);k.mp=100;
+ assert.equal(k.splitWardDamage(100),20);assert.equal(k.mp,20);
+ g.time=k.ward;assert.equal(k.splitWardDamage(10),10);assert.equal(k.mp,20);
 });

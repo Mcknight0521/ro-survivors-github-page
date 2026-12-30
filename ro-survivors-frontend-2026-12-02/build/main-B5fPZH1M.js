@@ -3286,6 +3286,7 @@ dropPickup(e,t,s,n,o=0,i=-1,r="",l=!1){if(e==="egg")this.partyEggs?.dropped.add(
         l = guarded;
       }
     }
+    if(this.noahMeadow?.kit)l=this.noahMeadow.kit.splitWardDamage(l);
     this.hp -= l;
     if (!(this.timeStopUntil > this.time)) {
       this.castDarkLordMeteor(t);
