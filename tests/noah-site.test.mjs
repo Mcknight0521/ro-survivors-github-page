@@ -87,11 +87,11 @@ test("standard Play, auto-account entry, direct town and fallback select the int
  for (const [enabled,standalone,explicit,expectTown] of [[true,true,false,true],[true,true,true,true],[false,true,false,false],[false,true,true,true],[true,false,false,false]]) {
    const calls=[];
    new Function("noah","isStandaloneGame","calls","explicit",`
-     const Mg=()=>false,Gt={menu(){}},H={unlock(){}},E3=()=>{},window={setTimeout(){}},playEntryMusic=()=>{};
+     const noahResetLegacy=()=>calls.push('reset'),Mg=()=>false,Gt={menu(){}},H={unlock(){}},E3=()=>{},window={setTimeout(){}},playEntryMusic=()=>{};
      const os=id=>calls.push(["plaza",id]),enterStandaloneSouthGate=id=>calls.push(["town",id]);
      const jA=(choose,options)=>{calls.push(options.town);choose({id:"guest"});};
      `+fn+";jc(explicit);")({routeEnabled:()=>enabled},()=>standalone,calls,explicit);
-   assert.deepEqual(calls,[expectTown,[expectTown?"town":"plaza","guest"]]);
+   assert.deepEqual(calls,[...(standalone?['reset']:[]),expectTown,[expectTown?"town":"plaza","guest"]]);
  }
  assert.match(source("cloud-save.js"),/function enterCharacters\(\)[\s\S]*?startFromAccount\(playButton\)/);
 });

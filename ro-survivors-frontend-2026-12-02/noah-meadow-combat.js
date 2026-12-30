@@ -654,7 +654,7 @@ export class FieldKit{
     this.fxSkill=n;const strike=()=>this.fx(g.player,m,({8:"#ff9346",9:"#80e8ff",10:"#ff6638",16:"#fff4ae"})[n]??["#ffd082","#a5ffba","#68dcff","#de96ff","#fff7ac","#ffbd84"][this.j]);
     const hpBefore=m.hp;
     for(let i=0;i<count&&alive(m);i++)
-      g.damageEnemy(m,this.power()*pct/100,{src:this.skills[n%4].id,part:this.skills[n%4].name,fromX:g.player.x,fromY:g.player.y});
+      g.damageEnemy(m,this.power()*pct/100,{noahElement:({8:"fire",9:"ice",10:"fire",16:"holy"})[n]??"physical",src:this.skills[n%4].id,part:this.skills[n%4].name,fromX:g.player.x,fromY:g.player.y});
     if(!(m.hp<hpBefore||m.dead))return;
     strike();
     if(n===5&&this.dotTick)this.effects.at(-1).dot=true;
@@ -691,7 +691,7 @@ export class FieldKit{
     }
     const ground=t&&point(t),hidden=this.hide>now;
     if(n!==12)this.reveal();
-    this.mp-=this.cost(n);this.ready.set(n,now+cooldown[n]);
+    this.mp-=this.cost(n);this.ready.set(n,now+cooldown[n]*Math.max(.2,1/(1+Math.max(0,g.stats.haste||0))));
     const delay=(castBase[n]||0)/(1+Math.max(0,g.stats.castHaste||0));
     if(this.j===2||this.j===4)p.cast();else p.attack();
     this.notice(this.skills[n%4].name);
@@ -798,35 +798,30 @@ export function runeStyle(element,n){
  }[dye];return {dye,tint,ink,color}
 }
 function bladeTrail(ctx,center,radius,elapsed){
-  const angle=elapsed*Math.PI*4.2, tau=Math.PI*2;
-  ctx.save();ctx.translate(center.x,center.y);ctx.scale(radius,radius*.56);
-  ctx.globalCompositeOperation="source-over";
-  // Curved blade swept along the same path as its fading silhouettes.
-  for(let i=18;i>=0;i--){
-    ctx.save();ctx.rotate(angle-i*.128);
-    const a=(1-i/19)**2;
-    ctx.globalAlpha=i===0?1:.36*a;
-    ctx.beginPath();ctx.moveTo(.19,-.045);ctx.quadraticCurveTo(.68,-.12,1,.15);
-    ctx.quadraticCurveTo(.61,.012,.19,.052);ctx.closePath();
-    ctx.fillStyle=i?"#55afff":"#3167b2";ctx.fill();
-    ctx.beginPath();ctx.moveTo(.22,.049);ctx.quadraticCurveTo(.67,-.01,1,.15);
-    ctx.quadraticCurveTo(.64,.11,.22,.049);ctx.fillStyle=i?"#b3edff":"#ffffff";ctx.fill();
-    if(!i){ctx.fillStyle="#ffdd87";ctx.fillRect(.19,-.145,.045,.29);ctx.fillRect(.06,-.026,.14,.052)}
-    ctx.restore();
+  // Sweep a tapered blade in a tilted 3D plane, then project to the HUD.
+  const t=elapsed*13.2,tilt=.45*Math.sin(elapsed*4),ct=Math.cos(tilt),st=Math.sin(tilt);
+  ctx.save();ctx.translate(center.x,center.y);ctx.scale(radius,radius);
+  function point(a,r,h){
+    const x=r*Math.cos(a),y=r*Math.sin(a),z=y*st+h*ct,d=y*ct-h*st;
+    const w=1/(1-.15*(d*.83+z*.56));
+    ctx.lineTo(x*w,(d*.56-z*.83-.13)*w);
   }
-  for(let j=0;j<3;j++){
-    ctx.beginPath();const R=1-j*.075;
-    for(let i=0;i<=36;i++){
-      const a=angle+.14-i*.081;ctx.lineTo(R*Math.cos(a),R*Math.sin(a))
-    }
-    for(let i=36;i>=0;i--){
-      const a=angle+.14-i*.081,r=R-(.05-j*.012)*(1-i/36);ctx.lineTo(r*Math.cos(a),r*Math.sin(a))
-    }
-    ctx.globalAlpha=1-j*.29;ctx.fillStyle=["#eaffff","#72ceff","#3982e7"][j];ctx.fill();
+  function strip(inner,outer,arc,color,alpha){
+    ctx.beginPath();
+    for(let i=0;i<=32;i++){const u=i/32;point(t-u*arc,outer-.16*u,.035*Math.sin(5*u))}
+    for(let i=32;i>=0;i--){const u=i/32;point(t-u*arc,outer-.16*u-(outer-inner)*(1-u)**1.6,-.03*(1-u))}
+    ctx.closePath();ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fill()
   }
-  ctx.rotate(angle);ctx.translate(1,.15);ctx.globalAlpha=1;
-  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(0,0,.053,0,tau);ctx.fill();
-  ctx.fillRect(-.105,-.012,.21,.024);ctx.fillRect(-.009,-.16,.018,.32);ctx.restore();
+  strip(.26,1,3.8,"#2765d6",.24);strip(.58,1,3.3,"#48bcff",.46);strip(.91,1,3,"#bafaff",.92);
+  for(let i=7;i>=0;i--){
+    const a=t-i*.21;
+    ctx.globalAlpha=i?.38*(1-i/8):1;
+    ctx.beginPath();point(a,.13,0);point(a-.09,.62,.06);point(a,1,.025);point(a+.095,.58,-.055);point(a,.13,0);
+    ctx.fillStyle=i?"#89e7ff":"#ffffff";ctx.fill();
+    if(!i){ctx.beginPath();point(a,.13,0);point(a,1,.025);point(a+.095,.58,-.055);ctx.fillStyle="#55acf8";ctx.fill();
+      ctx.beginPath();point(a,.2,.15);point(a,.26,0);point(a,.2,-.15);point(a,.16,0);ctx.fillStyle="#ffd782";ctx.fill()}
+  }
+  ctx.restore()
 }
 function paintArrows(ctx,e,a,b,k,scale,project,pixel){
  const n=e.n,zoom=scale/32,impact={x:b.x,y:b.y+scale*.45};
