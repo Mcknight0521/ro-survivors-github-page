@@ -440,7 +440,7 @@ export function mountSkillPanel(read,save){
           const card=line(grid,"");card.className="noah-card";card.append(icon(j,i));
           const content=line(card,""),title=document.createElement("b");content.append(title);
           title.textContent=name+"　Lv "+l+" / "+max+(s?"":"　被動");
-          line(content,description(j,i,l));
+          line(content,description(j,i,l)+(j===1&&s?" · 需裝備弓":""));
           const cost=lv=>costAt(s.n,lv)+" MP"+(s.n===1?"／秒":"");
           if(s)line(content,cost(l)+" · "+(s.n===1?"引導":castBase[s.n]?castBase[s.n]+" 秒詠唱":"瞬發")+" · 冷卻 "+cooldown[s.n]+" 秒").className="noah-sub";
           if(l<max&&s?.n!==11)line(content,"下級　"+description(j,i,l+1)+(s&&cost(l)!==cost(l+1)?" · "+cost(l+1):"")).className="noah-next";
@@ -728,11 +728,16 @@ export class FieldKit{
     const targets=this.c.candidates().filter(m=>distance(o,m)<=r+(m.def.radius||0)&&g.walk.lineClear(o.x,o.y,m.x,m.y));
     for(const m of new Set(targets))fn(m);
   }
+  needsBow(){
+    const loadout=this.g.loadout;
+    return this.j===1&&(!!loadout.missingWeapon||loadout.weapon?.wtype!=="활");
+  }
   cast(n,automatic=false){
     const g=this.g,c=this.c,p=g.player,u=c.size,now=g.time;
     const fail=msg=>{if(!automatic)this.notice(msg);return false};
     if(!this.skills.some(s=>s.n===n)||g.state!=="playing"||p.dead||g.timeStopUntil>now)return false;
     if(this.spin){if(n===1&&!automatic){this.spin=false;this.sync();return true}return fail("先按旋風斬停轉")}
+    if(this.needsBow())return fail("請先裝備弓");
     if(g.loadout.missingWeapon)return fail("請先裝備武器");
     if(this.left(n)>0||this.casts.some(q=>q.n===n))return fail("冷卻中");
     if(this.mp<this.cost(n))return fail("MP 不足");
@@ -832,7 +837,7 @@ export class FieldKit{
       }
     }
     this.sync();
-    if(!c.auto||this.spin||!alive(c.target))return;
+    if(!c.auto||this.spin||!alive(c.target)||this.needsBow())return;
     const close=distance(p,c.target)<2.2*u;
     for(const i of [[2,3,0,1],[1,2,0,3],[2,0,1,3],[0,1,2,3],[3,1,2,0],[3,1,0,2]][this.j]){
       const n=this.j*4+i;
@@ -1149,7 +1154,7 @@ function mountFieldSkills(root,controller,pageOf){
     const buffs=[["防禦",kit.guard],["魔力衣",kit.ward],["祝禱",kit.bless],["疾拳",kit.rush],["潛行",kit.hide]].filter(([,end])=>end>now).map(([s,end])=>s+Math.ceil(end-now));
     fill.style.width=100*kit.mp/kit.max+"%";
     mp.textContent="MP "+Math.floor(kit.mp)+" / "+kit.max;
-    meter.textContent=buffs.join(" ")+" "+(kit.until>now?kit.message:"");
+    meter.textContent=kit.needsBow()?"請先裝備弓":buffs.join(" ")+" "+(kit.until>now?kit.message:"");
     meter.hidden=!meter.textContent.trim();
     kit.skills.forEach((s,i)=>{
       const b=buttons[i],q=kit.casts.find(q=>q.n===s.n),left=kit.left(s.n);
@@ -1157,8 +1162,8 @@ function mountFieldSkills(root,controller,pageOf){
       b.key.textContent=key.replace(/^Digit|^Key/,"");
       b.time.textContent=s.n===1&&kit.spin?"停":q?q.end>now?(q.end-now).toFixed(1):"":left?left.toFixed(1):"";
       b.shade.style.setProperty("--p",String(left/(cooldown[s.n]||1)));
-      b.b.classList.toggle("ready",!left&&!q);
-      b.b.style.opacity=kit.mp<kit.cost(s.n)?".58":"1";
+      b.b.classList.toggle("ready",!left&&!q&&!kit.needsBow());
+      b.b.style.opacity=kit.needsBow()||kit.mp<kit.cost(s.n)?".58":"1";
     });
   }
   refresh();const timer=setInterval(refresh,100);

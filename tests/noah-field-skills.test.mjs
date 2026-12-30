@@ -7,7 +7,7 @@ function host(id,saved){
  const config=normalizeSkills(null);
  const stats=()=>({maxHp:100,int:10,atk:22,matk:20,atkRanged:24,def:0,regen:0,speedMult:1,damageReduction:0,critChance:0,flee:0,castHaste:0,areaMult:1});
  const g={time:0,state:'playing',stats:stats(),hp:70,weapons:[],basicAttack:"basic",hitElem:new Map(),enemies:[{x:42,y:0,def:{radius:10},hp:500}],player:{x:0,y:0,attack(){g.attacks++},cast(){g.spells++}},attacks:0,spells:0,hiddenUntil:0,pickShieldUntil:0,walk:{lineClear:()=>true,resolve:(x,y,a,b)=>[a,b]},inView:()=>true,
- loadout:{noahMeadowCatalog:catalog,noahMeadowConfig:config,noahMeadowStarts:startsFor(config,catalog)},hits:[],damageEnemy(m,v,s){assert.ok(Number.isFinite(v)&&v>0);this.hits.push(s);m.hp-=v;if(m.hp<=0)m.dead=true},healPlayer(v){this.hp=Math.min(this.hp+v,this.stats.maxHp)},recomputeStats(){this.stats=stats()},hurtPlayer(v){this.hp-=c.kit.splitWardDamage(v)}};
+ loadout:{weapon:id==="archer"?{itemId:1701,wtype:"활"}:null,noahMeadowCatalog:catalog,noahMeadowConfig:config,noahMeadowStarts:startsFor(config,catalog)},hits:[],damageEnemy(m,v,s){assert.ok(Number.isFinite(v)&&v>0);this.hits.push(s);m.hp-=v;if(m.hp<=0)m.dead=true},healPlayer(v){this.hp=Math.min(this.hp+v,this.stats.maxHp)},recomputeStats(){this.stats=stats()},hurtPlayer(v){this.hp-=c.kit.splitWardDamage(v)}};
  const c=new Meadow(g,32,saved);c.restoreTimers(saved?.timers);c.select(g.enemies[0]);
  return {g,c,k:c.kit,act:i=>c.request(c.kit.skills[i].id),tick:dt=>{g.time+=dt;c.prepare()}};
 }
@@ -109,4 +109,12 @@ for(const [i,job] of jobs.entries())test('panel attack '+job,()=>{
  const expected=[40,60,80,40,80,40][i];
  assert.equal(k.panelAttack(),expected);
  for(let n=i*4;n<i*4+4;n++)assert.equal(k.strikePower(n),expected);
+});
+for(const weapon of [null,{wtype:"검"},{wtype:"총"},{itemId:1701}])test("archer requires equipped bow "+JSON.stringify(weapon),()=>{
+ const {g,c,k,act,tick}=host("archer");g.loadout.weapon=weapon;
+ const mp=k.mp,p=c.config.pages[0];p.autoSkills=k.skills.map(s=>s.id);p.bars=[{slots:p.autoSkills.slice()}];
+ for(let i=0;i<4;i++){assert.equal(act(i),false);assert.equal(k.left(4+i),0)}
+ assert.equal(k.message,"請先裝備弓");c.auto=true;tick(.1);
+ assert.equal(g.hits.length,0);assert.equal(k.mp,mp);assert.equal(g.attacks,0);
+ g.loadout.weapon={itemId:1701,wtype:"활"};tick(.1);assert.ok(g.hits.length>0);assert.ok(k.mp<mp);
 });
