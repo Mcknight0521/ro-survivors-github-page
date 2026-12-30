@@ -196,6 +196,10 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     ui.root.querySelector(".town-heading .ro-title").textContent="晨港城｜諾亞開發版";
     ui.root.querySelector(".town-place-body strong").textContent="共享主城 · 南門接續翠野";
     ui.root.querySelector("#town-exit").textContent="返回選角";
+    const train=document.createElement("button");
+    train.id="town-training";train.className="ro-btn";train.type="button";train.textContent="練等模式";
+    const actions=ui.root.querySelector(".town-actions");actions.style.flexWrap="wrap";actions.prepend(train);
+    train.onclick=()=>requestSoloLaunch({getParty:()=>partyUI,showDialog:captain.showDialog,title:"練等模式",launch:noahRoute.onTraining});
   }
   rooms = createTownRooms({lobby,root:ui.root,identity:whisperIdentity,name,
     stop:()=>{lobby.keys.clear();lobby.movePath=null;},notify:text=>chatUI.system(text)});

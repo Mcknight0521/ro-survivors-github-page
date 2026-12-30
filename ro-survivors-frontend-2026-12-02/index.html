@@ -2,7 +2,7 @@
 <html lang="en" translate="no" data-game-mode="standalone" data-pvp-fair-ui="false">
   <head>
     <meta charset="UTF-8" />
-    <meta name="noah-release" content="2.7.15">
+    <meta name="noah-release" content="2.7.16">
     <!-- el juego trae su propio inglés: el traductor del navegador rompía textos («+1 VIT» salía como «+1 years») -->
     <meta name="google" content="notranslate" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -262,7 +262,9 @@
     <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-f37ada66db9f5fc6.bin" />
     <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-9018ae3bf207542e.bin" />
     <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-a5fa81448671c3fd.bin" />
-  </head>
+  <style>
+#charpanel [data-tab="talents"],#cp-tab-talents,#cp-points,#cp-reset,#cp-spec-reset,#ins-trees,#talents-btn,#cp-inv-skills,#shop-skills,#smith-skills,#cp-inv-sort [data-s="skill"],#cp-pvp-build {display:none!important}
+</style></head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->
     <!--email_off-->

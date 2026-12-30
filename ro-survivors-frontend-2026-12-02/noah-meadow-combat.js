@@ -326,14 +326,14 @@ function uiStyle(){
  `;
  document.head.append(style);return style;
 }
-export function mountSkillPanel(read,save,swapTalent){
+export function mountSkillPanel(read,save){
   const panel=document.getElementById("charpanel"),tabs=panel.querySelector(".cp-tabrow .tabs");
   const style=uiStyle(),root=document.createElement("div"),body=root;
   root.id="noah-meadow-town-skills";root.className="tab";root.hidden=true;
   panel.querySelector(".panel-body").append(root);
 
   const trigger=document.createElement("button");trigger.type="button";trigger.className="tab-btn noah-switch";trigger.dataset.tab="noah";trigger.textContent="技能";
-  tabs.querySelector('[data-tab="talents"]').before(trigger);
+  tabs.append(trigger);
   let tab=1,capture=null,saving=false,oldTab;
   function close(){
     if(!body.hidden&&oldTab&&!tabs.querySelector(".active:not(.noah-switch)"))oldTab.classList.add("active");
@@ -352,7 +352,7 @@ export function mountSkillPanel(read,save,swapTalent){
   observer.observe(panel,{attributes:true,attributeFilter:["class"]});
   function render(){
     const model=read();const scroll=body.scrollTop;body.replaceChildren();if(!model)return;
-    const {catalog,config,locked,talents,character}=model,page=config.pages[config.active];
+    const {catalog,config,locked,character}=model,page=config.pages[config.active];
     const field=catalog.filter(s=>s.fieldAction),j=field.length?field[0].n>>2:-1;
     const budget=jobPoints(character),ranks=ranksFor(page,j,budget),free=budget-ranks.reduce((a,b)=>a+b-1,0);
     const update=async next=>{
@@ -373,10 +373,6 @@ export function mountSkillPanel(read,save,swapTalent){
     if(tab===0){
       line(body,"技能配置 · 每頁各自分配同一份 SP");
       for(let i=0;i<2;i++)button(body,"配置 "+(i+1)+(config.active===i?" ✓":""),()=>update({...config,active:i})).disabled=locked;
-      line(body,"職業天賦 · 不消耗技能 SP");
-      for(let i=0;i<2;i++)button(body,"天賦 "+(i+1)+(talents.active===i?" ✓":""),async()=>{
-        if(saving||locked)return;saving=true;try{if(await swapTalent(i)){window.dispatchEvent(new Event("ro-save-replaced"));render()}else line(body,"天賦存檔未確認")}finally{saving=false}
-      }).disabled=locked;
       return;
     }
     function binding(parent,s){
@@ -409,10 +405,7 @@ export function mountSkillPanel(read,save,swapTalent){
           if(s)binding(controls,s);
         }
       }
-      const legacy=catalog.filter(s=>!s.fieldAction&&s.rank===tab);
-      if(legacy.length)line(body,"原有技能 · 沿用既有等級及按鍵");
-      else if(tab!==1||j<0)line(body,"此階段尚無已習得技能。");
-      for(const s of legacy)binding(line(body,s.name+" LV"+actualLevel(page,s)+(s.usable?"":"（裝備條件未滿足）")),s);
+      if(tab!==1||j<0)line(body,"此階段尚未開放。");
       body.scrollTop=scroll;return;
     }
     const add=button(body,"新增 6 格快捷欄",()=>modify(createBar(page)));add.disabled=locked;
@@ -524,9 +517,10 @@ export function mountCombat(game,controller,labels,saveConfig){
     const names=ground.map(x=>x.kind==="card"?card(x.ref):item(x.ref));
     const possible=[...(info.gear??[]),info.card,info.egg].filter(Boolean);
     const counts=items=>{const entries=new Map();for(const x of items)entries.set(x,(entries.get(x)||0)+1);return Array.from(entries,([k,v])=>k+(v>1?" × "+v:"")).join("、")||"無"};
+    if(game.noahTraining){pending.textContent=["練等模式 · 地面待撿",counts(names),"已拾取",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");return}
     pending.textContent=["波利 · 可能掉落（依條件）",materials.map(([,name,p])=>name+" "+p+"%").join("、"),"材料自動拾取，回城存入背包","其他掉落 · "+counts(possible),info.count>=info.cap?"本次小怪裝備掉落已達上限":"","地面待撿 · 靠近拾取",counts(names),"已拾取 · 回城自動入帳",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");
   }
-  const timer=setInterval(()=>{refreshLoot();const m=controller.target;mode.textContent=controller.auto?"自動":"手動";mode.classList.toggle("primary",controller.auto);revealBars.hidden=!page.bars.some(b=>b.hidden);status.textContent=alive(m)?labels(m.def.id)+" HP "+Math.ceil(m.hp)+"/"+m.maxHp:"未選敵";
+  const timer=setInterval(()=>{refreshLoot();const m=controller.target;mode.textContent=controller.auto?"自動":"手動";mode.classList.toggle("primary",controller.auto);revealBars.hidden=!page.bars.some(b=>b.hidden);status.textContent=(game.noahTraining?"練等模式 · ":"")+(alive(m)?labels(m.def.id)+" HP "+Math.ceil(m.hp)+"/"+m.maxHp:"未選敵");
     if(game.time<controller.pickupUntil)status.textContent="拾取 "+controller.pickupText;
     const wait=controller.slots.filter(x=>x.done);
     if(wait.length)status.textContent+=" · "+wait.length+" 處重生中，最近 "+Math.ceil(Math.max(0,Math.min(...wait.map(x=>x.due))-game.time))+" 秒";
@@ -548,7 +542,7 @@ const familyNames=["劍士","弓箭手","法師","盜賊","牧師","格鬥家"];
 const skillNames=["強健體魄","鋼鐵之軀","自我修補","武器大師","重擊","旋風斬","衝鋒","防禦姿態","弓術基礎","穩定放弦","追風步","遠望","雙發矢","留傷箭","扇形散射","撤步射擊","魔力研習","魔力容器","調息","咒文熟讀","火矢","冰針","落焰","魔力衣","短刃精通","察隙","輕身","夜行步","潛行","破隱斬","雙刃","迴身刃","祈禱研習","慈心","靜心","信念","曙光彈","治療術","晨光","祝禱","拳法基礎","壯骨","快拳","吐納","三連拳","踏步拳","掃堂腿","疾拳"];
 const mana=[15,3,12,15,14,16,22,12,20,12,32,24,18,20,13,19,12,18,36,20,14,9,18,18];
 const cooldown=[2,0,7,15,2,6,5,9,3,4,7,18,18,6,2,5,2,2,8,5,2,4,4,14];
-function kitFor(job){
+export function kitFor(job){
   const index=id=>families.findIndex(list=>list.includes(id?.replace?.(/_peco$/,"")));
   const j=index(job?.id)>=0?index(job.id):index(job?.base);
   if(j<0)return [];
@@ -1224,4 +1218,15 @@ export function stackCell({id,name,count}){
  id==="mucus"?'<path fill="#7edeb1" d="M20 4Q24 15 32 22C39 39 2 39 7 23Q17 11 20 4Z"/><path fill="white" stroke="none" d="M12 25 18 17 16 26Z"/>':
  '<path fill="'+apple+'" d="M20 12C0 3 3 33 15 35L20 33 25 35C37 32 40 3 20 12Z"/><path fill="#81ba46" d="M20 12Q19 2 31 4Q30 10 20 10L17 4Z"/><circle cx="13" cy="17" r="3" fill="white" stroke="none"/>';
  return '<button type="button" class="item-cell" style="padding:1px;cursor:pointer" data-stack="'+id+'" title="'+name+' × '+count+'" aria-label="'+name+' × '+count+'"><svg width="88%" height="88%" viewBox="0 0 40 40" stroke="#294566" stroke-width="1.4" stroke-linejoin="round">'+shape+'</svg><span class="qty">'+count+'</span></button>';
+}
+
+export function noahOnlyConfig(saved,catalog){
+ const config=normalizeSkills(saved),valid=new Set(catalog.map(s=>s.id));
+ for(const p of config.pages){
+   p.bindings=Object.fromEntries(Object.entries(p.bindings).filter(([,v])=>valid.has(v)));
+   p.autoSkills=(p.autoSkills??[]).filter(id=>valid.has(id));
+   p.bars=p.bars.map(b=>({...b,slots:b.slots.map(id=>valid.has(id)?id:null)}));
+   p.levels=Object.fromEntries(Object.entries(p.levels).filter(([k])=>!valid.has(k)&&!k.startsWith("noah_lv1_")&&!k.startsWith("skill:")&&Array.from({length:8},(_,i)=>rankKey(8*(catalog[0].n>>2)+i)).includes(k)));
+ }
+ return config;
 }
