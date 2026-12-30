@@ -55,3 +55,10 @@ test("disabling automated spin stops further channel ticks",()=>{
  c.config.pages[0].autoSkills=[k.skills[1].id];tick(.1);assert.ok(k.spin);
  c.config.pages[0].autoSkills=[];tick(.1);assert.equal(k.spin,false);
 });
+test('independent cast visuals use target and fixed ground without changing timing',()=>{
+ const {g,k,act,tick}=host('mage');act(2);act(0);
+ assert.equal(k.casts.length,2);const [area,bolt]=k.casts;
+ assert.equal(area.end-area.start,2/1.01);assert.equal(bolt.end-bolt.start,1/1.01);
+ g.enemies[0].x=54;g.player.x=12;assert.equal(area.ground.x,42);assert.equal(bolt.target.x,54);
+ tick(1.01);assert.equal(k.casts.length,1);tick(1);assert.equal(k.casts.length,0);
+});
