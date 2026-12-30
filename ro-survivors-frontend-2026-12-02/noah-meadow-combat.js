@@ -432,11 +432,11 @@ export function mountSkillPanel(read,save){
           line(content,description(j,i,l));
           const cost=lv=>costAt(s.n,lv)+" MP"+(s.n===1?"／秒":"");
           if(s)line(content,cost(l)+" · "+(s.n===1?"引導":castBase[s.n]?castBase[s.n]+" 秒詠唱":"瞬發")+" · 冷卻 "+cooldown[s.n]+" 秒").className="noah-sub";
-          if(l<max)line(content,"下級　"+description(j,i,l+1)+(s&&cost(l)!==cost(l+1)?" · "+cost(l+1):"")).className="noah-next";
+          if(l<max&&s?.n!==11)line(content,"下級　"+description(j,i,l+1)+(s&&cost(l)!==cost(l+1)?" · "+cost(l+1):"")).className="noah-next";
           const controls=line(content,"");
           for(const delta of [-1,1]){
             const next=allocate(page,j,budget,i,delta),b=button(controls,delta===1?"＋ 1 SP":"−",()=>{if(next)modify(next)});
-            b.disabled=locked||!next;b.setAttribute("aria-label",name+(delta===1?"升級":"退點"));if(delta===1)b.classList.add("primary");
+            b.disabled=locked||!next||(s?.n===11&&delta===1);b.setAttribute("aria-label",name+(delta===1?"升級":"退點"));if(delta===1)b.classList.add("primary");
           }
           if(s)binding(controls,s);
         }
@@ -615,14 +615,10 @@ export class FieldKit{
     this.ranks=ranksFor(controller.config.pages[controller.config.active],this.j,g.loadout.noahSP??jobPoints(g.charExp??{}));
     this.max=maxMana(this.j,this.ranks);this.mp=this.max;
     this.ready=new Map();this.effects=[];this.casts=[];this.dots=new Map();
-    this.last=g.time;this.guard=this.ward=this.shield=this.bless=this.rush=this.hide=0;
+    this.last=g.time;this.guard=this.ward=this.bless=this.rush=this.hide=0;
     this.message="";this.until=0;this.spin=false;
     const hurt=g.hurtPlayer;
     g.hurtPlayer=(amount,enemy,pierce,magic)=>{
-      if(this.ward>g.time&&this.shield>0&&!g.god&&!g.player.dead&&g.pickShieldUntil<=g.time){
-        const absorb=Math.min(this.shield,amount);this.shield-=absorb;amount-=absorb;
-        if(amount<=0)return;
-      }
       const hp=g.hp;
       if(magic&&this.j===0)amount*=1-Math.floor(this.ranks[1]/2)/100;
       const result=hurt.call(g,amount,enemy,pierce,magic);
@@ -639,6 +635,13 @@ export class FieldKit{
     this.passives();
     if(!controller.resuming)g.hp+=this.hpBonus;
     for(const s of skills)g.hitElem?.set(s.id,({8:"fire",9:"water",10:"fire",16:"holy"})[s.n]??"neutral");
+  }
+  splitWardDamage(damage){
+    if(this.j!==2||this.ward<=this.g.time||!(damage>0)||!(this.mp>0))return damage;
+    const spent=Math.min(this.mp,damage*0.8);
+    this.mp-=spent;
+    this.notice("魔力衣 −"+Number(spent.toFixed(2))+" MP");
+    return damage-spent;
   }
   passives(){
     const s=this.g.stats,j=this.j;
@@ -685,17 +688,12 @@ export class FieldKit{
     const [a,b]=g.walk?.resolveSwept?.(p.x,p.y,x,y)??g.walk?.resolve?.(p.x,p.y,x,y)??[p.x,p.y];
     if(g.walk?.lineClear(p.x,p.y,a,b)){p.x=a;p.y=b;g.movePath=null;this.fx(from,p,"#fff5a2");this.effects.at(-1).travel=true}
   }
-  power(){
+  panelAttack(){
     const s=this.g.stats;
-    return Math.max(1,this.j===1?s.atkRanged:[2,4].includes(this.j)?s.matk:s.atk)*(this.bless>this.g.time?1+this.value(19)/100:1);
+    return this.j===1?s.atkRanged:[2,4].includes(this.j)?s.matk:s.atk;
   }
-  strikePower(n){
-    if(n===0||n===1){
-      const g=this.g,w=g.weapons.find(x=>x.id===g.basicAttack);
-      const base=w?.hitDamage?.(g);
-      if(Number.isFinite(base)&&base>0)return base*(this.bless>g.time?1+this.value(19)/100:1);
-    }
-    return this.power();
+  strikePower(){
+    return this.panelAttack()*(this.bless>this.g.time?1+this.value(19)/100:1);
   }
   hit(n,m,pct,count=1){
     const g=this.g;
@@ -772,7 +770,7 @@ export class FieldKit{
         case 8:hit(t,v);break;
         case 9:hit(t,v);break;
         case 10:this.area(ground,2.5*u,m=>hit(m,v),"#ff7939");break;
-        case 11:this.ward=now+4;this.shield=this.power()*v/100;this.fx(p,p,"#88deff",u);break;
+        case 11:this.ward=now+4;this.fx(p,p,"#88deff",u);break;
         case 12:this.hide=now+v;g.hiddenUntil=Math.max(g.hiddenUntil||0,this.hide);c.repeatBasic=false;c.queue.clear();this.fx(p,p,"#ce86ff",u);break;
         case 13:hit(t,hidden?v*1.5:v);break;
         case 14:hit(t,v,2);break;
@@ -1090,7 +1088,7 @@ function mountFieldSkills(root,controller,pageOf){
       }
     }
     ctx.globalAlpha=.65;
-    if(kit.guard>now||kit.ward>now&&kit.shield>0){
+    if(kit.guard>now||kit.ward>now){
       for(let i=0;i<3;i++)crescent({...player,y:player.y-10},scale*1.05,now*1.3+i*tau/3,1.8,"#81caff",1.23)
     }
     if(kit.hide>now||kit.rush>now||kit.bless>now) crescent(player,scale*1.12,now*5,4.6,colors[kit.j],.5);
@@ -1137,7 +1135,7 @@ function mountFieldSkills(root,controller,pageOf){
   draw();
   function refresh(){
     const now=g.time,page=pageOf();
-    const buffs=[["防禦",kit.guard],["護盾",kit.shield>0?kit.ward:0],["祝禱",kit.bless],["疾拳",kit.rush],["潛行",kit.hide]].filter(([,end])=>end>now).map(([s,end])=>s+Math.ceil(end-now));
+    const buffs=[["防禦",kit.guard],["魔力衣",kit.ward],["祝禱",kit.bless],["疾拳",kit.rush],["潛行",kit.hide]].filter(([,end])=>end>now).map(([s,end])=>s+Math.ceil(end-now));
     fill.style.width=100*kit.mp/kit.max+"%";
     mp.textContent="MP "+Math.floor(kit.mp)+" / "+kit.max;
     meter.textContent=buffs.join(" ")+" "+(kit.until>now?kit.message:"");
@@ -1201,7 +1199,7 @@ export function allocate(page,j,budget,i,delta){
   return {...page,levels:{...page.levels,...Object.fromEntries(ranks.map((r,l)=>[rankKey(j*8+l),r]))}};
 }
 const costAt=(n,l)=>mana[n]+(n===0?5:n===1?2:0)*Math.floor(l/2);
-const amountAt=(n,l)=>[110,70,80,10,60,55,90,60,150,75,160,60,4,120,55,95,105,120,65,3,38,65,85,8][n]+(l-1)*[10,5,8,1,5,5,7,8,12,6,14,10,.5,10,5,7,9,10,5,.5,3,7,7,1][n];
+const amountAt=(n,l)=>[110,70,80,10,60,55,90,60,150,75,160,80,4,120,55,95,105,120,65,3,38,65,85,8][n]+(l-1)*[10,5,8,1,5,5,7,8,12,6,14,0,.5,10,5,7,9,10,5,.5,3,7,7,1][n];
 export function description(j,i,l){
   if(i<4)return [
     "基礎 HP +"+5*l,"物防 +"+3*l+" · 元素抗性 +"+Math.floor(l/2),"每秒回復 "+10*l+" HP","物攻 +"+2*l,
@@ -1214,7 +1212,7 @@ export function description(j,i,l){
   const n=j*4+(i-4),v=amountAt(n,l);
   return ["近戰重擊 "+v+"%","周身每段 "+v+"% · 範圍 "+Math.round(100+40*(l-1)/19)+"% · 移速 80%，再按停轉","突進 2–7 格 · "+v+"%","減傷 +"+v+" 百分點 · 3 秒",
     "雙箭各 "+v+"%","射擊 "+v+"% · 每 2 秒 "+(18+2*l)+"%，共四次","前方扇形 "+v+"%","射擊 "+v+"% · 後撤 3 格",
-    "火屬性 "+v+"% · 9 格","冰屬性 "+v+"% · 8 格","半徑 2.5 格 · 火 "+v+"%","4 秒內吸收魔攻 "+v+"% 傷害",
+    "火屬性 "+v+"% · 9 格","冰屬性 "+v+"% · 8 格","半徑 2.5 格 · 火 "+v+"%","4 秒內吸收 80% 傷害，每抵 1 點扣 1 MP，魔力不足由 HP 承受。各級相同，可退點",
     "潛行 "+v+" 秒，攻擊或受傷現形","斬擊 "+v+"% · 潛行 "+v*1.5+"%","雙擊各 "+v+"%","周身 2 格 · "+v+"%",
     "光 "+v+"% · 周圍減半","自身治療 "+v+"%（依治療力）","自身治療 "+v+"%（依治療力） · 隊友待接入","新技能攻擊與治療 +"+v+"% · 20 秒",
     "三拳各 "+v+"%","突進 4 格 · "+v+"%","周身 2 格 · "+v+"%","普攻速度 +"+v+"% · 5 秒"][n];
