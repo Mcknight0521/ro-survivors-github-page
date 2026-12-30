@@ -86,3 +86,24 @@ test("mock host step: no unsolicited activation, legal seventh activation, indep
  c.request("s7");c.tickWeapon(v,.1);assert.ok(v.casting);c.stop();c.tickWeapon(w,1);c.tickWeapon(v,1);assert.equal(w.casts,1);assert.equal(v.casts,1);
  w.timer=0;w.echo={left:.1};c.tickWeapon(w,.2);assert.equal(w.echoes,1);assert.equal(w.casting,null);
 });
+
+for(const id of ["atk_bow","atk_gun","atk_rod","atk_shuriken","atk_instrument","atk_infused","atk_whip"])test("ranged lock, distance, obstacle, auto approach and shot life: "+id,()=>{
+ const g=game();g.basicAttack=id;
+ const c=new Meadow(g,32),target={x:193,y:0,hp:40},other={x:80,y:0,hp:40};
+ const shots=[];g.addProjectile=s=>shots.push(s);g.enemies=[other,target];g.nearestEnemies=()=>[other,target,{x:250,y:0}];g.priorityEnemies=g.nearestEnemies;
+ const w={id,timer:0,cfg:{range:600},update(dt,g){this.step(dt,g)},step(dt,g){this.fire(g)},fire(g){
+   assert.deepEqual(g.nearestEnemies(3,600),[target,other]);
+   g.addProjectile({x:0,y:-35,vx:500,vy:0,life:1.6,hitOpts:{volley:1}});
+   g.addProjectile({x:0,y:-35,vx:500,vy:0,life:1.6,hitOpts:{}});
+ }};
+ g.weapons=[w];c.select(target);c.request(id);c.tickWeapon(w,.05);assert.equal(shots.length,0);
+ c.auto=true;c.prepare();assert.ok(g.movePath);
+ target.x=192;g.walk.lineClear=()=>false;c.tickWeapon(w,.05);assert.equal(shots.length,0);
+ g.walk.lineClear=()=>true;c.prepare();assert.equal(g.movePath,null);c.tickWeapon(w,.05);assert.equal(shots.length,2);
+ assert.equal(shots[0].life,197/500);assert.equal(shots[1].life,1.6);
+ g.inView=()=>false;c.tickWeapon(w,.05);assert.equal(shots.length,2);
+});
+test("melee keeps native range and automatic chasing respects manual movement",()=>{
+ const g=game(),c=new Meadow(g,32);g.basicAttack="atk_sword";g.weapons=[{id:g.basicAttack,reach:()=>68}];assert.equal(c.basicRange(),68);
+ g.basicAttack="atk_bow";c.auto=true;c.target={x:150,y:0};const path=g.movePath=[{x:422,y:40}];c.prepare();assert.equal(g.movePath,path);
+});

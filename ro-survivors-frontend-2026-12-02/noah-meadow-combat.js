@@ -95,6 +95,8 @@ export function bankMaterials(character,controller){
  for(const [id] of materials)q[id]+=extra[id];
  character.noahMaterials=q;controller.banked=true;
 }
+const BASIC_CELLS=6;
+const RANGED_BASICS=new Set(["atk_bow","atk_gun","atk_shuriken","atk_rod","atk_instrument","atk_infused","atk_whip"]);
 export class Meadow {
   collectMaterials(random=Math.random){
     const got=[];
@@ -166,6 +168,33 @@ export class Meadow {
   }
   // Wrap only individual meadow weapon instances. Echo/cast/zone progression
   // stays in the native step, and the damage/cooldown formulas are untouched.
+  rangedBasic(){
+    return RANGED_BASICS.has(this.game.basicAttack);
+  }
+  basicRange(){
+    const w=this.game.weapons.find(w=>w.id===this.game.basicAttack);
+    const reach=w?.reach?.(this.game)??w?.cfg?.range;
+    return this.rangedBasic()?Math.min(this.size*BASIC_CELLS,Number.isFinite(reach)?reach:Infinity):reach;
+  }
+  basicClear(t,reach=this.basicRange()){
+    const g=this.game,p=g.player;
+    return alive(t)&&distance(p,t)<=reach&&g.inView(t.x,t.y)&&
+      !(t.hiddenUntil>g.time)&&(!g.walk||g.walk.lineClear(p.x,p.y,t.x,t.y));
+  }
+  fireBasic(fn){
+    const g=this.game,limit=this.basicRange(),add=g.addProjectile;
+    if(!this.basicClear(this.target,limit))return false;
+    // A basic shot gets a volley number in the host. Never shorten unrelated spells.
+    if(add)g.addProjectile=function(shot){
+      const speed=Math.hypot(shot.vx,shot.vy);
+      if(shot.hitOpts?.volley!=null&&speed>0&&!shot.returns){
+        const reach=limit+Math.hypot(shot.x-g.player.x,shot.y+30-g.player.y);
+        shot.maxLife=shot.life=Math.min(shot.life,reach/speed);
+      }
+      return add.call(g,shot);
+    };
+    try{return this.withAim(fn)}finally{if(add)g.addProjectile=add}
+  }
   tickWeapon(w,dt){
     if(this.kit&&w.id===this.game.basicAttack)dt*=1+(this.kit.j===1?.01*this.kit.ranks[1]:this.kit.j===5?.015*this.kit.ranks[2]:0)+(this.kit.rush>this.game.time?this.kit.value(23)/100:0);
     if(!this.controlled.has(w.id)&&w.id!==this.game.basicAttack){w.update(dt,this.game);return;}
@@ -177,6 +206,10 @@ export class Meadow {
         if(!controller.allow(this)){if(this.echo&&(this.echo.left-=delta)<=0)this.fireEcho(g);this.timer=Math.max(0,this.timer-delta);return;}
         controller.aiming=this;try{return original.call(this,delta,g);}finally{controller.aiming=null;}
       };
+      if(w.id===this.game.basicAttack&&this.rangedBasic()&&typeof w.fire==="function"){
+        const fire=w.fire;
+        w.fire=function(...args){return controller.fireBasic(()=>fire.apply(this,args))};
+      }
       for(const key of ["aim","pick"]){
         const native=w[key];if(typeof native!=="function")continue;
         w[key]=function(...args){return controller.aiming===this?controller.withAim(()=>native.apply(this,args)):native.apply(this,args);};
@@ -199,11 +232,21 @@ export class Meadow {
   select(enemy){this.target=alive(enemy)?enemy:null;this.queue.clear();this.repeatBasic=false;return this.target;}
   cycle(){const list=this.candidates().filter(e=>this.game.inView(e.x,e.y));return this.select(list[(list.indexOf(this.target)+1)%list.length]);}
   stop(){if(this.kit){this.kit.spin=false;this.kit.sync()}this.auto=false;this.select(null);this.game.movePath=null;}
-  request(id){const s=this.kit?.skills.find(x=>x.id===id);if(s)return this.kit.cast(s.n);if(this.kit?.spin)return this.kit.notice("先按旋風斬停轉");if(id===this.game.basicAttack){if(!alive(this.target))this.cycle();this.repeatBasic=!!this.target;return;}if(this.controlled.has(id)){if(!alive(this.target))this.cycle();this.queue.add(id);}}
+  request(id){const s=this.kit?.skills.find(x=>x.id===id);if(s)return this.kit.cast(s.n);if(this.kit?.spin)return this.kit.notice("先按旋風斬停轉");if(id===this.game.basicAttack){if(!alive(this.target))this.cycle();this.repeatBasic=!!this.target;if(this.target&&this.rangedBasic()&&!this.basicClear(this.target))this.kit?.notice(distance(this.target,this.game.player)>this.basicRange()?"普攻射程 6 格，請靠近":"目標不在視線內");return;}if(this.controlled.has(id)){if(!alive(this.target))this.cycle();this.queue.add(id);}}
   prepare(){
     if(!alive(this.target)){this.target=null;this.repeatBasic=false;}
     if(this.auto&&!this.target)this.target=this.candidates().filter(e=>this.game.inView(e.x,e.y))[0]??null;
     this.kit?.tick();
+    if(this.rangedBasic()){
+      const g=this.game;
+      if(this.approach&&g.movePath!==this.approach)this.approach=null;
+      if(!this.auto||!this.target||this.basicClear(this.target)){
+        if(this.approach){g.movePath=null;this.approach=null}
+      }else if(!g.movePath&&(g.time||0)>=(this.retryWalk??0)){
+        g.moveTo(this.target.x,this.target.y);this.approach=g.movePath;this.retryWalk=g.time+.2;
+      }
+      return;
+    }
     if(this.auto&&this.target&&!this.game.movePath){
       const basic=this.game.weapons.find(w=>w.id===this.game.basicAttack);
       const reach=basic?.reach?.(this.game)??basic?.cfg?.range;
@@ -224,6 +267,7 @@ export class Meadow {
     if(weapon.id!==this.game.basicAttack&&!this.controlled.has(weapon.id))return true;
     if(this.kit?.spin)return false;
     const basic=weapon.id===this.game.basicAttack;
+    if(basic&&this.rangedBasic()&&!this.basicClear(this.target))return false;
     if(this.kit&&this.kit.hide>this.game.time&&this.auto)return false;
     if(!((this.auto&&alive(this.target)&&(basic||this.enabled(weapon.id)))||(basic?this.repeatBasic:this.queue.has(weapon.id))))return false;
     if(!basic)this.queue.delete(weapon.id);
@@ -232,6 +276,7 @@ export class Meadow {
   }
   // Restrict only the initiating native aim query, never damage or AoE resolution.
   aim(list,count){
+    if(this.aiming?.id===this.game.basicAttack&&this.rangedBasic()){const limit=this.basicRange();list=list.filter(m=>this.basicClear(m,limit))}
     if(!alive(this.target)||!list.includes(this.target))return [];
     return [this.target,...list.filter(x=>x!==this.target)].slice(0,count);
   }
