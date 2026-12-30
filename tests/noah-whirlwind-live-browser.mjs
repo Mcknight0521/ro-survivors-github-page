@@ -10,7 +10,7 @@ const source=readFileSync(path,"utf8")+'\nwindow.__meadowQA={options:()=>Df(),ya
 mkdirSync("qa-meadow-evidence",{recursive:true});
 const browser=await chromium.launch({channel:"chrome",headless:true,args:["--no-sandbox","--enable-unsafe-swiftshader","--use-angle=swiftshader","--disable-dev-shm-usage"]});
 const context=await browser.newContext({locale:"zh-TW",viewport:{width:1280,height:800},serviceWorkers:"block"});
-const page=await context.newPage();const errors=[];
+const page=await context.newPage();const errors=[],assets=[];page.on("response",r=>{if(r.url().includes("spiral04-atlas.png")){assets.push(r.status());console.log("ATLAS_HTTP",r.status(),r.url())}});page.on("requestfailed",r=>{if(r.url().includes("spiral04-atlas.png"))console.log("ATLAS_FAILED",r.failure())});
 page.on("pageerror",e=>{errors.push(e.message);console.log("PAGEERROR",e.message.slice(0,300));});
 page.on("console",m=>{if(m.text().startsWith("SEEDED_NATIVE_DROP"))console.log(m.text());if(m.type()==="error"&&!m.text().includes("Failed to load resource"))console.log("CONSOLE",m.text().slice(0,400));});
 await page.route("**/*",r=>r.request().url().startsWith(url)?r.continue():r.abort());
@@ -33,11 +33,11 @@ await titleToRoster();await create("WhirlwindQA",/劍士/);await slot("Whirlwind
 await page.setViewportSize({width:390,height:844});
 const switcher=page.getByRole("button",{name:"旋風斬：官方",exact:true});
 await switcher.waitFor({timeout:20000});
-await wait(()=>performance.getEntriesByType("resource").some(r=>r.name.includes("spiral04-atlas.png")));
+// Resource timing buffer is bounded in the game. Use actual response status and visible decoded pixels instead.
 await page.locator('#noah-meadow-combat .skill-slot').filter({hasText:'旋風斬'}).click();
 await wait(()=>__meadowQA.game().noahMeadow.kit.spin);
 function pixels(mode){const canvas=[...document.querySelectorAll("canvas")].find(c=>c.style.position==="fixed"&&c.style.zIndex==="4");if(!canvas)return false;const a=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;let n=0;for(let i=0;i<a.length;i+=4){let r=a[i],g=a[i+1],b=a[i+2];if(a[i+3]>110&&(mode==="official"?r>180&&g>45&&r>b+65:b>165&&g>140&&b>r+18))n++;}return n>15;}
-await page.waitForFunction(pixels,"official",{timeout:10000}); await shot("whirlwind-official");
+await page.waitForFunction(pixels,"official",{timeout:10000}); assert(assets.some(x=>x===200||x===304),"official atlas must load"); await shot("whirlwind-official");
 const beforeAfter=await page.evaluate(()=>{const k=__meadowQA.game().noahMeadow.kit;const snapshot=()=>[k.mp,k.next,k.paid,k.spin,k.ready.size,k.g.player.x,k.g.player.y];const before=snapshot();[...document.querySelectorAll("#noah-meadow-combat button")].find(b=>b.textContent==="旋風斬：官方").click();return [before,snapshot()]});
 assert.deepEqual(beforeAfter[0],beforeAfter[1]);await page.getByRole("button",{name:"旋風斬：原創",exact:true}).waitFor();
 await page.waitForFunction(pixels,"original",{timeout:10000});await shot("whirlwind-original");
