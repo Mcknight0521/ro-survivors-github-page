@@ -105,7 +105,7 @@ export class Meadow {
     if(got.length){this.pickupText=got.join("、")+" +1";this.pickupUntil=this.game.time+3}
   }
   constructor(game,size,snapshot){
-    this.materials=quantities(snapshot?.meadowMaterials);this.resuming=!!snapshot;this.game=game;this.size=size;this.auto=false;this.target=null;this.queue=new Set();this.repeatBasic=false;
+    this.warnings=new Set();this.materials=quantities(snapshot?.meadowMaterials);this.resuming=!!snapshot;this.game=game;this.size=size;this.auto=false;this.target=null;this.queue=new Set();this.repeatBasic=false;
     this.slots=HOMES.map(([x,y],i)=>({i,home:{x:(x+.5)*size,y:(y+.5)*size},enemy:null,done:false,engaged:false}));
     this.saved=Array.isArray(snapshot?.meadowSlots)?snapshot.meadowSlots:null;this.controlled=new Set(game.loadout.noahMeadowStarts.map(x=>x.skill));this.config=game.loadout.noahMeadowConfig;this.wrapped=new WeakSet();this.lastCheckpoint="";
   }
@@ -269,11 +269,39 @@ export class Meadow {
       if(!this.basicClear(this.target,r))this.walkMelee(null,r*.95);
     }
     if(this.target&&this.rangedBasic()&&!this.basicClear(this.target))this.kit?.notice(distance(this.target,this.game.player)>this.basicRange()?"普攻射程 6 格，請靠近":"目標不在視線內");return;}if(this.controlled.has(id)){if(!alive(this.target))this.cycle();this.queue.add(id);}}
+  trackWarning(inside,active){
+    if(!this.game.noahManual)this.warnings.add({inside,active});
+  }
+  avoidRed(){
+    const g=this.game,p=g.player;
+    for(const w of this.warnings)if(!w.active())this.warnings.delete(w);
+    if(!this.auto||g.noahManual||p.dead||g.state!=="playing"||!this.warnings.size)return false;
+    const danger=(x,y)=>{for(const w of this.warnings)if(w.inside(x,y))return true;return false};
+    if(!danger(p.x,p.y)){
+      const next=g.movePath?.[0];
+      if(!next||!danger(next.x,next.y))return false;
+      g.movePath=null;this.approach=null;return true;
+    }
+    if(g.time<this.nextDodge&&g.movePath?.length&&this.escape===g.movePath)return true;
+    if(g.time<this.retryDodge)return true;
+    this.retryDodge=g.time+.08;
+    const bounds=g.bounds;
+    for(let r=24;r<=640;r+=16)for(let i=0;i<24;i++){
+      const a=i*Math.PI/12,x=p.x+r*Math.cos(a),y=p.y+r*Math.sin(a);
+      if(bounds&&(x<bounds.x0||x>bounds.x1||y<bounds.y0||y>bounds.y1))continue;
+      if(danger(x,y)||danger(x+10,y)||danger(x-10,y)||danger(x,y+10)||danger(x,y-10))continue;
+      if(g.walk&&!g.walk.lineClear(p.x,p.y,x,y))continue;
+      g.moveTo(x,y);
+      if(g.movePath?.length){this.approach=null;this.escape=g.movePath;this.nextDodge=g.time+.18;return true}
+    }
+    return true;
+  }
   prepare(){
+    if(this.game.noahManual)this.auto=false;
     this.followMelee();
     if(!alive(this.target)){this.target=null;this.repeatBasic=false;}
     if(this.auto&&!this.target)this.target=this.candidates().filter(e=>this.game.inView(e.x,e.y))[0]??null;
-    this.kit?.tick();
+    this.dodging=this.avoidRed();this.kit?.tick();if(this.dodging)return;
     if(this.rangedBasic()){
       const g=this.game;
       if(this.approach&&g.movePath!==this.approach)this.approach=null;
@@ -479,7 +507,7 @@ export function mountCombat(game,controller,labels,saveConfig){
   const status=line(root,"");status.className="noah-note";
   const actions=line(root,"");actions.className="noah-actions";
   const mode=combatButton(actions,"手動",()=>{controller.auto=!controller.auto;if(!controller.auto)controller.stop()});
-  mode.title="手動／自動戰鬥";
+  mode.disabled=!!game.noahManual;mode.title=game.noahManual?"限手動戰鬥":"手動／自動戰鬥";
   combatButton(actions,"選敵",()=>controller.cycle()).title=keyName(controls.target);
   combatButton(actions,"普攻",()=>controller.request(game.basicAttack)).title=keyName(controls.attack);
   combatButton(actions,"脫戰",()=>controller.stop()).title=keyName(controls.stop);
@@ -568,7 +596,7 @@ export function mountCombat(game,controller,labels,saveConfig){
     if(game.noahTraining){pending.textContent=["練等模式 · 地面待撿",counts(names),"已拾取",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");return}
     pending.textContent=["波利 · 可能掉落（依條件）",materials.map(([,name,p])=>name+" "+p+"%").join("、"),"材料自動拾取，回城存入背包","其他掉落 · "+counts(possible),info.count>=info.cap?"本次小怪裝備掉落已達上限":"","地面待撿 · 靠近拾取",counts(names),"已拾取 · 回城自動入帳",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");
   }
-  const timer=setInterval(()=>{refreshLoot();const m=controller.target;mode.textContent=controller.auto?"自動":"手動";mode.classList.toggle("primary",controller.auto);revealBars.hidden=!page.bars.some(b=>b.hidden);status.textContent=(game.noahTraining?"練等模式 · ":"")+(alive(m)?labels(m.def.id)+" HP "+Math.ceil(m.hp)+"/"+m.maxHp:"未選敵");
+  const timer=setInterval(()=>{refreshLoot();const m=controller.target;mode.textContent=controller.auto?"自動":"手動";mode.classList.toggle("primary",controller.auto);revealBars.hidden=!page.bars.some(b=>b.hidden);status.textContent=(game.noahManual?"手動戰鬥 · ":game.noahTraining?"練等模式 · ":"")+(alive(m)?labels(m.def.id)+" HP "+Math.ceil(m.hp)+"/"+m.maxHp:"未選敵");
     if(game.time<controller.pickupUntil)status.textContent="拾取 "+controller.pickupText;
     const wait=controller.slots.filter(x=>x.done);
     if(wait.length)status.textContent+=" · "+wait.length+" 處重生中，最近 "+Math.ceil(Math.max(0,Math.min(...wait.map(x=>x.due))-game.time))+" 秒";
@@ -625,7 +653,7 @@ export class FieldKit{
     this.c=controller;const g=this.g=controller.game;
     this.skills=skills;this.j=skills[0].n>>2;
     this.ranks=ranksFor(controller.config.pages[controller.config.active],this.j,g.loadout.noahSP??jobPoints(g.charExp??{}));
-    this.max=maxMana(this.j,this.ranks);this.mp=this.max;
+    this.max=maxMana(this.j,this.ranks);this.mp=this.max;this.flasks={hp:30,mp:30};this.paidKills=new WeakSet();
     this.ready=new Map();this.effects=[];this.casts=[];this.dots=new Map();
     this.last=g.time;this.guard=this.ward=this.bless=this.rush=this.hide=0;
     this.message="";this.until=0;this.spin=false;
@@ -672,6 +700,28 @@ export class FieldKit{
   reveal(){
     if(this.hide&&this.g.hiddenUntil===this.hide)this.g.hiddenUntil=this.g.time;
     this.hide=0;
+  }
+  loadFlasks(data){
+    for(const k of ["hp","mp"])if(Number.isInteger(data?.[k]))this.flasks[k]=clamp(data[k],0,30);
+  }
+  chargeKill(enemy){
+    if(!enemy||enemy.trap||enemy.def?.flee||this.g.player.dead||this.paidKills.has(enemy))return;
+    this.paidKills.add(enemy);
+    const points=enemy.def?.boss?10:enemy.elite?3:1;
+    if(this.flasks.hp===30&&this.flasks.mp===30)return;
+    for(const k of ["hp","mp"])this.flasks[k]=Math.min(30,this.flasks[k]+points);
+    this.onFlasks?.({...this.flasks},false);
+  }
+  drink(kind){
+    const g=this.g;
+    if(g.state!=="playing"||g.player.dead||g.hp<=0||!["hp","mp"].includes(kind))return false;
+    if(this.flasks[kind]<10){this.notice("擊殺怪物補充藥水");return false}
+    const hp=kind==="hp",max=hp?g.stats.maxHp:this.max;
+    if((hp?g.hp:this.mp)>=max){this.notice(kind.toUpperCase()+" 已滿");return false}
+    if(hp){const before=g.hp;g.healPlayer(max*.3);if(!(g.hp>before))return false}
+    else this.mp=Math.min(max,this.mp+max*.3);
+    this.flasks[kind]-=10;this.onFlasks?.({...this.flasks},true);
+    this.notice(kind.toUpperCase()+" 藥水");return true
   }
   save(){
     return [{id:"noah_mp",timer:this.mp},...this.skills.map(s=>({id:s.id,timer:this.left(s.n)}))];
@@ -839,7 +889,7 @@ export class FieldKit{
       }
     }
     this.sync();
-    if(!c.auto||this.spin||!alive(c.target)||this.needsBow())return;
+    if(!c.auto||c.dodging||this.spin||!alive(c.target)||this.needsBow())return;
     const close=distance(p,c.target)<2.2*u;
     for(const i of [[2,3,0,1],[1,2,0,3],[2,0,1,3],[0,1,2,3],[3,1,2,0],[3,1,0,2]][this.j]){
       const n=this.j*4+i;
@@ -990,6 +1040,8 @@ function pixelLayer(ctx){
 function mountFieldSkills(root,controller,pageOf){
   const kit=controller.kit,g=controller.game;
   if(!kit)return ()=>{};
+  const potRow=line(root,"");potRow.className="noah-actions";
+  const pots=["hp","mp"].map(kind=>{const b=combatButton(potRow,"",()=>kit.drink(kind));b.style.color=kind==="hp"?"#9b3035":"#2457a3";b.title="回復上限 30% · 擊殺充能 · 10 點一次";return [kind,b]});
   const meter=line(root,""),row=line(root,"");meter.className="noah-note";row.className="noah-slots";
   const track=document.createElement("div");track.className="bar";track.id="noah-mp";
   const fill=line(track,""),mp=document.createElement("span");track.append(mp);
@@ -1167,6 +1219,7 @@ function mountFieldSkills(root,controller,pageOf){
     const now=g.time,page=pageOf();
     const buffs=[["防禦",kit.guard],["魔力衣",kit.ward],["祝禱",kit.bless],["疾拳",kit.rush],["潛行",kit.hide]].filter(([,end])=>end>now).map(([s,end])=>s+Math.ceil(end-now));
     fill.style.width=100*kit.mp/kit.max+"%";
+    for(const [kind,b] of pots){const n=kit.flasks[kind];b.textContent=(kind==="hp"?"紅水":"藍水")+" ×"+Math.floor(n/10)+(n<30?" · "+n%10+"/10":"");b.style.opacity=n<10?".6":"1"}
     mp.textContent="MP "+Math.floor(kit.mp)+" / "+kit.max;
     meter.textContent=kit.needsBow()?"請先裝備弓":buffs.join(" ")+" "+(kit.until>now?kit.message:"");
     meter.hidden=!meter.textContent.trim();
