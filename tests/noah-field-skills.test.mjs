@@ -5,7 +5,7 @@ const jobs=['swordsman','archer','mage','thief','acolyte','taekwon'];
 function host(id,saved){
  const catalog=nativeCatalog({id},{starts:[]},[],{});
  const config=normalizeSkills(null);
- const stats=()=>({maxHp:100,atk:22,matk:20,atkRanged:24,def:0,regen:0,speedMult:1,damageReduction:0,critChance:0,flee:0,castHaste:0,areaMult:1});
+ const stats=()=>({maxHp:100,int:10,atk:22,matk:20,atkRanged:24,def:0,regen:0,speedMult:1,damageReduction:0,critChance:0,flee:0,castHaste:0,areaMult:1});
  const g={time:0,state:'playing',stats:stats(),hp:70,weapons:[],basicAttack:"basic",hitElem:new Map(),enemies:[{x:42,y:0,def:{radius:10},hp:500}],player:{x:0,y:0,attack(){g.attacks++},cast(){g.spells++}},attacks:0,spells:0,hiddenUntil:0,pickShieldUntil:0,walk:{lineClear:()=>true,resolve:(x,y,a,b)=>[a,b]},inView:()=>true,
  loadout:{noahMeadowCatalog:catalog,noahMeadowConfig:config,noahMeadowStarts:startsFor(config,catalog)},hits:[],damageEnemy(m,v,s){assert.ok(Number.isFinite(v)&&v>0);this.hits.push(s);m.hp-=v;if(m.hp<=0)m.dead=true},healPlayer(v){this.hp=Math.min(this.hp+v,this.stats.maxHp)},recomputeStats(){this.stats=stats()},hurtPlayer(v){this.hp-=v}};
  const c=new Meadow(g,32,saved);c.restoreTimers(saved?.timers);c.select(g.enemies[0]);
@@ -36,7 +36,7 @@ test('overlapping casts retain individual completion and ground point',()=>{
  const {g,k,act,tick}=host('mage');act(2);act(0);assert.equal(k.casts.length,2);tick(1);assert.equal(g.hits.length,1);g.enemies[0].x=400;tick(1);assert.equal(g.hits.length,1);assert.equal(k.casts.length,0);
 });
 test('heal, ward, dot and death use host methods',()=>{
- let a=host('priest');a.act(1);a.tick(1.2);assert(a.g.hp>70);
+ let a=host('priest');a.act(1);a.tick(1.2);assert(Math.abs(a.g.hp-(70+15*1.2*1.01))<1e-6);
  a=host('mage');a.act(3);a.g.hurtPlayer(10);assert.equal(a.g.hp,70);
  a=host('archer');a.act(1);for(let i=0;i<5;i++)a.tick(2);assert.equal(a.g.hits.length,5);
  a.g.enemies[0].hp=1;a.act(0);assert.equal(a.g.enemies[0].dead,true);assert.equal(a.g.hits.length,6);

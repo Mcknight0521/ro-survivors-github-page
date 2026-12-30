@@ -589,6 +589,7 @@ export function kitFor(job){
 const point=v=>({x:v.x,y:v.y});
 function applyNoahPassives(s,j,ranks){
     const [a,b,c,d]=ranks;
+    s.healingPower=1.5*(s.int??0);s.healBonus=j===4?b/100:0;
     const bonus=j===0?5*a:j===5?8*b:0;s.maxHp+=bonus;
     if(j===0){s.def+=3*b;s.regen+=10*c}
     if(j===5)s.regen+=6*d;
@@ -777,7 +778,7 @@ export class FieldKit{
         case 14:hit(t,v,2);break;
         case 15:this.area(p,2*u,m=>hit(m,v),"#ce86ff");break;
         case 16:this.area(ground,1.5*u,m=>hit(m,m===t?v:v/2),"#fff5aa");break;
-        case 17:case 18:g.healPlayer(this.power()*v/100*(1+.01*this.ranks[1]));this.fx(p,p,"#91ffb8",u*(n===17?1:4));break;
+        case 17:case 18:g.healPlayer(g.stats.healingPower*v/100*(1+g.stats.healBonus)*(this.bless>g.time?1+this.value(19)/100:1));this.fx(p,p,"#91ffb8",u*(n===17?1:4));break;
         case 19:this.bless=now+20;this.fx(p,p,"#fff8ab",u);break;
         case 20:hit(t,v,3);break;
         case 22:this.area(p,2*u,m=>hit(m,v));break;
@@ -1215,7 +1216,7 @@ export function description(j,i,l){
     "雙箭各 "+v+"%","射擊 "+v+"% · 每 2 秒 "+(18+2*l)+"%，共四次","前方扇形 "+v+"%","射擊 "+v+"% · 後撤 3 格",
     "火屬性 "+v+"% · 9 格","冰屬性 "+v+"% · 8 格","半徑 2.5 格 · 火 "+v+"%","4 秒內吸收魔攻 "+v+"% 傷害",
     "潛行 "+v+" 秒，攻擊或受傷現形","斬擊 "+v+"% · 潛行 "+v*1.5+"%","雙擊各 "+v+"%","周身 2 格 · "+v+"%",
-    "光 "+v+"% · 周圍減半","自身治療 "+v+"%","自身治療 "+v+"% · 隊友待接入","新技能攻擊與治療 +"+v+"% · 20 秒",
+    "光 "+v+"% · 周圍減半","自身治療 "+v+"%（依治療力）","自身治療 "+v+"%（依治療力） · 隊友待接入","新技能攻擊與治療 +"+v+"% · 20 秒",
     "三拳各 "+v+"%","突進 4 格 · "+v+"%","周身 2 格 · "+v+"%","普攻速度 +"+v+"% · 5 秒"][n];
 }
 const colors=["#ff9947","#3dd7ae","#78b3ff","#cf89ff","#f7cb48","#ff7261"];
