@@ -331,10 +331,7 @@ export function mountSkillPanel(read,save,swapTalent){
   const style=uiStyle(),root=document.createElement("div"),body=root;
   root.id="noah-meadow-town-skills";root.className="tab";root.hidden=true;
   panel.querySelector(".panel-body").append(root);
-  const bag=document.createElement("div");bag.id="noah-materials";
-  bag.style.cssText="font-size:var(--fs-sm,13px);padding:4px 8px;color:#294779;max-height:5em;overflow:auto";
-  bag.textContent="翠野材料　"+(summaryOf(read()?.character?.noahMaterials)||"尚未取得");
-  panel.querySelector("#cp-tab-inv .inv-box .box-title")?.after(bag);
+
   const trigger=document.createElement("button");trigger.type="button";trigger.className="tab-btn noah-switch";trigger.dataset.tab="noah";trigger.textContent="技能";
   tabs.querySelector('[data-tab="talents"]').before(trigger);
   let tab=1,capture=null,saving=false,oldTab;
@@ -432,7 +429,7 @@ export function mountSkillPanel(read,save,swapTalent){
     // never override native movement/pause. No numeric skill count limit.
     const next=bindSkill(c.page,e.code,c.id,m.catalog);if(next)c.modify(next);else{render();line(body,"此按鍵暫不可用或已綁定，請選其他鍵。");}};
   window.addEventListener("keydown",key,true);
-  return ()=>{window.removeEventListener("keydown",key,true);bag.remove();observer.disconnect();tabs.removeEventListener("click",click,true);close();root.remove();trigger.remove();style.remove();};
+  return ()=>{window.removeEventListener("keydown",key,true);observer.disconnect();tabs.removeEventListener("click",click,true);close();root.remove();trigger.remove();style.remove();};
 }
 export function mountCombat(game,controller,labels,saveConfig){
   const style=uiStyle(),dock=document.getElementById("skillbar");
@@ -560,6 +557,26 @@ function kitFor(job){
   }));
 }
 const point=v=>({x:v.x,y:v.y});
+function applyNoahPassives(s,j,ranks){
+    const [a,b,c,d]=ranks;
+    const bonus=j===0?5*a:j===5?8*b:0;s.maxHp+=bonus;
+    if(j===0){s.def+=3*b;s.regen+=10*c}
+    if(j===5)s.regen+=6*d;
+    if(j===3){s.critChance=Math.min(1,s.critChance+.005*b);s.flee=Math.min(.5,s.flee+.005*c)}
+    if(j===2||j===4)s.matk+=2*a;else{s.atk+=2*(j===0?d:a);s.atkRanged+=2*(j===0?d:a)}
+    if(j===2)s.castHaste+=.01*d;
+    if(j===1)s.speedMult*=1+.01*c;
+  return bonus;
+}
+export function panelStats(s,hero){
+ const j=families.findIndex(group=>group.includes(hero.job));
+ if(j<0)return s;
+ const cfg=normalizeSkills(hero.noahMeadowSkills);
+ const ranks=ranksFor(cfg.pages[cfg.active],j,jobPoints(hero));
+ applyNoahPassives(s,j,ranks);
+ s.maxMp=maxMana(j,ranks);s.mpPerSec=manaRate(j,ranks);
+ return s;
+}
 export class FieldKit{
   constructor(controller,skills){
     this.c=controller;const g=this.g=controller.game;
@@ -594,14 +611,7 @@ export class FieldKit{
   }
   passives(){
     const s=this.g.stats,j=this.j;
-    const [a,b,c,d]=this.ranks;
-    this.hpBonus=j===0?5*a:j===5?8*b:0;s.maxHp+=this.hpBonus;
-    if(j===0){s.def+=3*b;s.regen+=10*c}
-    if(j===5)s.regen+=6*d;
-    if(j===3){s.critChance=Math.min(1,s.critChance+.005*b);s.flee=Math.min(.5,s.flee+.005*c)}
-    if(j===2||j===4)s.matk+=2*a;else{s.atk+=2*(j===0?d:a);s.atkRanged+=2*(j===0?d:a)}
-    if(j===2)s.castHaste+=.01*d;
-    if(j===1)s.speedMult*=1+.01*c;
+    this.hpBonus=applyNoahPassives(s,j,this.ranks);
     this.baseSpeed=s.speedMult;this.baseReduction=s.damageReduction;
     this.sync();
   }
@@ -1201,4 +1211,17 @@ function icon(j,i){
  const img=document.createElement("img");img.alt="";img.className="noah-glyph";
  img.src="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><radialGradient id="a"><stop stop-color="'+color+'"/><stop offset="1" stop-color="#14254b"/></radialGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="'+color+'"/></linearGradient></defs><rect width="48" height="48" rx="9" fill="url(#a)"/><path d="'+path+'" fill="url(#b)" fill-rule="evenodd" stroke="#102147" stroke-width="3" stroke-linejoin="round"/><path d="'+path+'" fill="none" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>');
  return img;
+}
+
+export function bagStacks(hero){
+ const q=quantities(hero.noahMaterials);
+ return materials.filter(([id])=>q[id]).map(([id,name])=>({id,name,count:q[id]}));
+}
+export function stackCell({id,name,count}){
+ const apple=id==="apple"?"#ed5548":"#93c82f";
+ const shape=id==="jellopy"?'<path fill="#83ceff" d="M5 15 13 5 26 7 35 18 22 35 10 30Z"/><path fill="#e5faff" d="M5 15 20 12 26 7 13 5Z"/><path fill="#3892d8" d="M20 12 35 18 22 35Z"/>':
+ id==="wing"?'<path fill="#fcfaff" d="M5 33Q3 9 34 4L29 12 35 10 24 20 31 18Q25 28 5 33Z"/><path fill="none" d="M5 33 26 12M12 26 24 22M16 22 18 13"/>':
+ id==="mucus"?'<path fill="#7edeb1" d="M20 4Q24 15 32 22C39 39 2 39 7 23Q17 11 20 4Z"/><path fill="white" stroke="none" d="M12 25 18 17 16 26Z"/>':
+ '<path fill="'+apple+'" d="M20 12C0 3 3 33 15 35L20 33 25 35C37 32 40 3 20 12Z"/><path fill="#81ba46" d="M20 12Q19 2 31 4Q30 10 20 10L17 4Z"/><circle cx="13" cy="17" r="3" fill="white" stroke="none"/>';
+ return '<button type="button" class="item-cell" style="padding:1px;cursor:pointer" data-stack="'+id+'" title="'+name+' × '+count+'" aria-label="'+name+' × '+count+'"><svg width="88%" height="88%" viewBox="0 0 40 40" stroke="#294566" stroke-width="1.4" stroke-linejoin="round">'+shape+'</svg><span class="qty">'+count+'</span></button>';
 }
