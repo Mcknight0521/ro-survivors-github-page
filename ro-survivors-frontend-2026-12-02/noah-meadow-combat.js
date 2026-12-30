@@ -18,7 +18,7 @@ export function nativeCatalog(job,loadout,available,defs,firstIds=[],learnedRank
 }
 const blankPage=()=>({bindings:{},bars:[],levels:{}});
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
-const codeOk=code=>typeof code==="string"&&/^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|F[1-9]|F1[0-2])$/.test(code)&&!["KeyW","KeyA","KeyS","KeyD","KeyX","KeyB","KeyV"].includes(code);
+const codeOk=code=>typeof code==="string"&&/^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|F[1-9]|F1[0-2])$/.test(code)&&!["KeyX","KeyB","KeyV"].includes(code);
 const readBar=(bar,i)=>({id:typeof bar?.id==="string"?bar.id:"bar"+i,vertical:bar?.vertical===true,hidden:bar?.hidden===true,
   autoPosition:bar?.autoPosition===true||!bar||(!Number.isFinite(bar.x)&&!Number.isFinite(bar.y)),
   x:Number.isFinite(bar?.x)?clamp(bar.x,0,1):.5,y:Number.isFinite(bar?.y)?clamp(bar.y,0,1):.8,
@@ -33,7 +33,7 @@ export function normalizeSkills(saved){
   return {v:2,active:raw.active===1?1:0,pages};
 }
 export function bindSkill(page,code,id,catalog){
-  if(!codeOk(code)||!catalog.some(s=>s.id===id)||page.bindings[code]&&page.bindings[code]!==id)return null;
+  if(!codeOk(code)||Object.values(controls).includes(code)||!catalog.some(s=>s.id===id)||page.bindings[code]&&page.bindings[code]!==id)return null;
   const bindings=Object.fromEntries(Object.entries(page.bindings).filter(([,v])=>v!==id));
   bindings[code]=id;return {...page,bindings};
 }
@@ -320,6 +320,17 @@ export class Meadow {
 // The host UI defines --ui globally; there is no per-bar scale.
 const u=n=>"calc("+n+"px * var(--ui, 1))";
 function box(parent,id,css){const el=document.createElement("section");el.id=id;el.className="noah-float";el.style.cssText="position:fixed;z-index:30;padding:4px;font-size:"+u(13)+";"+css;for(const evt of ["pointerdown","pointerup","click","wheel"])el.addEventListener(evt,e=>e.stopPropagation());parent.append(el);return el;}
+function combatButton(parent,label,act){
+  const b=button(parent,label,act);
+  b.style.touchAction="none";
+  b.addEventListener("touchstart",e=>{
+    if(b.disabled)return;
+    e.stopPropagation();
+    e.preventDefault();
+    act();
+  },{passive:false});
+  return b;
+}
 function button(parent,label,act){const e=document.createElement("button");e.type="button";e.textContent=label;e.className="ro-btn small";e.onclick=act;parent.append(e);return e;}
 function line(parent,text){const el=document.createElement("div");el.textContent=text;parent.append(el);return el;}
 function uiStyle(){
@@ -466,11 +477,11 @@ export function mountCombat(game,controller,labels,saveConfig){
   for(const type of ["click","pointerdown","pointerup","wheel"])root.addEventListener(type,e=>e.stopPropagation());
   const status=line(root,"");status.className="noah-note";
   const actions=line(root,"");actions.className="noah-actions";
-  const mode=button(actions,"手動",()=>{controller.auto=!controller.auto;if(!controller.auto)controller.stop()});
+  const mode=combatButton(actions,"手動",()=>{controller.auto=!controller.auto;if(!controller.auto)controller.stop()});
   mode.title="手動／自動戰鬥";
-  button(actions,"選敵",()=>controller.cycle()).title="Tab";
-  button(actions,"普攻",()=>controller.request(game.basicAttack)).title="Space";
-  button(actions,"脫戰",()=>controller.stop()).title="X";
+  combatButton(actions,"選敵",()=>controller.cycle()).title=keyName(controls.target);
+  combatButton(actions,"普攻",()=>controller.request(game.basicAttack)).title=keyName(controls.attack);
+  combatButton(actions,"脫戰",()=>controller.stop()).title=keyName(controls.stop);
   const config=controller.config;let page=config.pages[config.active],groups=[],saving=false,activeDrag=false;
   const unmount=mountFieldSkills(root,controller,()=>page);
   const label=labels;labels=id=>controller.kit?.skills.find(x=>x.id===id)?.name??label(id);
@@ -491,7 +502,7 @@ export function mountCombat(game,controller,labels,saveConfig){
       button(el,bar.vertical?"橫向":"直向",async()=>{if(await update(setBar(page,bar.id,{vertical:!bar.vertical})))renderBars();});
       button(el,"隱藏",async()=>{if(await update(setBar(page,bar.id,{hidden:true})))renderBars();});
       const slots=document.createElement("div");slots.style.cssText="display:grid;grid-template-columns:repeat("+(bar.vertical?1:6)+","+u(49)+");gap:2px";el.append(slots);
-      bar.slots.forEach(id=>{const b=button(slots,id?labels(id):"—",()=>{if(id)controller.request(id)});b.style.cssText+=";width:100%;height:"+u(42)+";overflow:hidden;padding:0;margin:0;line-height:1.15;font-size:"+u(11);b.disabled=!id||(!controller.controlled.has(id)&&!controller.kit?.skills.some(x=>x.id===id));const key=Object.keys(page.bindings).find(k=>page.bindings[k]===id);b.title=(key?key+" ":"")+(id?labels(id):"空欄");b.textContent=id?(key?key.replace("Key","").replace("Digit","")+" ":"")+labels(id):"—";});
+      bar.slots.forEach(id=>{const b=combatButton(slots,id?labels(id):"—",()=>{if(id)controller.request(id)});b.style.cssText+=";width:100%;height:"+u(42)+";overflow:hidden;padding:0;margin:0;line-height:1.15;font-size:"+u(11);b.disabled=!id||(!controller.controlled.has(id)&&!controller.kit?.skills.some(x=>x.id===id));const key=Object.keys(page.bindings).find(k=>page.bindings[k]===id);b.title=(key?key+" ":"")+(id?labels(id):"空欄");b.textContent=id?(key?key.replace("Key","").replace("Digit","")+" ":"")+labels(id):"—";});
       groups.push({el,id:bar.id});
     }
     reposition();
@@ -503,9 +514,9 @@ export function mountCombat(game,controller,labels,saveConfig){
   const controlsResize=new ResizeObserver(reposition);controlsResize.observe(root);
   const ob=new MutationObserver(reposition);ob.observe(document.documentElement,{attributes:true,attributeFilter:["style"]});
   const keys=e=>{if(game.state!=="playing"||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName))return;let used=true;
-    if(e.code==="Tab")controller.cycle();else if(e.code==="Space")controller.request(game.basicAttack);else if(e.code==="KeyX")controller.stop();else {const kit=controller.kit?.skills??[],fallback=/^Digit[1-4]$/.test(e.code)?kit[Number(e.code.at(-1))-1]:null;const id=page.bindings[e.code]??(fallback&&!Object.values(page.bindings).includes(fallback.id)?fallback.id:null);if(controller.controlled.has(id)||kit.some(x=>x.id===id))controller.request(id);else used=false;}
+    if(page.bindings[e.code]&&controller.kit?.skills.some(s=>s.id===page.bindings[e.code]))controller.request(page.bindings[e.code]);else if(e.code===controls.target)controller.cycle();else if(e.code===controls.attack)controller.request(game.basicAttack);else if(e.code===controls.stop)controller.stop();else {const kit=controller.kit?.skills??[],fallback=/^Digit[1-4]$/.test(e.code)?kit[Number(e.code.at(-1))-1]:null;const id=page.bindings[e.code]??(fallback&&!Object.values(page.bindings).includes(fallback.id)?fallback.id:null);if(controller.controlled.has(id)||kit.some(x=>x.id===id))controller.request(id);else used=false;}
     if(used){e.preventDefault();e.stopImmediatePropagation();}
-    else if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)&&controller.auto)controller.stop();
+    else if([controls.up,controls.down,controls.left,controls.right].includes(e.code)&&controller.auto)controller.stop();
   };
   const mouse=e=>{
     if(game.state!=="playing"||e.button!==0)return;
@@ -977,7 +988,7 @@ function mountFieldSkills(root,controller,pageOf){
   const fill=line(track,""),mp=document.createElement("span");track.append(mp);
   document.querySelector("#basic-info .bar.hp").after(track);
   const buttons=kit.skills.map((s,i)=>{
-    const b=button(row,"",()=>controller.request(s.id));b.className="skill-slot";
+    const b=combatButton(row,"",()=>controller.request(s.id));b.className="skill-slot";
     const label=document.createElement("span");label.textContent=s.name;
     b.append(icon(kit.j,i+4),label);
     const key=line(b,""),lvl=line(b,""+kit.rank(s.n)),shade=line(b,""),time=line(b,"");
@@ -1275,4 +1286,35 @@ export function noahOnlyConfig(saved,catalog){
    p.levels=Object.fromEntries(Object.entries(p.levels).filter(([k])=>ranks.has(k)));
  }
  return config;
+}
+
+const systemDefaults={up:"",left:"",down:"",right:"",turnLeft:"",turnRight:"",target:"Tab",attack:"Space",stop:"KeyX"};
+const systemLabels={up:"向上",left:"向左",down:"向下",right:"向右",turnLeft:"視角左轉",turnRight:"視角右轉",target:"選敵",attack:"普攻",stop:"脫戰"};
+const inputKey="noah.controls.v1";
+const optionsFor=(action)=>["",...Array.from("ADEFGHIJKLNOPQRSTUWYZ",c=>"Key"+c),"ArrowUp","ArrowLeft","ArrowDown","ArrowRight",...(systemDefaults[action]?[systemDefaults[action]]:[])];
+const controls={...systemDefaults};
+try{
+ const saved=JSON.parse(localStorage.getItem(inputKey));
+ for(const k in controls)if(optionsFor(k).includes(saved?.[k])&&(!saved[k]||!Object.values(controls).includes(saved[k])))controls[k]=saved[k];
+}catch{}
+const keyName=code=>({Space:"空白鍵",ArrowUp:"↑",ArrowDown:"↓",ArrowLeft:"←",ArrowRight:"→"}[code]||code.replace(/^Key/,"")||"未綁定");
+export function held(keys,k){return !!controls[k]&&keys.has(controls[k].replace(/^Key/,"").toLowerCase())}
+function persistControls(){
+ try{localStorage.setItem(inputKey,JSON.stringify(controls));return true}catch{return false}
+}
+export function resetControls(){Object.assign(controls,systemDefaults);persistControls()}
+export function showControls(host){
+ const box=document.createElement("section");host.prepend(box);
+ function draw(){
+ box.replaceChildren();
+ line(box,"系統快捷鍵　·　此瀏覽器").className="opt-keys-title";
+ line(box,"預設用滑鼠移動與轉向。若與角色技能重複，戰鬥時優先施放技能。").className="muted";
+ for(const k in controls){
+ const row=document.createElement("label");row.className="opt-row";box.append(row);
+ line(row,systemLabels[k]);const sel=document.createElement("select");sel.dataset.noahKey=k;sel.className="ro-btn small";row.append(sel);
+ for(const code of optionsFor(k)){const opt=new Option(keyName(code),code);opt.disabled=!!code&&controls[k]!==code&&Object.values(controls).includes(code);sel.add(opt)}
+ sel.value=controls[k];sel.onchange=()=>{controls[k]=sel.value;const ok=persistControls();draw();if(!ok)line(box,"瀏覽器無法儲存，僅本次有效。")};
+ }
+ }
+ draw()
 }

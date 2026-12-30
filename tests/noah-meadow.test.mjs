@@ -18,7 +18,7 @@ test("both free pages independent, no six-skill ceiling, unknown skill and confl
  assert.equal(Object.keys(p.bindings).length,8);
  assert.equal(legalBinding(p,"Digit7",catalog),"s6");
  assert.equal(bindSkill(p,"Digit7","s0",catalog),null);
- assert.equal(bindSkill(p,"KeyW","s0",catalog),null);
+ for(const key of ["KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE"])assert.equal(bindSkill(p,key,"s0",catalog).bindings[key],"s0");
  assert.equal(bindSkill(p,"Digit9","not_learned",catalog),null);
  p=bindSkill(p,"Digit9","s8",catalog);
  assert.equal(legalBinding(p,"Digit9",catalog),null);
