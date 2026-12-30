@@ -26,7 +26,7 @@ export function normalizeSkills(saved){
   const raw=saved?.v===2?saved:{}, pages=Array.from({length:FREE_PAGES},(_,i)=>{
     const old=raw.pages?.[i]??blankPage(),levels={};
     for(const [id,rank] of Object.entries(old.levels??{}))levels[id]=Math.max(levels[id]||1,level(rank));
-    return {bindings:Object.fromEntries(Object.entries(old.bindings??{}).filter(([code,id])=>codeOk(code)&&typeof id==="string")),
+    return {autoSkills:Array.isArray(old.autoSkills)?[...new Set(old.autoSkills.filter(x=>typeof x==="string"))]:[],bindings:Object.fromEntries(Object.entries(old.bindings??{}).filter(([code,id])=>codeOk(code)&&typeof id==="string")),
       bars:Array.isArray(old.bars)?old.bars.map(readBar):[],levels};
   });
   return {v:2,active:raw.active===1?1:0,pages};
@@ -211,13 +211,21 @@ export class Meadow {
   }
   // Invoked ONLY when native cooldown is ready and no existing cast is running.
   // Triggered weapons outside configured slots and existing echoes retain the native flow.
+  shortcuts(){
+    const p=this.config.pages[this.config.active],bound=Object.values(p.bindings);
+    const ids=p.bars.length||bound.length?[...p.bars.flatMap(b=>b.slots),...bound]:(this.kit?.skills??[]).map(s=>s.id);
+    return [...new Set(ids.filter(id=>id&&id!==this.game.basicAttack&&(this.controlled.has(id)||this.kit?.skills.some(s=>s.id===id))))];
+  }
+  enabled(id){
+    return !!this.config.pages[this.config.active].autoSkills?.includes(id)&&this.shortcuts().includes(id);
+  }
   allow(weapon){
     if(weapon.id!==this.game.basicAttack&&!this.controlled.has(weapon.id))return true;
     if(this.kit?.spin)return false;
     const basic=weapon.id===this.game.basicAttack;
     if(this.kit&&this.kit.hide>this.game.time&&this.auto)return false;
-    if(!((this.auto&&alive(this.target))||(basic?this.repeatBasic:this.queue.has(weapon.id))))return false;
-    if(!basic&&!this.auto)this.queue.delete(weapon.id);
+    if(!((this.auto&&alive(this.target)&&(basic||this.enabled(weapon.id)))||(basic?this.repeatBasic:this.queue.has(weapon.id))))return false;
+    if(!basic)this.queue.delete(weapon.id);
     this.kit?.reveal();
     return true;
   }
@@ -432,7 +440,32 @@ export function mountCombat(game,controller,labels,saveConfig){
     else if(controller.auto||controller.repeatBasic)controller.stop();
   };
   window.addEventListener("keydown",keys,true);window.addEventListener("pointerdown",mouse,true);
-  const loot=button(actions,"掉落",()=>{pending.hidden=!pending.hidden;refreshLoot()});
+  const chooser=line(root,"");chooser.hidden=true;chooser.className="ro-window noah-loot";
+  chooser.setAttribute("aria-label","自動施放技能");
+  button(actions,"選招",()=>{pending.hidden=true;chooser.hidden=!chooser.hidden;if(!chooser.hidden)showChoices()});
+  function showChoices(){
+    chooser.replaceChildren();
+    const ids=controller.shortcuts();
+    line(chooser,"自動施放 · 配置 "+(config.active+1));
+    line(chooser,ids.length?"未勾選時只會普攻":"請先在人物技能頁設定快捷鍵");
+    const list=line(chooser,"");list.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0";
+    for(const id of ids){
+      const label=document.createElement("label"),box=document.createElement("input");
+      label.style.cssText="display:flex;align-items:center;gap:6px;min-height:36px;text-align:left;background:#edf4ff;border-radius:6px;padding:3px;cursor:pointer";
+      box.type="checkbox";box.checked=controller.enabled(id);box.style.cssText="width:18px;height:18px;accent-color:#346bc8";
+      label.append(box,document.createTextNode(labels(id)));list.append(label);
+      box.onchange=()=>change(ids.filter((x,i)=>list.children[i].firstChild.checked));
+    }
+    const controls=line(chooser,"");controls.className="noah-actions";
+    button(controls,"只普攻",()=>change([]));button(controls,"完成",()=>chooser.hidden=true);
+    async function change(autoSkills){
+      chooser.inert=true;
+      try{if(!await update({...page,autoSkills}))throw Error();showChoices()}
+      catch{showChoices();line(chooser,"儲存失敗，請重試")}
+      finally{chooser.inert=false}
+    }
+  }
+  const loot=button(actions,"掉落",()=>{chooser.hidden=true;pending.hidden=!pending.hidden;refreshLoot()});
   const pending=line(root,"");pending.hidden=true;pending.className="ro-window noah-loot";
   let db;import("./build/soul_linker-JI7_ZzFw.js").then(m=>db=m).catch(()=>{});
   function refreshLoot(){
@@ -608,7 +641,7 @@ export class FieldKit{
       const hit=(m,v,k)=>this.hit(n,m,v,k),d=t?Math.max(1,distance(p,t)):1;
       switch(n){
         case 0:hit(t,v);break;
-        case 1:this.spin=true;this.paid=now+1;this.next=now;c.repeatBasic=false;c.queue.clear();break;
+        case 1:this.autoSpin=automatic;this.spin=true;this.paid=now+1;this.next=now;c.repeatBasic=false;c.queue.clear();break;
         case 2:case 21:{
           const f=Math.max(0,1-u/d);this.step(p.x+(t.x-p.x)*f,p.y+(t.y-p.y)*f);
           if(distance(p,t)<=reach+t.def.radius)hit(t,v);break;
@@ -649,6 +682,7 @@ export class FieldKit{
       if(!alive(m)){this.dots.delete(m);continue}
       if(now>=d.next){this.hit(5,m,18+2*this.rank(5));d.next+=2;if(!--d.left)this.dots.delete(m)}
     }
+    if(this.spin&&this.autoSpin&&!c.enabled(this.skills[1].id))this.spin=false;
     if(this.spin){
       if(c.auto&&(!alive(c.target)||distance(p,c.target)>3*u))this.spin=false;
       if(now>=this.paid){if(this.mp<this.cost(1))this.spin=false;else{this.mp-=this.cost(1);this.paid+=1}}
@@ -662,6 +696,7 @@ export class FieldKit{
     const close=distance(p,c.target)<2.2*u;
     for(const i of [[2,3,0,1],[1,2,0,3],[2,0,1,3],[0,1,2,3],[3,1,2,0],[3,1,0,2]][this.j]){
       const n=this.j*4+i;
+      if(!c.enabled(this.skills[i].id))continue;
       if(([1,15,22].includes(n)&&!close)||(n===7&&!close)||(n===12&&this.left(13))||
         (this.hide>now&&n!==13)||(n===19&&this.bless>now)||([17,18].includes(n)&&g.hp>=g.stats.maxHp*.75))continue;
       if(this.cast(n,true))break;

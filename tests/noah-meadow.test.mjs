@@ -73,7 +73,11 @@ test("manual request and auto use same legal IDs, target ordering, stopping clea
  assert.deepEqual(c.aim([a,b],1),[b]);assert.deepEqual(c.aim([a],1),[]);
  assert.equal(c.allow({id:"s6"}),false);c.request("s6");assert.equal(c.allow({id:"s6"}),true);assert.equal(c.allow({id:"s6"}),false);
  c.request("unlearned");assert.ok(!c.queue.has("unlearned"));
- c.auto=true;assert.equal(c.allow({id:"s7"}),true);c.stop();assert.equal(c.auto,false);assert.equal(g.movePath,null);assert.equal(c.target,null);
+ c.auto=true;assert.equal(c.allow({id:"s7"}),false);
+ const page=c.config.pages[0];page.autoSkills=["s7"];assert.equal(c.allow({id:"s7"}),false);
+ page.bindings.Digit7="s7";assert.equal(c.allow({id:"s7"}),true);
+ c.request("s6");assert.equal(c.allow({id:"s6"}),true);assert.equal(c.allow({id:"s6"}),false);
+ assert.equal(c.allow({id:"basic"}),true);c.stop();assert.equal(c.auto,false);assert.equal(g.movePath,null);assert.equal(c.target,null);
 });
 test("mock host step: no unsolicited activation, legal seventh activation, independent cast and echo continue",()=>{
  const g=game(),c=new Meadow(g,32);c.populate();c.select(g.enemies[0]);

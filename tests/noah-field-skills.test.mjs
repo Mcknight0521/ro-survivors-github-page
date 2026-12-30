@@ -41,3 +41,17 @@ test('heal, ward, dot and death use host methods',()=>{
  a=host('archer');a.act(1);for(let i=0;i<5;i++)a.tick(2);assert.equal(a.g.hits.length,5);
  a.g.enemies[0].hp=1;a.act(0);assert.equal(a.g.enemies[0].dead,true);assert.equal(a.g.hits.length,6);
 });
+
+test("opt-in auto uses only current shortcuts and current page",()=>{
+ const {g,c,k,tick}=host("swordsman");c.auto=true;tick(.1);
+ assert.equal(g.hits.length,0);assert.equal(k.spin,false);
+ const id=k.skills[0].id,p=c.config.pages[0];
+ p.autoSkills=[id];p.bars=[{slots:[k.skills[1].id]}];tick(.1);assert.equal(g.hits.length,0);
+ p.bars[0].slots.push(id);c.config=normalizeSkills(JSON.parse(JSON.stringify(c.config)));tick(.1);
+ assert.deepEqual(g.hits.map(hit=>hit.src),[id]);c.config.active=1;assert.equal(c.enabled(id),false);
+});
+test("disabling automated spin stops further channel ticks",()=>{
+ const {c,k,tick}=host("swordsman");c.auto=true;
+ c.config.pages[0].autoSkills=[k.skills[1].id];tick(.1);assert.ok(k.spin);
+ c.config.pages[0].autoSkills=[];tick(.1);assert.equal(k.spin,false);
+});
