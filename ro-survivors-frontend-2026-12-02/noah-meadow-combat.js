@@ -229,11 +229,47 @@ export class Meadow {
     try{return fn();}finally{g.nearestEnemies=nearest;g.priorityEnemies=priority;this.aimScope=false;}
   }
   candidates(){return this.game.enemies.filter(alive).sort((a,b)=>distance(a,this.game.player)-distance(b,this.game.player));}
-  select(enemy){this.target=alive(enemy)?enemy:null;this.queue.clear();this.repeatBasic=false;return this.target;}
+  cancelMelee(){
+    if(this.meleePath&&this.game.movePath===this.meleePath)this.game.movePath=null;
+    this.meleePath=null;this.meleeOrder=null;
+  }
+  walkMelee(n,range){
+    const g=this.game,t=this.target;
+    if(!alive(t)||!g.moveTo)return false;
+    this.cancelMelee();
+    this.meleeOrder={n,range,target:t,until:g.time+8,retry:0};
+    this.kit?.notice("靠近目標中");
+    this.followMelee();
+    return true;
+  }
+  followMelee(){
+    const g=this.game,o=this.meleeOrder,p=g.player,t=this.target;
+    if(!o)return;
+    if(g.state!=="playing"||p.dead||!alive(t)||t!==o.target||!g.inView(t.x,t.y)||g.time>=o.until||
+      (this.meleePath&&g.movePath!==this.meleePath&&this.meleePath.length)){
+      this.cancelMelee();return;
+    }
+    if(distance(p,t)<=o.range&&!(t.hiddenUntil>g.time)&&(!g.walk||g.walk.lineClear(p.x,p.y,t.x,t.y))){
+      this.cancelMelee();
+      if(o.n!==null)this.kit.cast(o.n);
+      return;
+    }
+    if(g.time>=o.retry){
+      g.moveTo(t.x,t.y);this.meleePath=g.movePath;o.retry=g.time+.2;
+      if(!g.movePath?.length){this.cancelMelee();this.kit?.notice("無法靠近目標")}
+    }
+  }
+  select(enemy){this.cancelMelee();this.target=alive(enemy)?enemy:null;this.queue.clear();this.repeatBasic=false;return this.target;}
   cycle(){const list=this.candidates().filter(e=>this.game.inView(e.x,e.y));return this.select(list[(list.indexOf(this.target)+1)%list.length]);}
   stop(){if(this.kit){this.kit.spin=false;this.kit.sync()}this.auto=false;this.select(null);this.game.movePath=null;}
-  request(id){const s=this.kit?.skills.find(x=>x.id===id);if(s)return this.kit.cast(s.n);if(this.kit?.spin)return this.kit.notice("先按旋風斬停轉");if(id===this.game.basicAttack){if(!alive(this.target))this.cycle();this.repeatBasic=!!this.target;if(this.target&&this.rangedBasic()&&!this.basicClear(this.target))this.kit?.notice(distance(this.target,this.game.player)>this.basicRange()?"普攻射程 6 格，請靠近":"目標不在視線內");return;}if(this.controlled.has(id)){if(!alive(this.target))this.cycle();this.queue.add(id);}}
+  request(id){this.cancelMelee();const s=this.kit?.skills.find(x=>x.id===id);if(s)return this.kit.cast(s.n);if(this.kit?.spin)return this.kit.notice("先按旋風斬停轉");if(id===this.game.basicAttack){if(!alive(this.target))this.cycle();this.repeatBasic=!!this.target;
+    if(!this.auto&&this.target&&!this.rangedBasic()&&this.kit){
+      const r=this.kit.reach();
+      if(!this.basicClear(this.target,r))this.walkMelee(null,r*.95);
+    }
+    if(this.target&&this.rangedBasic()&&!this.basicClear(this.target))this.kit?.notice(distance(this.target,this.game.player)>this.basicRange()?"普攻射程 6 格，請靠近":"目標不在視線內");return;}if(this.controlled.has(id)){if(!alive(this.target))this.cycle();this.queue.add(id);}}
   prepare(){
+    this.followMelee();
     if(!alive(this.target)){this.target=null;this.repeatBasic=false;}
     if(this.auto&&!this.target)this.target=this.candidates().filter(e=>this.game.inView(e.x,e.y))[0]??null;
     this.kit?.tick();
@@ -477,7 +513,7 @@ export function mountCombat(game,controller,labels,saveConfig){
     const rect=target.getBoundingClientRect(),px=(e.clientX-rect.left)*game.app.screen.width/rect.width,py=(e.clientY-rect.top)*game.app.screen.height/rect.height;
     const hit=controller.candidates().filter(m=>game.inView(m.x,m.y)).map(m=>({m,p:game.screenPos(m.x,m.y,20)})).filter(({p})=>Math.hypot(p.x-px,p.y-py)<32).sort((a,b)=>Math.hypot(a.p.x-px,a.p.y-py)-Math.hypot(b.p.x-px,b.p.y-py))[0];
     if(hit){controller.select(hit.m);game.movePath=null;e.preventDefault();e.stopImmediatePropagation();}
-    else if(controller.auto||controller.repeatBasic)controller.stop();
+    else if(controller.auto||controller.repeatBasic||controller.meleeOrder)controller.stop();
   };
   window.addEventListener("keydown",keys,true);window.addEventListener("pointerdown",mouse,true);
   const chooser=line(root,"");chooser.hidden=true;chooser.className="ro-window noah-loot";
@@ -652,13 +688,21 @@ export class FieldKit{
     const s=this.g.stats;
     return Math.max(1,this.j===1?s.atkRanged:[2,4].includes(this.j)?s.matk:s.atk)*(this.bless>this.g.time?1+this.value(19)/100:1);
   }
+  strikePower(n){
+    if(n===0||n===1){
+      const g=this.g,w=g.weapons.find(x=>x.id===g.basicAttack);
+      const base=w?.hitDamage?.(g);
+      if(Number.isFinite(base)&&base>0)return base*(this.bless>g.time?1+this.value(19)/100:1);
+    }
+    return this.power();
+  }
   hit(n,m,pct,count=1){
     const g=this.g;
     if(!alive(m))return;
     this.fxSkill=n;const strike=()=>this.fx(g.player,m,({8:"#ff9346",9:"#80e8ff",10:"#ff6638",16:"#fff4ae"})[n]??["#ffd082","#a5ffba","#68dcff","#de96ff","#fff7ac","#ffbd84"][this.j]);
     const hpBefore=m.hp;
     for(let i=0;i<count&&alive(m);i++)
-      g.damageEnemy(m,this.power()*pct/100,{noahElement:({8:"fire",9:"ice",10:"fire",16:"holy"})[n]??"physical",src:this.skills[n%4].id,part:this.skills[n%4].name,fromX:g.player.x,fromY:g.player.y});
+      g.damageEnemy(m,this.strikePower(n)*pct/100,{noahElement:({8:"fire",9:"ice",10:"fire",16:"holy"})[n]??"physical",src:this.skills[n%4].id,part:this.skills[n%4].name,fromX:g.player.x,fromY:g.player.y});
     if(!(m.hp<hpBefore||m.dead))return;
     strike();
     if(n===5&&this.dotTick)this.effects.at(-1).dot=true;
@@ -688,6 +732,7 @@ export class FieldKit{
     const t=c.target;
     if(range){
       if(!alive(t)||!g.inView(t.x,t.y))return fail("請先選敵");
+      if(!automatic&&!c.auto&&[0,2,13,14,20,21].includes(n)&&(distance(p,t)>range+(t.def.radius||0)||!g.walk.lineClear(p.x,p.y,t.x,t.y)))return c.walkMelee(n,range+(t.def.radius||0));
       if(distance(p,t)>range+(t.def.radius||0))return fail("距離太遠，請靠近");
       if(!g.walk.lineClear(p.x,p.y,t.x,t.y))return fail("前方有障礙");
       if(n===2&&distance(p,t)<2*u)return fail("太近，改用重擊");
@@ -771,7 +816,8 @@ export class FieldKit{
       if(c.auto&&(!alive(c.target)||distance(p,c.target)>3*u))this.spin=false;
       if(now>=this.paid){if(this.mp<this.cost(1))this.spin=false;else{this.mp-=this.cost(1);this.paid+=1}}
       if(this.spin&&now>=this.next){
-        this.next=now+clamp(g.weapons.find(w=>w.id===g.basicAttack)?.cdTotal||1,.12,2);
+        const basic=g.weapons.find(w=>w.id===g.basicAttack);
+        this.next=now+clamp(basic?.finalCooldown?.(g)||basic?.cdTotal||1,.12,2);
         this.fxSkill=1;p.attack();this.area(p,2.3*u*Math.sqrt(1+.4*(this.rank(1)-1)/19),m=>this.hit(1,m,this.value(1)));
       }
     }
