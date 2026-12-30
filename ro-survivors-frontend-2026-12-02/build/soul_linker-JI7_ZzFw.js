@@ -6182,3 +6182,5 @@ export function playMonkFury(game, actor, remaining) {
   if (elapsed > 0) burst.update(elapsed*1000);
   game.addFx(Mt(burst,actor),true);
 }
+
+export {OG as noahCastBar};
