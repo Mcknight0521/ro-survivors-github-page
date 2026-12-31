@@ -1,3 +1,4 @@
+import {paintSkillEffect,paintSkillStatus,paintSkillChannel,paintSkillCast} from "./noah-skill-vfx.js";
 import {createWhirlwindPainter} from "./noah-whirlwind-fx.js";
 import {effect as newPixelEffect} from "./noah-pixelfx.js";
 // Noah meadow: separate map policy, input and loadout. The host owns all stats,
@@ -689,7 +690,10 @@ export class FieldKit{
       const hp=g.hp;
       if(magic&&this.j===0)amount*=1-Math.floor(this.ranks[1]/2)/100;
       const result=hurt.call(g,amount,enemy,pierce,magic);
-      if(g.hp<hp)this.reveal();
+      if(g.hp<hp){
+        if(this.guard>g.time){this.fx(g.player,g.player,"#e8be87",0,3);this.effects.at(-1).react=true}
+        this.reveal();
+      }
       return result;
     };
     const recompute=g.recomputeStats;
@@ -707,6 +711,7 @@ export class FieldKit{
     if(this.j!==2||this.ward<=this.g.time||!(damage>0)||!(this.mp>0))return damage;
     const spent=Math.min(this.mp,damage*0.8);
     this.mp-=spent;
+    if(spent>0){this.fx(this.g.player,this.g.player,"#88deff",0,11);this.effects.at(-1).react=true}
     this.notice("魔力衣 −"+Number(spent.toFixed(2))+" MP");
     return damage-spent;
   }
@@ -969,38 +974,6 @@ function bladeTrail(ctx,center,radius,elapsed){
   }
   ctx.restore()
 }
-function paintArrows(ctx,e,a,b,k,scale,project,pixel){
- const n=e.n,zoom=scale/32,impact={x:b.x,y:b.y+scale*.45};
- if(e.travel){pixel("smoke",{x:a.x,y:a.y+scale*.45},.14+k*.86,.48*zoom,false,"violet",.8);return}
- if(e.dot){pixel("spark",impact,k,.6*zoom,false,"blood");return}
- if(e.fan){
-   const angle=Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x);
-   for(let i=-2;i<=2;i++){
-     const dir=angle+i*Math.PI/12;
-     arrow(project({x:e.a.x+Math.cos(dir)*e.fan,y:e.a.y+Math.sin(dir)*e.fan}),0,"#59ffc1")
-   }
-   return;
- }
- if(n!==6){
-   if(n===4){arrow(b,1,"#b57bff");arrow(b,-1,"#f2bcff")}
-   else arrow(b,0,n===5?"#ff4056":"#9d82ff");
- }
- if(n===5)pixel("double",{x:b.x+(a.x>b.x?1:-1)*scale*1.12,y:b.y+scale*.72},k,.88*zoom,a.x>b.x,"blood");
- else pixel("spark",impact,k,.64*zoom,a.x>b.x,n===6?"mint":"violet");
- function arrow(to,side,col){
-   const t=Math.min(1,k*2.65);if(t===1)return;
-   const dx=to.x-a.x,dy=to.y-a.y,len=Math.max(1,Math.hypot(dx,dy));
-   ctx.save();ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(dy,dx));ctx.globalCompositeOperation="source-over";
-   const bend=u=>side*Math.sin(u*Math.PI*2)*Math.min(len*.19,scale*.67);
-   ctx.beginPath();for(let i=12;i>=0;i--){const u=Math.max(0,t-i*.03);ctx.lineTo(len*u,bend(u))}
-   ctx.lineCap="round";ctx.strokeStyle=col;ctx.globalAlpha=.46;ctx.lineWidth=6;ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=2;ctx.stroke();
-   ctx.translate(len*t,bend(t));ctx.rotate(Math.atan2(bend(t+.01)-bend(t),len*.01));
-   ctx.fillStyle="#183556";ctx.fillRect(-16,-1.6,17,3.2);
-   ctx.fillStyle=col;ctx.fillRect(-16,-.85,16,1.7);
-   ctx.beginPath();ctx.moveTo(5,0);ctx.lineTo(-5,-4);ctx.lineTo(-3,0);ctx.lineTo(-5,4);ctx.closePath();ctx.fillStyle="white";ctx.fill();ctx.restore()
- }
-}
-
 function castColumn(g,unit,n,duration){
   if(!g.cylinder||typeof document==="undefined")return;
   if(!castingSilk){
@@ -1090,15 +1063,15 @@ function mountFieldSkills(root,controller,pageOf){
   document.body.append(cv);const ctx=cv.getContext("2d");
   const pixel=pixelLayer(ctx);
   const whirlwind=kit.j===0?createWhirlwindPainter():null;
-  let whirlwindMode="official";
+  let whirlwindMode="original";
   if(kit.j===0){
-    const fxButton=combatButton(root,"旋風斬：官方",()=>{
+    const fxButton=combatButton(root,"旋風斬：原創",()=>{
       whirlwindMode=whirlwindMode==="official"?"original":"official";
       fxButton.textContent=whirlwindMode==="official"?"旋風斬：官方":"旋風斬：原創";
       fxButton.setAttribute("aria-pressed",String(whirlwindMode==="original"));
     });
     fxButton.title="切換旋風斬視覺，不影響傷害、MP 或技能";
-    fxButton.setAttribute("aria-pressed","false");
+    fxButton.setAttribute("aria-pressed","true");
   }
   let frame;
   function draw(){
@@ -1115,11 +1088,6 @@ function mountFieldSkills(root,controller,pageOf){
       ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=width;ctx.ellipse(a.x,a.y,r,Math.max(1,r*flat),0,start,end);ctx.stroke()
     };
     const tau=Math.PI*2;
-    const glow=(p,r,col)=>{
-      const grad=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
-      grad.addColorStop(0,"#fffce6");grad.addColorStop(.2,col+"bf");grad.addColorStop(1,col+"00");
-      ctx.fillStyle=grad;ctx.fillRect(p.x-r,p.y-r,2*r,2*r)
-    };
     const shard=(p,a,len,w,col)=>{
       ctx.save();ctx.translate(p.x,p.y);ctx.rotate(a);ctx.fillStyle=col;
       ctx.beginPath();ctx.moveTo(len,0);ctx.lineTo(0,w);ctx.lineTo(-len*.4,0);ctx.lineTo(0,-w);ctx.closePath();ctx.fill();ctx.restore()
@@ -1136,82 +1104,33 @@ function mountFieldSkills(root,controller,pageOf){
     ctx.save();ctx.globalCompositeOperation="lighter";ctx.lineCap="round";
     const player=project(g.player);
     const scale=clamp(distance(player,project({x:g.player.x+controller.size,y:g.player.y})),13,50);
-    const ray=(a,b,col,width)=>{ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=width;ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()};
     if(kit.spin){
       const worldRadius=kit.areaRadius(1),shape=projectSkillArea(groundProject,g.player,worldRadius);
       const radius=shape.radiusX;
       paintSkillAreaOutline(ctx,shape,whirlwindMode==="official"?"#ffce76":"#a5e8ff",.48);
-      if(radius>0&&!whirlwind?.draw(ctx,player,radius,now,kit.spinStart,kit.spinVisualInterval,whirlwindMode))
-        bladeTrail(ctx,player,radius,now-kit.spinStart);
+      if(whirlwindMode==="official"&&radius>0){
+        if(!whirlwind?.draw(ctx,player,radius,now,kit.spinStart,kit.spinVisualInterval,"official"))
+          bladeTrail(ctx,player,radius,now-kit.spinStart);
+      }
+      paintSkillChannel(ctx,shape,now,{style:whirlwindMode,start:kit.spinStart,interval:kit.spinVisualInterval});
     }
     for(const e of kit.effects){
-      const a=project(e.a),b=project(e.b),k=clamp((now-e.start)/.56,0,1),n=e.n;
-      const hue=({8:"#ff6a21",9:"#52ceff",10:"#ff5b19",11:"#609cff",16:"#ffd760",17:"#40eea3",18:"#40eea3",19:"#ffd56e"})[n]??e.color;
-      ctx.globalAlpha=1-k*k;
-      const flip=a.x>b.x, zoom=scale/32;
-      const feet={x:b.x,y:b.y+scale*.44},hero={x:player.x,y:player.y+scale*.44};
-      const stagger=(k-.31)/.69;
-      if(n>=4&&n<=7){
-        if(e.fan)paintSkillAreaOutline(ctx,projectSkillArea(groundProject,e.a,e.fan,Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x)),hue,.6*(1-k));
-        paintArrows(ctx,e,a,b,k,scale,project,pixel);continue
-      }
-      if(e.r){
-        const isArea=[10,15,16,22].includes(n);
-        const shape=isArea?projectSkillArea(groundProject,e.a,e.r):null;
-        const radius=shape?shape.radiusX:distance(a,project({x:e.a.x+e.r,y:e.a.y}));
-        if(shape)paintSkillAreaOutline(ctx,shape,hue,.55*(1-k));
-        switch(n){
-          case 1:case 15:case 22:pixel("spin",shape?.center??hero,k,radius/84,flip,n===15?"violet":n===22?"amber":"frost");break;
-          case 3:case 11:pixel("shield",hero,k,zoom,false,n===11?"frost":"",.85*(1-k*k));break;
-          case 10:pixel("flame",shape.center,k*.83,radius/110,false,"",.88);break;
-          case 12:pixel("smoke",hero,.15+.85*k,.54*zoom,false,"violet",.74);break;
-          case 16:pixel("holy",shape.center,.14+.86*k,radius/90);break;
-          case 17:case 18:pixel("heal",hero,k,n===17?.49*zoom:radius/106);break;
-          case 19:case 23:pixel("bless",hero,k,zoom,false,n===23?"amber":"",1-k*k);break;
-        }
-        continue;
-      }
-      if([2,7,21].includes(n)&&distance(a,b)>0&&e.travel){
-        const t=1-k;ctx.globalAlpha=t*t;
-        for(let j=-1;j<=1;j++)ray({x:a.x,y:a.y+j*6},b,hue,j===0?3:1);
-        continue;
-      }
-      if([0,2,13,14].includes(n)){
-        const sign=flip?-1:1;
-        pixel(n===14?"double":"slash",{x:b.x-sign*scale*1.14,y:b.y+scale*.74},k,zoom,flip,n>=13?"violet":"");
-        if(n===0||n===13)pixel("spark",feet,k,.68*zoom,flip);
-        continue;
-      }
-      if([20,21].includes(n)){
-        for(let j=0;j<(n===20?3:1);j++)pixel("punch",{x:feet.x+(j-1)*7,y:feet.y-j*4},(k-.17*j)*1.32,.7*zoom,flip);
-        continue;
-      }
-      if([1,10,15,16,22].includes(n)){pixel("spark",feet,k,.53*zoom,flip,n===15?"violet":"");continue}
-      if(k>=.31){
-        if(n===8)pixel("spark",feet,stagger,1.15*zoom,false,"amber");
-        else if(n===9)pixel("snow",{x:b.x,y:b.y+scale*.87},stagger,.65*zoom);
-        else pixel("spark",feet,stagger,.82*zoom,flip,"mint");
-      }
-      const ranged=[4,5,6,7,8,9,16].includes(n);
-      if(ranged){
-        const angle=Math.atan2(b.y-a.y,b.x-a.x);
-        for(let i=0;i<(n===4?2:1);i++){
-          const f=clamp((k-i*.1)*2.6,0,1);
-          if(f>=1)continue;
-          for(let j=6;j>=0;j--){
-            const t=Math.max(0,f-j*.035),p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t-i*7-(n===8?Math.sin(t*Math.PI)*23:0)};
-            ctx.globalAlpha=1-j/7;
-            if(n===8||n===16)glow(p,14-j,hue);
-            else shard(p,angle,10-j,Math.max(1,(n===9?5:2)-j*.5),j?hue:"#ffffff")
-          }
-        }
-      }
+      const a=project(e.a),b=project(e.b),n=e.n,k=clamp((now-e.start)/.56,0,1);
+      const stateEnd=({3:kit.guard,11:kit.ward,12:kit.hide,19:kit.bless,23:kit.rush})[n];
+      if(stateEnd!==undefined&&stateEnd<=now)continue;
+      const fanAngle=e.fan?Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x):null;
+      const areaRadius=e.fan||([10,15,16,22].includes(n)?e.r:0);
+      const shape=areaRadius?projectSkillArea(groundProject,e.a,areaRadius,fanAngle):null;
+      if(shape)paintSkillAreaOutline(ctx,shape,e.color,.55*(1-k));
+      const fanEnds=e.fan?Array.from({length:5},(_,i)=>{
+        const a=fanAngle+(i-2)*Math.PI/12;
+        return project({x:e.a.x+e.fan*Math.cos(a),y:e.a.y+e.fan*Math.sin(a)});
+      }):[];
+      paintSkillEffect(ctx,e,{a,b,player,scale,phase:k,shape,fanEnds,pixel});
     }
-    ctx.globalAlpha=.65;
-    if(kit.guard>now||kit.ward>now){
-      for(let i=0;i<3;i++)crescent({...player,y:player.y-10},scale*1.05,now*1.3+i*tau/3,1.8,"#81caff",1.23)
+    for(const [n,end] of [[3,kit.guard],[11,kit.ward],[12,kit.hide],[19,kit.bless],[23,kit.rush]]){
+      if(end>now)paintSkillStatus(ctx,n,player,scale,now,{opacity:n===11&&kit.mp<=0?.3:1});
     }
-    if(kit.hide>now||kit.rush>now||kit.bless>now) crescent(player,scale*1.12,now*5,4.6,colors[kit.j],.5);
     kit.casts.forEach((q,i)=>{
       const f=clamp((now-q.start)/(q.end-q.start),0,1),{tint,ink,dye}=runeStyle(g.hitElem?.get("noah_lv1_"+q.n),q.n);
       if(i===0){
@@ -1237,6 +1156,7 @@ function mountFieldSkills(root,controller,pageOf){
         }
         ctx.restore();
       }
+      paintSkillCast(ctx,q.n,player,scale,f,now,tint);
       const loc=q.n===10?project(q.ground):q.n===8&&alive(q.target)?project(q.target):q.n===16?project(q.ground):null;
       if(loc){
         if(q.n===10||q.n===16){
