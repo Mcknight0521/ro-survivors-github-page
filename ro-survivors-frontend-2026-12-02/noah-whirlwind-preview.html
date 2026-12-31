@@ -8,11 +8,13 @@
 <h1>旋風斬特效比較</h1>
 <div class="grid">
 <article class="pane"><h2>官方素材</h2><canvas id="official" width="480" height="370" aria-label="官方金橘旋風斬動畫"></canvas><p>BrokenDesk｜金橘雙弧</p></article>
-<article class="pane"><h2>諾亞原創</h2><canvas id="original" width="480" height="370" aria-label="原創冷鋼旋風斬動畫"></canvas><p>冷鋼刀身・淡青殘影</p></article>
+<article class="pane"><h2>諾亞原創</h2><canvas id="original" width="480" height="370" aria-label="原創冷鋼旋風斬動畫"></canvas><p>雙刃立體刀光・分層拖影</p></article>
 </div><section class="tools"><button id="toggle">暫停</button><label>轉速 <input id="rate" type="range" min=".4" max="2.4" step=".1" value="1.3"><output id="speed">1.3×</output></label><label>範圍 <input id="area" type="range" min="70" max="140" value="100"><output id="size">100%</output></label></section>
 <p class="foot">與遊戲共用渲染程式。這是獨立展示，不包含傷害判定。官方素材由 <a href="https://effekseer.github.io/en/contributes/MAGICALxSPIRAL/index.html">BrokenDesk／Effekseer（CC0）</a> 提供，轉為透明動畫圖集。<a href="./">進入遊戲</a></p>
 </main><script type="module">
-import {SPIRAL_ATLAS,paintOfficialWhirlwind,paintOriginalWhirlwind} from './noah-whirlwind-fx.js';
+import {SPIRAL_ATLAS,paintOfficialWhirlwind} from './noah-whirlwind-fx.js';
+import {paintSkillChannel} from './noah-skill-vfx.js';
+import {projectSkillArea,paintSkillAreaOutline} from './noah-meadow-combat.js';
 const atlas=new Image();atlas.src=SPIRAL_ATLAS;
 const $=id=>document.getElementById(id), canvases=['official','original'].map(id=>$(id));
 let last=performance.now(),phase=0,paused=false;
@@ -33,7 +35,9 @@ function frame(now){
   const radius=120*Math.sqrt(Number($('area').value)/100),center={x:240,y:206};
   canvases.forEach((cv,i)=>{const ctx=cv.getContext('2d');ground(ctx);
     if(i===0){if(!paintOfficialWhirlwind(ctx,atlas,center,radius,phase)){ctx.fillStyle='white';ctx.textAlign='center';ctx.fillText('載入官方素材中',240,320)}}
-    else paintOriginalWhirlwind(ctx,center,radius,phase);
+    const shape=projectSkillArea(p=>({x:p.x,y:center.y+32+(p.y-center.y-32)*.49}),{x:center.x,y:center.y+32},radius);
+    paintSkillAreaOutline(ctx,shape,i===0?'#ffce76':'#a5e8ff',.48);
+    paintSkillChannel(ctx,shape,phase,{style:i===0?'official':'original',start:0,interval:1});
   });
   requestAnimationFrame(frame)
 }
