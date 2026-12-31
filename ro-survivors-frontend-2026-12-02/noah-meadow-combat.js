@@ -599,6 +599,33 @@ export function kitFor(job){
   }));
 }
 const point=v=>({x:v.x,y:v.y});
+// Radius is derived from the existing area multiplier (area, not linear radius).
+// All six implemented damaging AoEs read this same geometry. No balance changes.
+export function skillAreaRadius(n,unit,rank,areaMult){
+  const factor=({1:2.3,6:6,10:2.5,15:2,16:1.5,22:2})[n];
+  if(factor===undefined)return 0;
+  const base=factor*unit*(n===1?Math.sqrt(1+.4*(rank-1)/19):1);
+  return base*Math.sqrt(Math.max(.01,areaMult||1));
+}
+// Project the actual world circle/cone, not a fixed screen-space ellipse.
+// The horizontal extent sizes the authored effect; the footprint itself is exact
+// to the sampled world radius and uses the same centre/angle as the hit query.
+export function projectSkillArea(project,origin,radius,angle=null){
+  const center=project(origin),fan=angle!==null,steps=fan?16:40,points=[];
+  for(let i=0;i<=steps;i++){
+    const a=fan?angle-Math.PI/6+i*Math.PI/3/steps:i*Math.PI*2/steps;
+    points.push(project({x:origin.x+radius*Math.cos(a),y:origin.y+radius*Math.sin(a)}));
+  }
+  const radiusX=Math.max(...points.map(p=>Math.abs(p.x-center.x)));
+  return {center,points:fan?[center,...points,center]:points,radiusX};
+}
+export function paintSkillAreaOutline(ctx,shape,color,alpha=1){
+  if(!shape.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)))return;
+  ctx.save();ctx.globalCompositeOperation="source-over";ctx.globalAlpha=alpha;
+  ctx.strokeStyle=color;ctx.lineWidth=1.25;
+  ctx.beginPath();shape.points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+  ctx.closePath();ctx.stroke();ctx.restore();
+}
 function applyNoahPassives(s,j,ranks){
     const [a,b,c,d]=ranks;
     s.healingPower=1.5*(s.int??0);s.healBonus=j===4?b/100:0;
@@ -723,8 +750,9 @@ export class FieldKit{
     }
     if(g.time>=(this.lastImpact??-1)+.15){this.lastImpact=g.time;g.shake?.(.055,[0,10,20].includes(n)?2.2:1.2)}
   }
+  areaRadius(n){return skillAreaRadius(n,this.c.size,this.rank(n),this.g.stats.areaMult)}
   area(o,r,fn,color="#ffce76"){
-    const g=this.g;r*=Math.sqrt(Math.max(.01,g.stats.areaMult||1));
+    const g=this.g; // r is already the final damage radius; no second scaling.
     if(this.fxSkill!==1&&this.fxSkill!==6)this.fx(o,o,color,r);
     const targets=this.c.candidates().filter(m=>distance(o,m)<=r+(m.def.radius||0)&&g.walk.lineClear(o.x,o.y,m.x,m.y));
     for(const m of new Set(targets))fn(m);
@@ -777,8 +805,9 @@ export class FieldKit{
         case 6:{
           // Test a monster's entire collision disk against the 60-degree cone.
           const dx=(t.x-p.x)/d,dy=(t.y-p.y)/d;
-          this.fx(p,t,"#59ffc1");this.effects.at(-1).fan=6*u*Math.sqrt(Math.max(.01,g.stats.areaMult||1));
-          this.area(p,6*u,m=>{
+          const r=this.areaRadius(n);
+          this.fx(p,t,"#59ffc1");this.effects.at(-1).fan=r;
+          this.area(p,r,m=>{
             const x=m.x-p.x,y=m.y-p.y,forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx);
             if(m===t||forward>=0&&side*Math.sqrt(.75)-forward*.5<=(m.def.radius||0))hit(m,v);
           },"#a5ffba");break;
@@ -786,17 +815,17 @@ export class FieldKit{
         case 7:hit(t,v);this.step(p.x+3*u*(p.x-t.x)/d,p.y+3*u*(p.y-t.y)/d);break;
         case 8:hit(t,v);break;
         case 9:hit(t,v);break;
-        case 10:this.area(ground,2.5*u,m=>hit(m,v),"#ff7939");break;
+        case 10:this.area(ground,this.areaRadius(n),m=>hit(m,v),"#ff7939");break;
         case 11:this.ward=now+4;this.fx(p,p,"#88deff",u);break;
         case 12:this.hide=now+v;g.hiddenUntil=Math.max(g.hiddenUntil||0,this.hide);c.repeatBasic=false;c.queue.clear();this.fx(p,p,"#ce86ff",u);break;
         case 13:hit(t,hidden?v*1.5:v);break;
         case 14:hit(t,v,2);break;
-        case 15:this.area(p,2*u,m=>hit(m,v),"#ce86ff");break;
-        case 16:this.area(ground,1.5*u,m=>hit(m,m===t?v:v/2),"#fff5aa");break;
+        case 15:this.area(p,this.areaRadius(n),m=>hit(m,v),"#ce86ff");break;
+        case 16:this.area(ground,this.areaRadius(n),m=>hit(m,m===t?v:v/2),"#fff5aa");break;
         case 17:case 18:g.healPlayer(g.stats.healingPower*v/100*(1+g.stats.healBonus)*(this.bless>g.time?1+this.value(19)/100:1));this.fx(p,p,"#91ffb8",u*(n===17?1:4));break;
         case 19:this.bless=now+20;this.fx(p,p,"#fff8ab",u);break;
         case 20:hit(t,v,3);break;
-        case 22:this.area(p,2*u,m=>hit(m,v));break;
+        case 22:this.area(p,this.areaRadius(n),m=>hit(m,v));break;
         case 23:this.rush=now+5;this.fx(p,p,"#ff9466",u);break;
       }
       this.sync();
@@ -835,7 +864,7 @@ export class FieldKit{
         const basic=g.weapons.find(w=>w.id===g.basicAttack);
         const interval=clamp(basic?.finalCooldown?.(g)||basic?.cdTotal||1,.12,2);
         this.next=now+interval;this.spinVisualInterval=interval;
-        this.fxSkill=1;p.attack();this.area(p,2.3*u*Math.sqrt(1+.4*(this.rank(1)-1)/19),m=>this.hit(1,m,this.value(1)));
+        this.fxSkill=1;p.attack();this.area(p,this.areaRadius(1),m=>this.hit(1,m,this.value(1)));
       }
     }
     this.sync();
@@ -1028,7 +1057,8 @@ function mountFieldSkills(root,controller,pageOf){
     kit.effects=kit.effects.filter(e=>now-e.start<.56);
     if(g.state!=="playing")return;
     if(!kit.effects.length&&!kit.casts.length&&!kit.spin&&kit.guard<=now&&kit.ward<=now&&kit.hide<=now&&kit.rush<=now&&kit.bless<=now)return;
-    const project=v=>{const q=g.screenPos(v.x,v.y,16);return {x:q.x*cv.width/g.app.screen.width,y:q.y*cv.height/g.app.screen.height}};
+    const project=(v,height=16)=>{const q=g.screenPos(v.x,v.y,height);return {x:q.x*cv.width/g.app.screen.width,y:q.y*cv.height/g.app.screen.height}};
+    const groundProject=v=>project(v,0);
     const arc=(a,r,start,end,col,width=3,flat=.62)=>{
       ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=width;ctx.ellipse(a.x,a.y,r,Math.max(1,r*flat),0,start,end);ctx.stroke()
     };
@@ -1056,8 +1086,10 @@ function mountFieldSkills(root,controller,pageOf){
     const scale=clamp(distance(player,project({x:g.player.x+controller.size,y:g.player.y})),13,50);
     const ray=(a,b,col,width)=>{ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=width;ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()};
     if(kit.spin){
-      const radius=scale*2.3*Math.sqrt((1+.4*(kit.rank(1)-1)/19)*Math.max(.01,g.stats.areaMult||1));
-      if(!whirlwind?.draw(ctx,player,radius,now,kit.spinStart,kit.spinVisualInterval,whirlwindMode))
+      const worldRadius=kit.areaRadius(1),shape=projectSkillArea(groundProject,g.player,worldRadius);
+      const radius=shape.radiusX;
+      paintSkillAreaOutline(ctx,shape,whirlwindMode==="official"?"#ffce76":"#a5e8ff",.48);
+      if(radius>0&&!whirlwind?.draw(ctx,player,radius,now,kit.spinStart,kit.spinVisualInterval,whirlwindMode))
         bladeTrail(ctx,player,radius,now-kit.spinStart);
     }
     for(const e of kit.effects){
@@ -1067,15 +1099,21 @@ function mountFieldSkills(root,controller,pageOf){
       const flip=a.x>b.x, zoom=scale/32;
       const feet={x:b.x,y:b.y+scale*.44},hero={x:player.x,y:player.y+scale*.44};
       const stagger=(k-.31)/.69;
-      if(n>=4&&n<=7){paintArrows(ctx,e,a,b,k,scale,project,pixel);continue}
+      if(n>=4&&n<=7){
+        if(e.fan)paintSkillAreaOutline(ctx,projectSkillArea(groundProject,e.a,e.fan,Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x)),hue,.6*(1-k));
+        paintArrows(ctx,e,a,b,k,scale,project,pixel);continue
+      }
       if(e.r){
-        const radius=distance(a,project({x:e.a.x+e.r,y:e.a.y}));
+        const isArea=[10,15,16,22].includes(n);
+        const shape=isArea?projectSkillArea(groundProject,e.a,e.r):null;
+        const radius=shape?shape.radiusX:distance(a,project({x:e.a.x+e.r,y:e.a.y}));
+        if(shape)paintSkillAreaOutline(ctx,shape,hue,.55*(1-k));
         switch(n){
-          case 1:case 15:case 22:pixel("spin",hero,k,radius/84,flip,n===15?"violet":n===22?"amber":"frost");break;
+          case 1:case 15:case 22:pixel("spin",shape?.center??hero,k,radius/84,flip,n===15?"violet":n===22?"amber":"frost");break;
           case 3:case 11:pixel("shield",hero,k,zoom,false,n===11?"frost":"",.85*(1-k*k));break;
-          case 10:pixel("flame",feet,k*.83,radius/110,false,"",.88);break;
+          case 10:pixel("flame",shape.center,k*.83,radius/110,false,"",.88);break;
           case 12:pixel("smoke",hero,.15+.85*k,.54*zoom,false,"violet",.74);break;
-          case 16:pixel("holy",feet,.14+.86*k,.64*zoom);break;
+          case 16:pixel("holy",shape.center,.14+.86*k,radius/90);break;
           case 17:case 18:pixel("heal",hero,k,n===17?.49*zoom:radius/106);break;
           case 19:case 23:pixel("bless",hero,k,zoom,false,n===23?"amber":"",1-k*k);break;
         }
@@ -1149,9 +1187,13 @@ function mountFieldSkills(root,controller,pageOf){
       }
       const loc=q.n===10?project(q.ground):q.n===8&&alive(q.target)?project(q.target):q.n===16?project(q.ground):null;
       if(loc){
-        const r=q.n===10||q.n===16?distance(loc,project({x:q.ground.x+(q.n===10?2.5:1.5)*controller.size*Math.sqrt(Math.max(.01,g.stats.areaMult||1)),y:q.ground.y})):scale*(1.45-.6*f);
-        arc(loc,r,0,tau,tint,1);
-        for(let j=0;j<4;j++)crescent(loc,r,now*3+j*tau/4,.84,tint,.62);
+        if(q.n===10||q.n===16){
+          const r=kit.areaRadius(q.n),shape=projectSkillArea(groundProject,q.ground,r);
+          paintSkillAreaOutline(ctx,shape,tint,.85);
+        }else{
+          const r=scale*(1.45-.6*f);arc(loc,r,0,tau,tint,1);
+          for(let j=0;j<4;j++)crescent(loc,r,now*3+j*tau/4,.84,tint,.62);
+        }
       }
       if(q.native)return;
       const x=clamp(Math.round(player.x-49),3,cv.width-101),y=Math.max(3+19*(kit.casts.length-1),Math.round(player.y-79))-i*19;
