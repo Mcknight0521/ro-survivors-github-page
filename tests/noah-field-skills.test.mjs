@@ -119,6 +119,22 @@ for(const weapon of [null,{wtype:"검"},{wtype:"총"},{itemId:1701}])test("arche
  g.loadout.weapon={itemId:1701,wtype:"활"};tick(.1);assert.ok(g.hits.length>0);assert.ok(k.mp<mp);
 });
 
+test("one red one blue, independent kill charge",()=>{
+ const {g,k}=host("mage");k.mp=0;
+ assert.equal(k.drink("hp"),true);assert.equal(g.hp,100);assert.equal(k.drink("hp"),false);
+ assert.equal(k.drink("mp"),true);assert.equal(k.mp,k.max*.3);
+ assert.deepEqual(k.flasks,{hp:20,mp:20});k.drink("mp");k.drink("mp");assert.equal(k.drink("mp"),false);
+ const m={def:{}};k.chargeKill(m);k.chargeKill(m);k.chargeKill({elite:true,def:{}});k.chargeKill({trap:true});assert.deepEqual(k.flasks,{hp:24,mp:4});
+ k.chargeKill({def:{boss:true}});assert.deepEqual(k.flasks,{hp:30,mp:14});
+ const next=host("mage").k;next.loadFlasks(k.flasks);assert.deepEqual(next.flasks,k.flasks)
+});
+test("manual never dodges; auto avoids overlap and walls",()=>{
+ const {c,g,tick}=host("mage");const moves=[];g.moveTo=(x,y)=>{moves.push([x,y]);g.movePath=[{x,y}]};
+ g.walk.lineClear=(a,b,x,y)=>y>0;
+ c.trackWarning((x,y)=>Math.hypot(x,y)<40,()=>true);c.trackWarning((x,y)=>x>0,()=>true);tick(.1);assert.equal(moves.length,0);
+ c.auto=true;tick(.1);assert.ok(moves[0][0]<=0&&moves[0][1]>0&&Math.hypot(...moves[0])>40);
+ g.noahManual=true;tick(.1);assert.equal(c.auto,false);
+});
 import {skillAreaRadius,projectSkillArea,paintSkillAreaOutline} from '../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js';
 const areaCases=[
  ['swordsman',1,2.3],['archer',6,6],['mage',10,2.5],['thief',15,2],['acolyte',16,1.5],['taekwon',22,2]
