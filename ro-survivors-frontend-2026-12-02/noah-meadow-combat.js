@@ -25,11 +25,16 @@ const readBar=(bar,i)=>({id:typeof bar?.id==="string"?bar.id:"bar"+i,vertical:ba
   autoPosition:bar?.autoPosition===true||!bar||(!Number.isFinite(bar.x)&&!Number.isFinite(bar.y)),
   x:Number.isFinite(bar?.x)?clamp(bar.x,0,1):.5,y:Number.isFinite(bar?.y)?clamp(bar.y,0,1):.8,
   slots:Array.from({length:BAR_SIZE},(_,j)=>typeof bar?.slots?.[j]==="string"?bar.slots[j]:null)});
+export function autoOptions(raw={}){
+  const pct=(n,fallback)=>Number.isInteger(n)&&n>=1&&n<=99?n:fallback;
+  return {evade:raw?.evade!==false,hp:raw?.hp===true,mp:raw?.mp===true,
+    hpAt:pct(raw?.hpAt,50),mpAt:pct(raw?.mpAt,30)};
+}
 export function normalizeSkills(saved){
   const raw=saved?.v===2?saved:{}, pages=Array.from({length:FREE_PAGES},(_,i)=>{
     const old=raw.pages?.[i]??blankPage(),levels={};
     for(const [id,rank] of Object.entries(old.levels??{}))levels[id]=id.startsWith("noah_rank_")?(Number.isSafeInteger(rank)&&rank>0?rank:0):level(rank);
-    return {paidRanks:old.paidRanks===true,autoSkills:Array.isArray(old.autoSkills)?[...new Set(old.autoSkills.filter(x=>typeof x==="string"))]:[],bindings:Object.fromEntries(Object.entries(old.bindings??{}).filter(([code,id])=>codeOk(code)&&typeof id==="string")),
+    return {automation:autoOptions(old.automation),paidRanks:old.paidRanks===true,autoSkills:Array.isArray(old.autoSkills)?[...new Set(old.autoSkills.filter(x=>typeof x==="string"))]:[],bindings:Object.fromEntries(Object.entries(old.bindings??{}).filter(([code,id])=>codeOk(code)&&typeof id==="string")),
       bars:Array.isArray(old.bars)?old.bars.map(readBar):[],levels};
   });
   return {v:2,active:raw.active===1?1:0,pages};
@@ -263,7 +268,7 @@ export class Meadow {
   }
   select(enemy){this.cancelMelee();this.target=alive(enemy)?enemy:null;this.queue.clear();this.repeatBasic=false;return this.target;}
   cycle(){const list=this.candidates().filter(e=>this.game.inView(e.x,e.y));return this.select(list[(list.indexOf(this.target)+1)%list.length]);}
-  stop(){if(this.kit){this.kit.spin=false;this.kit.sync()}this.auto=false;this.select(null);this.game.movePath=null;}
+  stop(){this.manualMove=false;this.kitePath=null;if(this.kit){this.kit.spin=false;this.kit.sync()}this.auto=false;this.select(null);this.game.movePath=null;}
   request(id){this.cancelMelee();const s=this.kit?.skills.find(x=>x.id===id);if(s)return this.kit.cast(s.n);if(this.kit?.spin)return this.kit.notice("先按旋風斬停轉");if(id===this.game.basicAttack){if(!alive(this.target))this.cycle();this.repeatBasic=!!this.target;
     if(!this.auto&&this.target&&!this.rangedBasic()&&this.kit){
       const r=this.kit.reach();
@@ -272,6 +277,56 @@ export class Meadow {
     if(this.target&&this.rangedBasic()&&!this.basicClear(this.target))this.kit?.notice(distance(this.target,this.game.player)>this.basicRange()?"普攻射程 6 格，請靠近":"目標不在視線內");return;}if(this.controlled.has(id)){if(!alive(this.target))this.cycle();this.queue.add(id);}}
   trackWarning(inside,active){
     if(!this.game.noahManual)this.warnings.add({inside,active});
+  }
+  manualWalk(){
+    this.cancelMelee();this.approach=this.escape=this.kitePath=null;
+    this.manualMove=true;this.game.movePath=null;
+  }
+  avoidMobs(){
+    const g=this.game,p=g.player,u=this.size;
+    const options=this.config.pages[this.config.active].automation;
+    if(!this.auto||g.noahManual||options?.evade===false||p.dead||g.state!=="playing"){
+      if(this.kitePath&&g.movePath===this.kitePath)g.movePath=null;
+      this.kitePath=null;return false;
+    }
+    if(g.time<this.nextScan)return g.time<this.holdPositionUntil||!!(this.kitePath&&g.movePath===this.kitePath&&g.movePath.length);
+    this.nextScan=g.time+.15;
+    const ranged=this.rangedBasic()||this.kit?.j===2,near=[];
+    let min=Infinity;
+    for(const m of g.enemies){
+      if(!alive(m)||m.def?.boss||m.trap||m.hiddenUntil>g.time||m.def?.damage===0||(!ranged&&m===this.target))continue;
+      const d=distance(p,m)-(m.def?.radius||0);
+      if(d>6*u||!g.inView(m.x,m.y))continue;
+      near.push(m);min=Math.min(min,d);
+    }
+    if(min>u*(ranged?2:1)){
+      return !!(this.kitePath&&g.movePath===this.kitePath&&g.movePath.length);
+    }
+    const valid=(x,y)=>!g.bounds||(x>=g.bounds.x0&&x<=g.bounds.x1&&y>=g.bounds.y0&&y<=g.bounds.y1);
+    let best=null,score=min+.1*u;
+    for(const r of [2*u,u])for(let i=0;i<16;i++){
+      const a=i*Math.PI/8,x=p.x+r*Math.cos(a),y=p.y+r*Math.sin(a);
+      if(!valid(x,y)||g.walk&&!g.walk.lineClear(p.x,p.y,x,y))continue;
+      if(!ranged&&alive(this.target)&&Math.hypot(x-this.target.x,y-this.target.y)>(this.basicRange()||u)+(this.target.def?.radius||0))continue;
+      let safe=true;
+      for(const w of this.warnings)for(let k=1;k<=4;k++)if(w.inside(p.x+(x-p.x)*k/4,p.y+(y-p.y)*k/4))safe=false;
+      if(!safe)continue;
+      let gap=Infinity;
+      for(const m of near){
+        const radius=m.def?.radius||0;
+        const t=clamp(((m.x-p.x)*(x-p.x)+(m.y-p.y)*(y-p.y))/(r*r),0,1);
+        if(Math.hypot(p.x+t*(x-p.x)-m.x,p.y+t*(y-p.y)-m.y)<Math.min(distance(p,m),radius+.35*u)-.01){gap=-Infinity;break}
+        gap=Math.min(gap,Math.hypot(x-m.x,y-m.y)-radius);
+      }
+      if(gap>score){score=gap;best={x,y}}
+    }
+    if(!best){
+      if(this.approach&&g.movePath===this.approach)g.movePath=null;
+      this.holdPositionUntil=this.nextScan;
+      return true;
+    }
+    g.moveTo(best.x,best.y);this.kitePath=g.movePath;this.approach=null;
+    return !!g.movePath?.length;
   }
   avoidRed(){
     const g=this.game,p=g.player;
@@ -303,7 +358,11 @@ export class Meadow {
     if(!alive(this.target)){this.target=null;this.repeatBasic=false;}
     if(this.auto&&!this.target)this.target=this.candidates().filter(e=>this.game.inView(e.x,e.y))[0]??null;
     if(this.kit)for(const boss of this.game.bosses??[])if(!boss.dead&&boss.hp!==boss.noahLastHp&&boss.def?.boss==="mvp")this.kit.chargeMvp(boss);
-    this.dodging=this.avoidRed();this.kit?.tick();if(this.dodging)return;
+    if(this.manualMove&&!this.game.movePath?.length)this.manualMove=false;
+    this.dodging=!this.manualMove&&this.avoidRed();
+    const kiting=!this.manualMove&&!this.dodging&&this.avoidMobs();
+    this.kit?.tick();
+    if(this.manualMove||this.dodging||kiting)return;
     if(this.rangedBasic()){
       const g=this.game;
       if(this.approach&&g.movePath!==this.approach)this.approach=null;
@@ -332,7 +391,7 @@ export class Meadow {
   }
   allow(weapon){
     if(weapon.id!==this.game.basicAttack&&!this.controlled.has(weapon.id))return true;
-    if(this.kit?.spin)return false;
+    if(this.kit?.spin||this.manualMove)return false;
     const basic=weapon.id===this.game.basicAttack;
     if(basic&&this.rangedBasic()&&!this.basicClear(this.target))return false;
     if(this.kit&&this.kit.hide>this.game.time&&this.auto)return false;
@@ -462,7 +521,8 @@ export function mountSkillPanel(read,save){
     if(tab!==4){
       if(tab===1&&j>=0){
         const header=line(body,"");header.style.cssText="display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-top:6px";
-        line(header,familyNames[j]+" · MP "+maxMana(j,ranks)+" · 每秒 +"+manaRate(j,ranks)+"　每升 1 JOB 獲得 1 SP");
+        const mp=manaStats(j,ranks,model.effectiveInt);
+        line(header,familyNames[j]+" · MP "+mp.maxMp+" · 每秒 +"+Number(mp.mpPerSec.toFixed(2))+"　每升 1 JOB 獲得 1 SP");
         const refund=button(header,"免費重配",()=>{
           const levels={...page.levels};for(let i=0;i<rankCount(j);i++)delete levels[rankKey(rankId(j,i))];modify({...page,levels});
         });refund.disabled=locked||free===budget;
@@ -548,7 +608,7 @@ export function mountCombat(game,controller,labels,saveConfig){
   const keys=e=>{if(game.state!=="playing"||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName))return;let used=true;
     if(page.bindings[e.code]&&controller.kit?.skills.some(s=>s.id===page.bindings[e.code]))controller.request(page.bindings[e.code]);else if(e.code===controls.target)controller.cycle();else if(e.code===controls.attack)controller.request(game.basicAttack);else if(e.code===controls.stop)controller.stop();else {const kit=controller.kit?.skills??[],fallback=/^Digit[1-7]$/.test(e.code)?kit[Number(e.code.at(-1))-1]:null;const id=page.bindings[e.code]??(fallback&&!Object.values(page.bindings).includes(fallback.id)?fallback.id:null);if(controller.controlled.has(id)||kit.some(x=>x.id===id))controller.request(id);else used=false;}
     if(used){e.preventDefault();e.stopImmediatePropagation();}
-    else if([controls.up,controls.down,controls.left,controls.right].includes(e.code)&&controller.auto)controller.stop();
+    else if([controls.up,controls.down,controls.left,controls.right].includes(e.code)&&controller.auto)controller.manualWalk();
   };
   const mouse=e=>{
     if(game.state!=="playing"||e.button!==0)return;
@@ -556,14 +616,35 @@ export function mountCombat(game,controller,labels,saveConfig){
     const rect=target.getBoundingClientRect(),px=(e.clientX-rect.left)*game.app.screen.width/rect.width,py=(e.clientY-rect.top)*game.app.screen.height/rect.height;
     const hit=controller.candidates().filter(m=>game.inView(m.x,m.y)).map(m=>({m,p:game.screenPos(m.x,m.y,20)})).filter(({p})=>Math.hypot(p.x-px,p.y-py)<32).sort((a,b)=>Math.hypot(a.p.x-px,a.p.y-py)-Math.hypot(b.p.x-px,b.p.y-py))[0];
     if(hit){controller.select(hit.m);game.movePath=null;e.preventDefault();e.stopImmediatePropagation();}
-    else if(controller.auto||controller.repeatBasic||controller.meleeOrder)controller.stop();
+    else if(controller.auto)controller.manualWalk();
+    else if(controller.repeatBasic||controller.meleeOrder)controller.stop();
   };
   window.addEventListener("keydown",keys,true);window.addEventListener("pointerdown",mouse,true);
   const chooser=line(root,"");chooser.hidden=true;chooser.className="ro-window noah-loot";
   chooser.setAttribute("aria-label","自動施放技能");
-  button(actions,"選招",()=>{pending.hidden=true;chooser.hidden=!chooser.hidden;if(!chooser.hidden)showChoices()});
+  button(actions,game.noahManual?"選招":"自動設定",()=>{pending.hidden=true;chooser.hidden=!chooser.hidden;if(!chooser.hidden)showChoices()});
   function showChoices(){
     chooser.replaceChildren();
+    if(!game.noahManual){
+      const opts=autoOptions(page.automation);
+      line(chooser,"自動戰鬥設定 · 配置 "+(config.active+1));
+      for(const [key,name] of [["evade","閃避小怪"],["hp","自動紅水"],["mp","自動藍水"]]){
+        const row=line(chooser,"");row.style.cssText="display:flex;gap:6px;align-items:center;min-height:36px";
+        const label=document.createElement("label"),check=document.createElement("input");
+        check.type="checkbox";check.checked=opts[key];label.append(check,name);row.append(label);
+        check.onchange=()=>change(page.autoSkills,{...opts,[key]:check.checked});
+        if(key==="evade")continue;
+        const field=document.createElement("input");field.type="number";field.min="1";field.max="99";
+        field.inputMode="numeric";field.value=opts[key+"At"];field.style.width="55px";
+        field.setAttribute("aria-label",name+"門檻");
+        field.onchange=()=>{
+          if(!field.value||!field.checkValidity()){field.value=opts[key+"At"];return}
+          change(page.autoSkills,{...opts,[key+"At"]:Number(field.value)});
+        };
+        row.append(key.toUpperCase()+" ≤ ",field,"%");
+      }
+      line(chooser,"每瓶自動使用間隔 1 秒，手動不受限。");
+    }
     const ids=controller.shortcuts().filter(id=>{const s=controller.kit?.skills.find(x=>x.id===id);return !s||controller.kit.rank(s.n)>0});
     line(chooser,"自動施放 · 配置 "+(config.active+1));
     line(chooser,ids.length?"未勾選時只會普攻":"請先在人物技能頁設定快捷鍵");
@@ -577,9 +658,9 @@ export function mountCombat(game,controller,labels,saveConfig){
     }
     const controls=line(chooser,"");controls.className="noah-actions";
     button(controls,"只普攻",()=>change([]));button(controls,"完成",()=>chooser.hidden=true);
-    async function change(autoSkills){
+    async function change(autoSkills,automation=page.automation){
       chooser.inert=true;
-      try{if(!await update({...page,autoSkills}))throw Error();showChoices()}
+      try{if(!await update({...page,autoSkills,automation}))throw Error();showChoices()}
       catch{showChoices();line(chooser,"儲存失敗，請重試")}
       finally{chooser.inert=false}
     }
@@ -683,7 +764,7 @@ export function panelStats(s,hero){
  const cfg=normalizeSkills(hero.noahMeadowSkills);
  const ranks=ranksFor(cfg.pages[cfg.active],j,jobPoints(hero));
  applyNoahPassives(s,j,ranks);
- s.maxMp=maxMana(j,ranks);s.mpPerSec=manaRate(j,ranks);
+ Object.assign(s,manaStats(j,ranks,s.int));
  return s;
 }
 export class FieldKit{
@@ -691,7 +772,7 @@ export class FieldKit{
     this.c=controller;const g=this.g=controller.game;
     this.skills=skills;this.j=skills[0].n>>2;
     this.ranks=ranksFor(controller.config.pages[controller.config.active],this.j,g.loadout.noahSP??jobPoints(g.charExp??{}));
-    this.max=maxMana(this.j,this.ranks);this.mp=this.max;this.flasks={hp:30,mp:30};this.paidKills=new WeakSet();
+    this.flasks={hp:30,mp:30};this.paidKills=new WeakSet();
     this.ready=new Map();this.effects=[];this.casts=[];this.dots=new Map();
     this.last=g.time;this.guard=this.ward=this.bless=this.rush=this.hide=0;
     this.message="";this.until=0;this.spin=false;
@@ -728,6 +809,9 @@ export class FieldKit{
   passives(){
     const s=this.g.stats,j=this.j;
     this.hpBonus=applyNoahPassives(s,j,this.ranks);
+    const mana=manaStats(j,this.ranks,s.int);
+    this.max=mana.maxMp;this.mpPerSec=mana.mpPerSec;
+    this.mp=Math.min(this.mp??this.max,this.max);
     this.baseSpeed=s.speedMult;this.baseReduction=s.damageReduction;
     this.sync();
   }
@@ -764,6 +848,15 @@ export class FieldKit{
     for(const k of ["hp","mp"])this.flasks[k]=Math.min(30,this.flasks[k]+points);
     this.onFlasks?.({...this.flasks},false);
   }
+  autoDrink(){
+    const g=this.g,c=this.c,o=c.config.pages[c.config.active].automation;
+    if(!o||!c.auto||g.noahManual||g.state!=="playing"||g.player.dead||g.hp<=0)return;
+    for(const kind of ["hp","mp"]){
+      const pct=kind==="hp"?100*g.hp/g.stats.maxHp:100*this.mp/this.max;
+      if(!o[kind]||pct>o[kind+"At"]||this.flasks[kind]<10||g.time<(this.nextDrink?.[kind]??0))continue;
+      this.drink(kind);
+    }
+  }
   drink(kind){
     const g=this.g;
     if(g.state!=="playing"||g.player.dead||g.hp<=0||!["hp","mp"].includes(kind))return false;
@@ -772,6 +865,7 @@ export class FieldKit{
     if((hp?g.hp:this.mp)>=max){this.notice(kind.toUpperCase()+" 已滿");return false}
     if(hp){const before=g.hp;g.healPlayer(max*.3);if(!(g.hp>before))return false}
     else this.mp=Math.min(max,this.mp+max*.3);
+    this.nextDrink??={};this.nextDrink[kind]=g.time+1;
     this.flasks[kind]-=10;this.onFlasks?.({...this.flasks},true);
     this.notice(kind.toUpperCase()+" 藥水");return true
   }
@@ -919,7 +1013,8 @@ export class FieldKit{
     const g=this.g,c=this.c,now=g.time,p=g.player,u=c.size;
     if(now<=this.last||g.state!=="playing"||p.dead)return;
     const dt=Math.min(.25,now-this.last);this.last=now;
-    this.mp=Math.min(this.max,this.mp+(this.spin?0:dt)*manaRate(this.j,this.ranks));
+    this.autoDrink();
+    this.mp=Math.min(this.max,this.mp+(this.spin?0:dt)*this.mpPerSec);
     this.casts=this.casts.filter(q=>{
       q.progress=clamp((now-q.start)/(q.end-q.start),0,1);
       if(groundSpells.has(q.n)&&alive(q.target)&&distance(p,q.target)<=8*u+(q.target.def.radius||0)&&g.walk.lineClear(p.x,p.y,q.target.x,q.target.y))Object.assign(q.ground,point(q.target));
@@ -944,7 +1039,7 @@ export class FieldKit{
       }
     }
     this.sync();
-    if(!c.auto||c.dodging||this.spin||!alive(c.target)||this.needsBow())return;
+    if(!c.auto||c.manualMove||c.dodging||this.spin||!alive(c.target)||this.needsBow())return;
     const close=distance(p,c.target)<2.2*u;
     for(const i of [[2,3,0,1],[1,2,0,3],[2,4,6,0,1,5,3],[0,1,2,3],[3,1,2,0],[3,1,0,2]][this.j]){
       if(!this.skills[i])continue;
@@ -1279,8 +1374,11 @@ function mountFieldSkills(root,controller,pageOf){
   return ()=>{clearInterval(timer);cancelAnimationFrame(frame);track.remove();cv.remove()};
 }
 
-const maxMana=(j,r)=>300+(j===2?8*r[1]:j===4?6*r[3]:0);
-const manaRate=(j,r)=>6+([2,4].includes(j)?r[2]:0);
+export function manaStats(j,r,int){
+  const effective=Number.isFinite(int)?Math.max(0,int):0;
+  return {maxMp:Math.floor(300+15*effective+(j===2?8*r[1]:j===4?6*r[3]:0)),
+    mpPerSec:6+.5*effective+([2,4].includes(j)?r[2]:0)};
+}
 const castBase={24:2,25:1,26:2,8:1,10:2,16:.8,17:1,18:1.5};
 function translate(db,name){
   if(!name)return "未命名";
