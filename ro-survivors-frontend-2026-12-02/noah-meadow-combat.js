@@ -28,8 +28,8 @@ const readBar=(bar,i)=>({id:typeof bar?.id==="string"?bar.id:"bar"+i,vertical:ba
 export function normalizeSkills(saved){
   const raw=saved?.v===2?saved:{}, pages=Array.from({length:FREE_PAGES},(_,i)=>{
     const old=raw.pages?.[i]??blankPage(),levels={};
-    for(const [id,rank] of Object.entries(old.levels??{}))levels[id]=Math.max(levels[id]||1,level(rank));
-    return {autoSkills:Array.isArray(old.autoSkills)?[...new Set(old.autoSkills.filter(x=>typeof x==="string"))]:[],bindings:Object.fromEntries(Object.entries(old.bindings??{}).filter(([code,id])=>codeOk(code)&&typeof id==="string")),
+    for(const [id,rank] of Object.entries(old.levels??{}))levels[id]=id.startsWith("noah_rank_")?(Number.isSafeInteger(rank)&&rank>0?rank:0):level(rank);
+    return {paidRanks:old.paidRanks===true,autoSkills:Array.isArray(old.autoSkills)?[...new Set(old.autoSkills.filter(x=>typeof x==="string"))]:[],bindings:Object.fromEntries(Object.entries(old.bindings??{}).filter(([code,id])=>codeOk(code)&&typeof id==="string")),
       bars:Array.isArray(old.bars)?old.bars.map(readBar):[],levels};
   });
   return {v:2,active:raw.active===1?1:0,pages};
@@ -432,7 +432,7 @@ export function mountSkillPanel(read,save){
     const model=read();const scroll=body.scrollTop;body.replaceChildren();if(!model)return;
     const {catalog,config,locked,character}=model,page=config.pages[config.active];
     const field=catalog.filter(s=>s.fieldAction),j=field.length?field[0].n>>2:-1;
-    const budget=jobPoints(character),ranks=ranksFor(page,j,budget),free=budget-ranks.reduce((a,b)=>a+b-1,0);
+    const budget=jobPoints(character),ranks=ranksFor(page,j,budget),free=budget-ranks.reduce((a,b)=>a+b,0);
     const update=async next=>{
       if(saving||locked)return;
       saving=true;body.inert=true;
@@ -467,20 +467,20 @@ export function mountSkillPanel(read,save){
         });refund.disabled=locked||free===budget;
         const grid=line(body,"");grid.className="noah-grid";
         for(const i of [4,5,6,7,0,1,2,3]){
-          const s=field[i-4],k=j*8+i,l=ranks[i],max=maxRanks[k],name=skillNames[k];
+          const s=field[i-4],k=j*8+i,l=ranks[i],max=k===23?1:maxRanks[k],name=skillNames[k];
           const card=line(grid,"");card.className="noah-card";card.append(icon(j,i));
           const content=line(card,""),title=document.createElement("b");content.append(title);
           title.textContent=name+"　Lv "+l+" / "+max+(s?"":"　被動");
-          line(content,description(j,i,l)+(j===1&&s?" · 需裝備弓":""));
+          line(content,(l?"":"未習得 · 首級　")+description(j,i,l||1)+(j===1&&s?" · 需裝備弓":""));
           const cost=lv=>costAt(s.n,lv)+" MP"+(s.n===1?"／秒":"");
-          if(s)line(content,cost(l)+" · "+(s.n===1?"引導":castBase[s.n]?castBase[s.n]+" 秒詠唱":"瞬發")+" · 冷卻 "+cooldown[s.n]+" 秒").className="noah-sub";
-          if(l<max&&s?.n!==11)line(content,"下級　"+description(j,i,l+1)+(s&&cost(l)!==cost(l+1)?" · "+cost(l+1):"")).className="noah-next";
+          if(s)line(content,cost(l||1)+" · "+(s.n===1?"引導":castBase[s.n]?castBase[s.n]+" 秒詠唱":"瞬發")+" · 冷卻 "+cooldown[s.n]+" 秒").className="noah-sub";
+          if(l&&l<max)line(content,"下級　"+description(j,i,l+1)+(s&&cost(l)!==cost(l+1)?" · "+cost(l+1):"")).className="noah-next";
           const controls=line(content,"");
           for(const delta of [-1,1]){
             const next=allocate(page,j,budget,i,delta),b=button(controls,delta===1?"＋ 1 SP":"−",()=>{if(next)modify(next)});
-            b.disabled=locked||!next||(s?.n===11&&delta===1);b.setAttribute("aria-label",name+(delta===1?"升級":"退點"));if(delta===1)b.classList.add("primary");
+            b.disabled=locked||!next;b.setAttribute("aria-label",name+(delta===1?"升級":"退點"));if(delta===1)b.classList.add("primary");
           }
-          if(s)binding(controls,s);
+          if(s&&l)binding(controls,s);
         }
       }
       if(tab!==1||j<0)line(body,"此階段尚未開放。");
@@ -563,7 +563,7 @@ export function mountCombat(game,controller,labels,saveConfig){
   button(actions,"選招",()=>{pending.hidden=true;chooser.hidden=!chooser.hidden;if(!chooser.hidden)showChoices()});
   function showChoices(){
     chooser.replaceChildren();
-    const ids=controller.shortcuts();
+    const ids=controller.shortcuts().filter(id=>{const s=controller.kit?.skills.find(x=>x.id===id);return !s||controller.kit.rank(s.n)>0});
     line(chooser,"自動施放 · 配置 "+(config.active+1));
     line(chooser,ids.length?"未勾選時只會普攻":"請先在人物技能頁設定快捷鍵");
     const list=line(chooser,"");list.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0";
@@ -831,6 +831,7 @@ export class FieldKit{
     const g=this.g,c=this.c,p=g.player,u=c.size,now=g.time;
     const fail=msg=>{if(!automatic)this.notice(msg);return false};
     if(!this.skills.some(s=>s.n===n)||g.state!=="playing"||p.dead||g.timeStopUntil>now)return false;
+    if(!this.rank(n))return fail("尚未習得此技能");
     if(this.spin){if(n===1&&!automatic){this.spin=false;this.sync();return true}return fail("先按旋風斬停轉")}
     if(this.needsBow())return fail("請先裝備弓");
     if(g.loadout.missingWeapon)return fail("請先裝備武器");
@@ -938,7 +939,7 @@ export class FieldKit{
     const close=distance(p,c.target)<2.2*u;
     for(const i of [[2,3,0,1],[1,2,0,3],[2,0,1,3],[0,1,2,3],[3,1,2,0],[3,1,0,2]][this.j]){
       const n=this.j*4+i;
-      if(!c.enabled(this.skills[i].id))continue;
+      if(!this.rank(n)||!c.enabled(this.skills[i].id))continue;
       if(([1,15,22].includes(n)&&!close)||(n===7&&!close)||(n===12&&this.left(13))||
         (this.hide>now&&n!==13)||(n===19&&this.bless>now)||([17,18].includes(n)&&g.hp>=g.stats.maxHp*.75))continue;
       if(this.cast(n,true))break;
@@ -1090,7 +1091,8 @@ function mountFieldSkills(root,controller,pageOf){
     const key=line(b,""),lvl=line(b,""+kit.rank(s.n)),shade=line(b,""),time=line(b,"");
     key.className="noah-key";lvl.className="lvl";shade.className="cd";time.className="cdt";
     b.setAttribute("aria-label",s.name);
-    b.title=s.name+" · "+description(kit.j,i+4,kit.rank(s.n))+" · "+kit.cost(s.n)+" MP";
+    b.disabled=!kit.rank(s.n);
+    b.title=b.disabled?s.name+" · 未習得":s.name+" · "+description(kit.j,i+4,kit.rank(s.n))+" · "+kit.cost(s.n)+" MP";
     return {b,key,shade,time}
   });
   const cv=document.createElement("canvas");
@@ -1223,6 +1225,7 @@ function mountFieldSkills(root,controller,pageOf){
     kit.skills.forEach((s,i)=>{
       const b=buttons[i],q=kit.casts.find(q=>q.n===s.n),left=kit.left(s.n);
       const key=Object.keys(page.bindings).find(k=>page.bindings[k]===s.id)??(!page.bindings["Digit"+(i+1)]?"Digit"+(i+1):"");
+      if(!kit.rank(s.n)){b.b.style.opacity=".45";b.time.textContent="未學";return}
       b.key.textContent=key.replace(/^Digit|^Key/,"");
       b.time.textContent=s.n===1&&kit.spin?"停":q?q.end>now?(q.end-now).toFixed(1):"":left?left.toFixed(1):"";
       b.shade.style.setProperty("--p",String(left/(cooldown[s.n]||1)));
@@ -1259,24 +1262,29 @@ export function bagRows(ch,db){
 // SP belongs to one character and configuration. Never infer points from Base Lv.
 export function jobPoints(ch){
   const earned=v=>Number.isSafeInteger(v)&&v>1?v-1:0;
-  return earned(ch.jobLevel)+earned(ch.standalonePromotion?.baseJobLevel);
+  return 1+earned(ch.jobLevel)+earned(ch.standalonePromotion?.baseJobLevel);
 }
 const maxRanks=[10,10,5,20,20,20,10,10,20,10,5,10,20,20,20,10,20,10,5,10,20,20,20,10,20,10,10,5,10,20,20,20,20,10,5,10,20,20,20,10,20,10,10,5,20,10,20,10];
 const rankKey=i=>"noah_rank_"+i;
 export function ranksFor(page,j,budget){
   const list=Array.from({length:8},(_,i)=>{
     const id=j*8+i,v=page?.levels?.[rankKey(id)];
-    return Number.isSafeInteger(v)&&v>=1&&v<=maxRanks[id]?v:1;
+    return Number.isSafeInteger(v)&&v>=1&&v<=maxRanks[id]?v:0;
   });
-  return list.reduce((a,b)=>a+b-1,0)<=budget?list:Array(8).fill(1);
+  // Old allocator serialized all eight free first ranks together.
+  if(!page?.paidRanks && list.every(Boolean)) {
+    for(let i=0;i<8;i++) list[i]--;
+  }
+  if(j===2) list[7]=Math.min(1,list[7]);
+  return list.reduce((a,b)=>a+b,0)<=budget?list:Array(8).fill(0);
 }
 export function allocate(page,j,budget,i,delta){
-  if(![1,-1].includes(delta)||!Number.isInteger(i)||i<0||i>7)return null;
+  if(!Number.isSafeInteger(budget)||budget<1||!Number.isInteger(j)||j<0||j>5||![1,-1].includes(delta)||!Number.isInteger(i)||i<0||i>7)return null;
   const ranks=ranksFor(page,j,budget),k=j*8+i;
-  if(delta===1&&ranks.reduce((a,b)=>a+b-1,0)>=budget)return null;
-  if(ranks[i]+delta<1||ranks[i]+delta>maxRanks[k])return null;
+  if(delta===1&&ranks.reduce((a,b)=>a+b,0)>=budget)return null;
+  if((k===23&&ranks[i]+delta>1)||ranks[i]+delta<0||ranks[i]+delta>maxRanks[k])return null;
   ranks[i]+=delta;
-  return {...page,levels:{...page.levels,...Object.fromEntries(ranks.map((r,l)=>[rankKey(j*8+l),r]))}};
+  return {...page,paidRanks:true,levels:{...page.levels,...Object.fromEntries(ranks.map((r,l)=>[rankKey(j*8+l),r]))}};
 }
 const costAt=(n,l)=>mana[n]+(n===0?5:n===1?2:0)*Math.floor(l/2);
 const amountAt=(n,l)=>[110,70,80,10,60,55,90,60,150,75,160,80,4,120,55,95,105,120,65,3,38,65,85,8][n]+(l-1)*[10,5,8,1,5,5,7,8,12,6,14,0,.5,10,5,7,9,10,5,.5,3,7,7,1][n];
