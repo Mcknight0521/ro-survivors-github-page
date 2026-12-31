@@ -118,3 +118,63 @@ for(const weapon of [null,{wtype:"검"},{wtype:"총"},{itemId:1701}])test("arche
  assert.equal(g.hits.length,0);assert.equal(k.mp,mp);assert.equal(g.attacks,0);
  g.loadout.weapon={itemId:1701,wtype:"활"};tick(.1);assert.ok(g.hits.length>0);assert.ok(k.mp<mp);
 });
+
+import {skillAreaRadius,projectSkillArea,paintSkillAreaOutline} from '../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js';
+const areaCases=[
+ ['swordsman',1,2.3],['archer',6,6],['mage',10,2.5],['thief',15,2],['acolyte',16,1.5],['taekwon',22,2]
+];
+for(const [job,n,mult] of areaCases)test('shared AoE geometry '+job,()=>{
+ for(const areaMult of [.25,1,4]){
+  const {g,c,k,act,tick}=host(job);
+  g.stats.areaMult=areaMult;
+  const r=mult*32*Math.sqrt(areaMult);
+  assert.equal(k.areaRadius(n),r);
+  // Keep initial target at x=42. Ground spells are centred on that target.
+  const ground=[10,16].includes(n),center=ground?42:0;
+  const original=g.enemies[0];original.def={radius:0};
+  if(!ground)original.x=Math.min(42,r*.5);
+  const enemy=x=>({...original,x,def:{radius:0},hp:500,dead:false});
+  const inside=enemy(center+r-.01),outside=enemy(center+r+.01);
+  const blocked=enemy(center+r*.7);
+  g.enemies.push(inside,outside,blocked);
+  g.walk.lineClear=(a,b,x)=>x!==blocked.x;
+  assert.equal(act(n%4),true);
+  tick(2.1);
+  assert.ok(inside.hp<500);
+  assert.equal(outside.hp,500);assert.equal(blocked.hp,500);
+  if(n!==1){
+   const e=k.effects.find(e=>n===6?e.fan:e.n===n&&e.r);
+   assert.ok(e);assert.equal(n===6?e.fan:e.r,r);
+   assert.deepEqual(e.a,{x:center,y:0});
+  }
+ }
+});
+test('spin reads new area each tick; area rank unchanged',()=>{
+ const {g,k,act,tick}=host('swordsman');
+ k.ranks[5]=20;
+ assert.equal(k.areaRadius(1),2.3*32*Math.sqrt(1.4));
+ const r=k.areaRadius(1),enemy={...g.enemies[0],x:r*1.5,def:{radius:0},hp:500};
+ g.enemies.push(enemy);act(1);tick(.1);assert.equal(enemy.hp,500);
+ const next=k.next,paid=k.paid;
+ g.stats.areaMult=4;assert.equal(k.areaRadius(1),r*2);
+ assert.equal(k.next,next);assert.equal(k.paid,paid);
+ tick(1.01);assert.ok(enemy.hp<500);
+});
+test('projected coverage scales with world radius under rotated camera and zoom, not actor size',()=>{
+ const origin={x:8,y:-5},project=p=>({x:200+2*(p.x-p.y),y:150+.5*(p.x+p.y)});
+ for(const angle of [null,0,Math.PI/2]){
+  const small=projectSkillArea(project,origin,50,angle),big=projectSkillArea(project,origin,100,angle);
+  assert.deepEqual(small.center,big.center);assert.equal(big.points.length,small.points.length);
+  for(let i=0;i<small.points.length;i++){
+   const a=small.points[i],b=big.points[i],o=small.center;
+   assert.ok(Math.abs(b.x-o.x-2*(a.x-o.x))<1e-9);
+   assert.ok(Math.abs(b.y-o.y-2*(a.y-o.y))<1e-9);
+  }
+  assert.ok(Math.abs(big.radiusX-2*small.radiusX)<1e-9);
+  const cmds=[],ctx=new Proxy({},{get(t,k){return (...args)=>cmds.push([k,...args])},set(){return true}});
+  paintSkillAreaOutline(ctx,big,'#fff',.5);
+  assert.equal(cmds[0][0],'save');assert.equal(cmds.at(-1)[0],'restore');
+  assert.equal(cmds.filter(x=>x[0]==='lineTo').length,big.points.length-1);
+ }
+ assert.equal(skillAreaRadius(17,32,1,4),0); // Self heal is not an AoE.
+});
