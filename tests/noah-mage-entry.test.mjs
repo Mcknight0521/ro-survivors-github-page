@@ -7,7 +7,7 @@ function section(a,b){const i=src.indexOf(a),j=src.indexOf(b,i);assert.ok(i>=0&&
 const entry=Function('meadow','a','localParty','noahField','solo','s','n','i','c','standalone',
  'const FI=a=>a,noah={STAGE:"prontera"};'+section('const noahMeadowField=','const stageScript=')+'return [noahMeadowField,noahTraining,noahManual]');
 const route=(id,party=null,field=false,solo=true,stage='prontera',n=false,i=false,c=false,standalone=true)=>entry(meadow,{id},party,field,solo,stage,n,i,c,standalone);
-test('Battle entry reaches the mage kit for seven skills, preserves mode boundaries',()=>{
+test('Battle entry reaches the mage kit for eight skills, preserves mode boundaries',()=>{
  for(const id of ['mage','wizard','swordsman','archer','thief','acolyte','fighter']){
   assert.deepEqual(route(id),[true,true,false]);
   assert.deepEqual(route(id,null,true),[true,false,false]);
@@ -18,7 +18,7 @@ test('Battle entry reaches the mage kit for seven skills, preserves mode boundar
  const game={loadout:{noahMeadowCatalog:meadow.kitFor({id:'mage'}),noahSP:1},weapons:[],stats:{maxHp:100,matk:100},time:0,hp:100};
  const ctrl={game,config:meadow.normalizeSkills()};
  meadow.Meadow.prototype.restoreTimers.call(ctrl,[]);
- assert.equal(ctrl.kit.skills.length,7);
+ assert.equal(ctrl.kit.skills.length,8);
 });
 test('Lv2 cannot queue the original choices for mage PvE',()=>{
  const level=Function('checkpointImportantRun','H','return ({'+section('leveledUp(e){if(this.noah','openLevelUp(){')+'}).leveledUp')(()=>{},{play(){}});
