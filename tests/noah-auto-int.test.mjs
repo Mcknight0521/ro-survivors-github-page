@@ -136,3 +136,99 @@ test('Movement readiness needs no target and cannot spend MP or bypass restricti
   k.ranks[4+n%4]=0;assert.equal(c.readyMovement(),null);
  }
 });
+
+function moving(job='mage',rank=1){
+ const f=fixture(job),{g,c,k,options}=f;
+ const n=job==='mage'?27:job==='archer'?7:2;
+ if(n===27)k.ranks[11]=rank;
+ if(n===7)g.loadout.weapon={wtype:'활'};
+ g.enemies=[];options.movement='noah_lv1_'+n;
+ return {...f,n};
+}
+test('Teleport levels, distance, MP, cooldown and ongoing cast',()=>{
+ for(let level=1;level<=5;level++){
+  const {g,c,k}=moving('mage',level),mp=k.mp,x=100+10*(level+3);
+  const pending={n:8,end:20};k.casts.push(pending);
+  assert.equal(k.cast(27,false,{x:x+.01,y:100}),false);
+  assert.equal(k.mp,mp);assert.equal(k.left(27),0);
+  assert.ok(k.cast(27,false,{x,y:100}));
+  assert.equal(g.player.x,x);assert.equal(k.mp,mp-15-5*level);assert.equal(k.left(27),15);
+  assert.equal(k.casts[0],pending);assert.ok(!c.target);
+  assert.equal(k.cast(27,false,{x:100,y:100}),false);
+ }
+ let page={};for(let i=1;i<=5;i++)page=allocate(page,2,6,11,1);
+ assert.equal(page.levels.noah_rank_51,5);assert.equal(allocate(page,2,6,11,1),null);
+});
+test('No spending on collision, out of bounds or invalid destination',()=>{
+ for(const block of [g=>g.walk.lineClear=()=>false,g=>g.walk.walkable=()=>false,
+   g=>g.walk.resolveSwept=()=>[110,100],g=>g.bounds={x0:0,x1:115,y0:0,y1:150}]){
+  const {g,k}=moving();block(g);const before=k.mp;
+  for(const x of [NaN,Infinity,100,120])assert.equal(k.cast(27,false,{x,y:100}),false);
+  assert.equal(k.mp,before);assert.equal(k.left(27),0);assert.equal(g.player.x,100);
+ }
+});
+test('Manual ground selection can be cancelled without auto-target or spending',()=>{
+ for(const job of ['mage','archer','swordsman']){
+  const {c,g,k,n,options}=moving(job);const before=k.mp;
+  c.request(options.movement);assert.equal(c.aimMove,n);
+  c.request(options.movement);assert.equal(c.aimMove,null);assert.equal(k.mp,before);
+  assert.ok(k.cast(n,false,{x:125,y:100}));assert.equal(g.player.x,125);
+  assert.ok(!c.target);assert.equal(k.mp,before-k.cost(n));
+ }
+});
+test('Opt-in red escape without enemies avoids a second warning and respects cooldown',()=>{
+ for(const job of ['mage','archer','swordsman']){
+  const {g,c,k,n,options}=moving(job);options.moveRed=true;
+  c.trackWarning((x,y)=>Math.hypot(x-100,y-100)<12,()=>true);
+  c.trackWarning(x=>x>110,()=>true);
+  const before=k.mp;c.prepare();
+  assert.ok(g.player.x<=110&&Math.hypot(g.player.x-100,g.player.y-100)>=12);
+  assert.equal(k.mp,before-k.cost(n));assert.ok(k.left(n)>0);assert.ok(!c.target);
+  assert.ok(!g.movePath);assert.equal(c.readyMovement(),null);
+ }
+});
+test('Unsafe, manual, unselected and disabled movement never consume MP',()=>{
+ for(const state of ['blocked','manual','unselected','off','overlap','dungeon','cooldown','unlearned']){
+  const {g,c,k,options}=moving();options.moveRed=state!=='off';
+  if(state==='manual'){c.manualWalk();g.moveTo(150,150)}
+  if(state==='blocked')g.walk.lineClear=()=>false;
+  if(state==='unselected')options.movement=null;
+  if(state==='dungeon')g.noahManual=true;
+  if(state==='cooldown')k.ready.set(27,10);
+  if(state==='unlearned')k.ranks[11]=0;
+  c.trackWarning((x,y)=>state==='overlap'||Math.hypot(x-100,y-100)<9,()=>true);
+  const before=k.mp;c.prepare();assert.equal(k.mp,before,state);assert.equal(g.player.x,100);
+  if(state==='off'||state==='cooldown')assert.ok(g.movePath?.length);
+ }
+});
+test('Near-mob escape opt-in follows evade setting and page persistence',()=>{
+ for(const enabled of [false,true]){
+  const {g,c,k,mob,options}=moving();g.enemies=[mob];
+  options.moveNear=true;options.evade=enabled;
+  const saved=noahOnlyConfig(JSON.parse(JSON.stringify(c.config)),kitFor({id:'mage'}));
+  assert.equal(saved.pages[0].automation.moveNear,true);assert.equal(saved.pages[1].automation.moveNear,false);
+  c.prepare();assert.equal(k.left(27)>0,enabled);
+  if(enabled)assert.ok(g.player.x<100);
+ }
+});
+
+test('Digit8 arms teleport and a canvas pointer picks the ground once',()=>{
+ const src=readFileSync(new URL('../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js',import.meta.url),'utf8');
+ const start=src.indexOf('const keys=e=>',src.indexOf('export function mountCombat'));
+ const end=src.indexOf('window.addEventListener("keydown",keys',start);
+ assert.ok(start>0&&end>start);
+ const {g,c,k}=moving();class Canvas{getBoundingClientRect(){return {left:10,top:20,width:400,height:300}}}
+ g.app={screen:{width:400,height:300}};g.world3d={pickGround:(x,y)=>({x,y})};
+ const [key,mouse]=Function('game','controller','page','controls','HTMLCanvasElement',src.slice(start,end)+'return [keys,mouse]')(g,c,c.config.pages[0],{},Canvas);
+ const ev={target:new Canvas(),preventDefault(){},stopImmediatePropagation(){}};
+ key({...ev,code:'Digit8'});assert.equal(c.aimMove,27);c.prepare();
+ mouse({...ev,button:0,clientX:145,clientY:120});
+ assert.equal(c.aimMove,null);assert.equal(g.player.x,135);assert.equal(g.player.y,100);assert.equal(k.left(27),15);
+});
+test('Hold the movement cooldown for the chosen trigger without suppressing manual play',()=>{
+ const {c,k,g,options,mob}=moving('swordsman');
+ options.moveRed=true;c.config.pages[0].autoSkills=[options.movement];mob.x=135;g.enemies=[mob];c.target=mob;
+ const calls=[];k.cast=(n,auto)=>calls.push([n,auto]);g.time++;c.prepare();assert.deepEqual(calls,[]);
+ c.request(options.movement);assert.deepEqual(calls,[[2,undefined]]);
+ options.moveRed=false;g.time++;c.prepare();assert.deepEqual(calls.at(-1),[2,true]);
+});
