@@ -1,0 +1,31 @@
+name: Noah AoE isolated QA
+on:
+  push:
+    branches: [noah-aoe-geometry]
+permissions:
+  contents: read
+jobs:
+  whirlwind:
+    if: github.ref == 'refs/heads/noah-aoe-geometry'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/noah-*.test.mjs
+      - run: npm run check:light
+      - run: node scripts/stage-pages.mjs "$RUNNER_TEMP/noah-pages"
+      - name: Test native game and compare page
+        run: timeout 155 node tests/noah-area-live-browser.mjs
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aoe-evidence
+          path: qa-meadow-evidence/
