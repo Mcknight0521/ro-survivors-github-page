@@ -325,19 +325,34 @@ export class Meadow {
       this.holdPositionUntil=this.nextScan;
       return true;
     }
-    g.moveTo(best.x,best.y);this.kitePath=g.movePath;this.approach=null;
-    return !!g.movePath?.length;
+    this.pursue(best.x,best.y);this.kitePath=g.movePath;this.approach=null;
+    if(!g.movePath?.length)this.holdPositionUntil=this.nextScan;
+    return true;
+  }
+  // Check the immediate walking segment, including paths just issued this frame.
+  guardAutoPath(){
+    const g=this.game,p=g.player,next=g.movePath?.[0];
+    if(!next||!this.warnings.size)return false;
+    const steps=Math.max(1,Math.ceil(distance(p,next)/Math.max(1,this.size/4)));
+    for(let i=1;i<=steps;i++){
+      const x=p.x+(next.x-p.x)*i/steps,y=p.y+(next.y-p.y)*i/steps;
+      for(const w of this.warnings)if(w.inside(x,y)){
+        g.movePath=this.approach=this.kitePath=this.escape=null;
+        return true;
+      }
+    }
+    return false;
+  }
+  pursue(x,y){
+    this.game.moveTo(x,y);
+    this.guardAutoPath();
   }
   avoidRed(){
     const g=this.game,p=g.player;
     for(const w of this.warnings)if(!w.active())this.warnings.delete(w);
     if(!this.auto||g.noahManual||p.dead||g.state!=="playing"||!this.warnings.size)return false;
     const danger=(x,y)=>{for(const w of this.warnings)if(w.inside(x,y))return true;return false};
-    if(!danger(p.x,p.y)){
-      const next=g.movePath?.[0];
-      if(!next||!danger(next.x,next.y))return false;
-      g.movePath=null;this.approach=null;return true;
-    }
+    if(!danger(p.x,p.y))return this.guardAutoPath();
     if(g.time<this.nextDodge&&g.movePath?.length&&this.escape===g.movePath)return true;
     if(g.time<this.retryDodge)return true;
     this.retryDodge=g.time+.08;
@@ -354,6 +369,7 @@ export class Meadow {
   }
   prepare(){
     if(this.game.noahManual)this.auto=false;
+    if(this.game.state!=="playing"||this.game.player.dead)return;
     this.followMelee();
     if(!alive(this.target)){this.target=null;this.repeatBasic=false;}
     if(this.auto&&!this.target)this.target=this.candidates().filter(e=>this.game.inView(e.x,e.y))[0]??null;
@@ -369,14 +385,14 @@ export class Meadow {
       if(!this.auto||!this.target||this.basicClear(this.target)){
         if(this.approach){g.movePath=null;this.approach=null}
       }else if(!g.movePath&&(g.time||0)>=(this.retryWalk??0)){
-        g.moveTo(this.target.x,this.target.y);this.approach=g.movePath;this.retryWalk=g.time+.2;
+        this.pursue(this.target.x,this.target.y);this.approach=g.movePath;this.retryWalk=g.time+.2;
       }
       return;
     }
     if(this.auto&&this.target&&!this.game.movePath){
       const basic=this.game.weapons.find(w=>w.id===this.game.basicAttack);
       const reach=basic?.reach?.(this.game)??basic?.cfg?.range;
-      if(Number.isFinite(reach)&&distance(this.target,this.game.player)>=reach)this.game.moveTo(this.target.x,this.target.y);
+      if(Number.isFinite(reach)&&distance(this.target,this.game.player)>=reach)this.pursue(this.target.x,this.target.y);
     }
   }
   // Invoked ONLY when native cooldown is ready and no existing cast is running.
