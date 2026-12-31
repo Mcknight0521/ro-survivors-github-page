@@ -194,3 +194,13 @@ test('projected coverage scales with world radius under rotated camera and zoom,
  }
  assert.equal(skillAreaRadius(17,32,1,4),0); // Self heal is not an AoE.
 });
+
+test("shield visual reactions only on real guard damage or ward absorption; combat numbers unchanged",()=>{
+ const m=host("mage");m.act(3);const mp=m.k.mp,hp=m.g.hp;
+ m.g.hurtPlayer(10);assert.equal(m.g.hp,hp-2);assert.equal(m.k.mp,mp-8);
+ assert.equal(m.k.effects.filter(e=>e.react&&e.n===11).length,1);
+ m.k.mp=0;m.g.hurtPlayer(10);assert.equal(m.k.effects.filter(e=>e.react&&e.n===11).length,1);
+ const s=host("swordsman");s.act(3);const before=s.g.hp; s.g.hurtPlayer(5);
+ assert.equal(s.g.hp,before-5);assert.equal(s.k.effects.filter(e=>e.react&&e.n===3).length,1);
+ s.tick(3.01);s.g.hurtPlayer(5);assert.equal(s.k.effects.filter(e=>e.react&&e.n===3).length,1);
+});
