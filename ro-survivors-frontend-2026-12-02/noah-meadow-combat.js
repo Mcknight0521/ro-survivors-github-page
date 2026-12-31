@@ -301,6 +301,7 @@ export class Meadow {
     this.followMelee();
     if(!alive(this.target)){this.target=null;this.repeatBasic=false;}
     if(this.auto&&!this.target)this.target=this.candidates().filter(e=>this.game.inView(e.x,e.y))[0]??null;
+    if(this.kit)for(const boss of this.game.bosses??[])if(!boss.dead&&boss.hp!==boss.noahLastHp&&boss.def?.boss==="mvp")this.kit.chargeMvp(boss);
     this.dodging=this.avoidRed();this.kit?.tick();if(this.dodging)return;
     if(this.rangedBasic()){
       const g=this.game;
@@ -734,7 +735,17 @@ export class FieldKit{
   chargeKill(enemy){
     if(!enemy||enemy.trap||enemy.def?.flee||this.g.player.dead||this.paidKills.has(enemy))return;
     this.paidKills.add(enemy);
-    const points=enemy.def?.boss?10:enemy.elite?3:1;
+    this.addFlaskPoints(enemy.def?.boss?10:enemy.elite?3:1);
+  }
+  chargeMvp(enemy,before=enemy.noahLastHp??enemy.hp){
+    if(enemy.def?.boss!=="mvp"||enemy.trap||!(enemy.maxHp>0)||!Number.isFinite(enemy.hp))return;
+    const steps=hp=>clamp(Math.floor((enemy.maxHp-hp)*10/enemy.maxHp+1e-9),0,9);
+    const previous=Math.max(steps(before),enemy.noahPaidSteps||0);
+    const current=Math.max(previous,steps(enemy.hp));
+    enemy.noahPaidSteps=current;enemy.noahLastHp=enemy.hp;
+    if(current>previous&&!this.g.player.dead)this.addFlaskPoints(2*(current-previous));
+  }
+  addFlaskPoints(points){
     if(this.flasks.hp===30&&this.flasks.mp===30)return;
     for(const k of ["hp","mp"])this.flasks[k]=Math.min(30,this.flasks[k]+points);
     this.onFlasks?.({...this.flasks},false);
@@ -1070,7 +1081,31 @@ function mountFieldSkills(root,controller,pageOf){
   const kit=controller.kit,g=controller.game;
   if(!kit)return ()=>{};
   const potRow=line(root,"");potRow.className="noah-actions";
-  const pots=["hp","mp"].map(kind=>{const b=combatButton(potRow,"",()=>kit.drink(kind));b.style.color=kind==="hp"?"#9b3035":"#2457a3";b.title="回復上限 30% · 擊殺充能 · 10 點一次";return [kind,b]});
+  const pots=["hp","mp"].map(kind=>{
+    const hp=kind==="hp",name=hp?"紅水":"藍水",b=combatButton(potRow,"",()=>kit.drink(kind));
+    b.dataset.flask=kind;b.style.cssText="display:flex;align-items:center;gap:5px;min-height:42px;min-width:104px;padding:2px 7px;text-align:left;color:"+(hp?"#992e36":"#194789");
+    const vial=document.createElement("span"),dim=new Image(),lit=new Image();
+    vial.style.cssText="position:relative;display:inline-block;width:34px;height:34px;border-radius:50%;background:#23334d;box-shadow:inset 0 0 0 2px #71829a";
+    for(const img of [dim,lit]){
+      img.src=new URL("./assets/items/"+(hp?501:505)+".png",import.meta.url).href;
+      img.alt="";img.draggable=false;img.style.cssText="position:absolute;inset:3px;width:28px;height:28px;image-rendering:pixelated;pointer-events:none";vial.append(img);
+    }
+    dim.style.filter="grayscale(1) brightness(.68)";
+    lit.style.filter="brightness(1.26)";const ring=document.createElement("span");
+    ring.style.cssText="position:absolute;inset:0;border:2px solid white;border-radius:50%;pointer-events:none";vial.append(ring);
+    const caption=document.createElement("span"),label=document.createElement("b"),counter=document.createElement("small");
+    counter.style.cssText="display:block;font-size:11px";caption.append(label,counter);b.append(vial,caption);
+    let last=-1;
+    return n=>{
+      if(n===last)return;
+      const count=Math.floor(n/10),progress=n===30?10:n%10;
+      const mask="conic-gradient(#000 "+progress*10+"%,transparent 0)";
+      for(const el of [lit,ring]){el.style.webkitMaskImage=mask;el.style.maskImage=mask}
+      if(last>=0&&count>Math.floor(last/10))vial.animate?.([{filter:"brightness(2.4)"},{filter:"brightness(1)"}],{duration:430});
+      last=n;label.textContent=name+" ×"+count;counter.textContent=n===30?"已充滿":progress+" / 10";
+      b.title="回復上限 30% · 10 點一次 · 擊殺及 MVP 血線充能";b.setAttribute("aria-label",name+" 剩 "+count+" 次，"+counter.textContent);
+    };
+  });
   const meter=line(root,""),row=line(root,"");meter.className="noah-note";row.className="noah-slots";
   const track=document.createElement("div");track.className="bar";track.id="noah-mp";
   const fill=line(track,""),mp=document.createElement("span");track.append(mp);
@@ -1261,7 +1296,7 @@ function mountFieldSkills(root,controller,pageOf){
     const now=g.time,page=pageOf();
     const buffs=[["防禦",kit.guard],["魔力衣",kit.ward],["祝禱",kit.bless],["疾拳",kit.rush],["潛行",kit.hide]].filter(([,end])=>end>now).map(([s,end])=>s+Math.ceil(end-now));
     fill.style.width=100*kit.mp/kit.max+"%";
-    for(const [kind,b] of pots){const n=kit.flasks[kind];b.textContent=(kind==="hp"?"紅水":"藍水")+" ×"+Math.floor(n/10)+(n<30?" · "+n%10+"/10":"");b.style.opacity=n<10?".6":"1"}
+    pots[0](kit.flasks.hp);pots[1](kit.flasks.mp);
     mp.textContent="MP "+Math.floor(kit.mp)+" / "+kit.max;
     meter.textContent=kit.needsBow()?"請先裝備弓":buffs.join(" ")+" "+(kit.until>now?kit.message:"");
     meter.hidden=!meter.textContent.trim();

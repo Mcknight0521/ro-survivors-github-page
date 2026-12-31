@@ -194,3 +194,18 @@ test('projected coverage scales with world radius under rotated camera and zoom,
  }
  assert.equal(skillAreaRadius(17,32,1,4),0); // Self heal is not an AoE.
 });
+
+test('MVP flasks count each threshold once, even after healing and resume',()=>{
+ const {k}=host('mage');k.loadFlasks({hp:0,mp:15});const boss={hp:100,maxHp:100,def:{boss:"mvp"}};
+ k.chargeMvp(boss);boss.hp=91;k.chargeMvp(boss);assert.equal(k.flasks.hp,0);
+ boss.hp=90;k.chargeMvp(boss);assert.equal(k.flasks.hp,2);
+ boss.hp=50;k.chargeMvp(boss);assert.deepEqual(k.flasks,{hp:10,mp:25});
+ boss.hp=100;k.chargeMvp(boss);const copy={...boss,hp:50};k.chargeMvp(copy,100);assert.equal(k.flasks.hp,10);
+ copy.hp=0;k.chargeMvp(copy,50);assert.deepEqual(k.flasks,{hp:18,mp:30});
+ k.chargeKill(copy);k.chargeKill(copy);assert.equal(k.flasks.hp,28);
+});
+test('full, dead, trap, mini and midfight join cannot bank past thresholds',()=>{
+ const {k,g}=host('mage');const b={hp:60,maxHp:100,def:{boss:"mvp"}};k.chargeMvp(b,100);
+ k.loadFlasks({hp:0,mp:0});k.chargeMvp(b,100);k.chargeMvp({...b,hp:1,trap:true},60);k.chargeMvp({...b,hp:1,def:{boss:"mini"}},60);
+ k.chargeMvp({hp:10,maxHp:100,def:b.def});g.player.dead=true;b.hp=30;k.chargeMvp(b);assert.equal(k.flasks.mp,0);
+});
