@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Meadow,FieldKit,normalizeSkills,autoOptions,kitFor,panelStats,allocate,noahOnlyConfig,manaStats} from '../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js';
-function fixture(){
- const skills=kitFor({id:'mage'}),config=normalizeSkills();
+function fixture(job="mage"){
+ const skills=kitFor({id:job}),config=normalizeSkills();
  const options=config.pages[0].automation;
  const mob={x:115,y:100,hp:100,def:{damage:3,radius:4}};
  const stats=()=>({int:20,maxHp:100,matk:20,castHaste:0,speedMult:1,damageReduction:0});
@@ -109,4 +109,30 @@ test('Melee pursuit checks the first segment but leaves a safe detour alone',()=
  c.trackWarning((x,y)=>x>=130&&x<=150&&y<110,()=>true);
  c.prepare();assert.ok(!g.movePath);
  g.moveTo(100,140);const path=g.movePath;c.prepare();assert.equal(g.movePath,path);
+});
+
+test('Movement preference is scoped to page and class, apart from attacks',()=>{
+ const {c,options}=fixture('swordsman');
+ options.movement='noah_lv1_2';
+ const saved=JSON.parse(JSON.stringify(c.config));
+ const pages=noahOnlyConfig(saved,kitFor({id:'swordsman'})).pages;
+ assert.equal(pages[0].automation.movement,options.movement);
+ assert.equal(pages[1].automation.movement,null);
+ assert.deepEqual(pages[0].autoSkills,[]);
+ assert.equal(noahOnlyConfig(saved,kitFor({id:'mage'})).pages[0].automation.movement,null);
+ assert.equal(autoOptions({movement:'noah_lv1_0'}).movement,null);
+});
+test('Movement readiness needs no target and cannot spend MP or bypass restrictions',()=>{
+ for(const [job,n] of [['swordsman',2],['archer',7]]){
+  const {g,c,k,options}=fixture(job);g.enemies=[];g.loadout.weapon={wtype:'활'};
+  options.movement='noah_lv1_'+n;
+  const before=k.mp;assert.equal(c.readyMovement()?.n,n);assert.equal(k.mp,before);
+  assert.ok(!c.target);assert.equal(k.left(n),0);
+  for(const [obj,key] of [[c,'manualMove'],[g,'noahManual'],[g.player,'dead'],[k,'spin'],[g.loadout,'missingWeapon']]){
+    obj[key]=true;assert.equal(c.readyMovement(),null);obj[key]=false;
+  }
+  k.mp=0;assert.equal(c.readyMovement(),null);k.mp=before;
+  k.ready.set(n,g.time+1);assert.equal(c.readyMovement(),null);g.time+=2;
+  k.ranks[4+n%4]=0;assert.equal(c.readyMovement(),null);
+ }
 });
