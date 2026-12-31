@@ -1,0 +1,32 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>諾亞｜技能特效演武場</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#131c24;color:#eceddc;font:15px system-ui,sans-serif}main{max-width:1160px;margin:auto;padding:20px}h1{font-size:24px;margin:0 0 12px;font-weight:650}header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}button,select{background:#293842;color:inherit;border:1px solid #60777a;border-radius:5px;padding:9px;font:inherit}section{margin:16px 0 28px}h2{font-size:16px;color:#cccfb6;margin:0 0 9px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}article{background:#233332;border:1px solid #485c57;overflow:hidden;border-radius:8px}canvas{display:block;width:100%;height:auto}h3{padding:7px 12px;margin:0;background:#182725;font-size:14px}label{font-size:14px}p{color:#adb9b1;font-size:13px}
+</style><main><header><h1>技能特效演武場</h1><div><label>面積倍率 <select id="mult"><option value=".25">25%</option><option value="1" selected>100%</option><option value="4">400%</option></select></label> <button id="pause">暫停</button></div></header><p>24 招技能循環演出，地面線表示實際投影幾何；加倍倍率只用於展示，不是遊戲數值設定。</p><div id="grid"></div></main>
+<script type="module">
+import {SKILL_FX_NAMES,paintSkillEffect,paintSkillChannel,paintSkillStatus,paintSkillCast} from './noah-skill-vfx.js';
+import {projectSkillArea,paintSkillAreaOutline} from './noah-meadow-combat.js';
+import {effect} from './noah-pixelfx.js';
+const names=["劍士","弓箭手","法師","盜賊","牧師","格鬥家"],areas={1:2.3,6:6,10:2.5,15:2,16:1.5,22:2},status={3:3,11:4,12:5,19:20,23:5},cards=[];
+const grid=document.querySelector("#grid");
+for(let j=0;j<6;j++){const sec=document.createElement("section");sec.innerHTML='<h2>'+names[j]+'</h2><div class="cards"></div>';grid.append(sec);
+ for(let n=j*4;n<j*4+4;n++){const card=document.createElement("article"),cv=document.createElement("canvas");cv.width=280;cv.height=172;const h=document.createElement("h3");h.textContent=SKILL_FX_NAMES[n];card.append(cv,h);sec.querySelector(".cards").append(card);cards.push({n,cv,c:cv.getContext("2d")})}}
+const pixelCache=new Map(),pixelSequences=new Map();
+function pixel(c,id,p,f,sc,flip=false,dye="",alpha=1){if(f<0||f>=1||sc<=0)return;const i=Math.floor(f*20),key=id+":"+i;let bitmap=pixelCache.get(key);let seq=pixelSequences.get(id);if(!seq){seq=effect(id);pixelSequences.set(id,seq)}if(!bitmap){bitmap=document.createElement("canvas");bitmap.width=seq.w;bitmap.height=seq.h;bitmap.getContext("2d").putImageData(new ImageData(seq.render(seq.duration*(i+.35)/20),seq.w,seq.h),0,0);pixelCache.set(key,bitmap)}c.save();c.imageSmoothingEnabled=false;c.globalAlpha=alpha;c.translate(p.x,p.y);c.scale(flip?-sc:sc,sc);c.drawImage(bitmap,-seq.x,-seq.y);c.restore()}
+let paused=false,t=0,last=performance.now();document.querySelector("#pause").onclick=e=>{paused=!paused;e.target.textContent=paused?"繼續":"暫停"};
+const mult=document.querySelector("#mult");
+function character(c,p,enemy=false){c.fillStyle="#18242380";c.beginPath();c.ellipse(p.x,p.y+9,13,5,0,0,Math.PI*2);c.fill();c.fillStyle=enemy?"#825668":"#929d9b";c.fillRect(p.x-8,p.y-18,16,23);c.fillStyle=enemy?"#b28794":"#c5bdab";c.fillRect(p.x-6,p.y-26,12,10);c.fillStyle="#2a3d3d";c.fillRect(p.x-6,p.y+2,5,9);c.fillRect(p.x+1,p.y+2,5,9)}
+function render(now){const dt=Math.min(.08,(now-last)/1000);last=now;if(!paused)t+=dt;for(const {n,c,cv} of cards){c.clearRect(0,0,cv.width,cv.height);c.fillStyle="#263937";c.fillRect(0,0,cv.width,cv.height);
+ for(let x=-100;x<400;x+=36){c.strokeStyle="#3c50473d";c.beginPath();c.moveTo(x,0);c.lineTo(x+155,172);c.stroke();c.beginPath();c.moveTo(x+155,0);c.lineTo(x,172);c.stroke()}
+ const loop=n===1?2.5:n in status?2.8:1.55,elapsed=t%loop,k=Math.min(.999,elapsed/.56),size=24;
+ const own=(n===1||n===15||n===22||n in status||n===17||n===18),origin={x:own?140:70,y:109},target={x:own?180:190,y:109},gt={x:origin.x,y:origin.y+9},et={x:target.x,y:target.y+9};
+ const project=p=>({x:p.x,y:gt.y+(p.y-gt.y)*.49});const shape=areas[n]?projectSkillArea(project,n===10||n===16?et:gt,size*areas[n]*Math.sqrt(+mult.value),n===6?0:null):null;
+ character(c,origin);if(!own||n===1||n===15||n===22)character(c,target,true);
+ const opts={a:origin,b:target,player:origin,scale:size,phase:k,shape,pixel:(...a)=>pixel(c,...a),fanEnds:n===6?Array.from({length:5},(_,i)=>project({x:gt.x+size*6*Math.sqrt(+mult.value)*Math.cos((i-2)*Math.PI/12),y:gt.y+size*6*Math.sqrt(+mult.value)*Math.sin((i-2)*Math.PI/12)})):[]};
+ if(n===1){paintSkillAreaOutline(c,shape,"#a4d8f5",.5);paintSkillChannel(c,shape,t,{start:0,interval:.7})}
+ else if(n in status){paintSkillStatus(c,n,origin,size,t,{pulse:n===3||n===11?Math.max(0,1-Math.abs(elapsed-1.2)*5):0});if(elapsed<.56)paintSkillEffect(c,{n,r:size,start:0},opts)}
+ else if(elapsed<.56){if(shape)paintSkillAreaOutline(c,shape,"#c6eac6",.55*(1-k));paintSkillEffect(c,{n,r:n===6?0:areas[n]||([17,18].includes(n)?1:0),fan:n===6?1:0,start:0},opts);
+ if([2,7,21].includes(n))paintSkillEffect(c,{n,travel:true,start:0},opts)}
+ else if([8,9,10,16,17,18].includes(n)&&elapsed>.92){paintSkillCast(c,n,origin,size,(elapsed-.92)/.63,t)}
+ }requestAnimationFrame(render)}
+requestAnimationFrame(render);
+</script></html>
