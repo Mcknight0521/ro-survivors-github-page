@@ -161,7 +161,7 @@ export class Meadow {
   timers(){return (this.kit?.save()??[]).concat(this.game.weapons.filter(w=>this.controlled.has(w.id)||w.id===this.game.basicAttack).map(w=>({id:w.id,timer:Math.max(0,w.timer||0),cdTotal:w.cdTotal||0})));}
   restoreTimers(saved){
     const skills=this.game.loadout.noahMeadowCatalog?.filter(s=>s.fieldAction)??[];
-    if((skills.length===4||skills.length===7&&skills[0].n===8)&&!this.kit){this.kit=new FieldKit(this,skills);this.kit.restore(Array.isArray(saved)?saved:[])}
+    if(skills.length>0&&!this.kit){this.kit=new FieldKit(this,skills);this.kit.restore(Array.isArray(saved)?saved:[])}
     for(const row of Array.isArray(saved)?saved:[]){const w=this.game.weapons.find(w=>w.id===row.id);if(w&&Number.isFinite(row.timer)&&row.timer>=0){w.timer=row.timer;if(Number.isFinite(row.cdTotal))w.cdTotal=row.cdTotal;}}}
   checkpoint(){
     this.respawn();
@@ -947,6 +947,7 @@ export class FieldKit{
     if(!c.auto||c.dodging||this.spin||!alive(c.target)||this.needsBow())return;
     const close=distance(p,c.target)<2.2*u;
     for(const i of [[2,3,0,1],[1,2,0,3],[2,4,6,0,1,5,3],[0,1,2,3],[3,1,2,0],[3,1,0,2]][this.j]){
+      if(!this.skills[i])continue;
       const n=this.skills[i].n;
       if(!this.rank(n)||!c.enabled(this.skills[i].id))continue;
       if(([1,15,22].includes(n)&&!close)||(n===7&&!close)||(n===12&&this.left(13))||
