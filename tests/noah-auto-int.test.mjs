@@ -74,3 +74,39 @@ test('Auto options do not consume charges when disabled, dead, paused or empty',
  g.state='playing';g.player.dead=true;k.autoDrink();assert.equal(k.flasks.hp,30);
  g.player.dead=false;k.flasks.hp=9;k.autoDrink();assert.equal(g.hp,10);
 });
+
+test('New and existing pursuit segments stop before crossing a warning, then resume',()=>{
+ for(const existing of [false,true]){
+  const {c,g,mob}=fixture();mob.x=250;
+  if(existing)g.moveTo(250,100);
+  let active=true;c.trackWarning(x=>x>=130&&x<=150,()=>active);
+  c.prepare();assert.ok(!g.movePath);
+  active=false;g.time++;c.prepare();assert.equal(g.movePath[0].x,250);
+ }
+});
+test('Manual movement through warnings wins, even with a fresh red zone',()=>{
+ const {c,g}=fixture();c.manualWalk();g.moveTo(200,100);const path=g.movePath;
+ c.trackWarning(x=>x<160,()=>true);c.prepare();assert.equal(g.movePath,path);
+ g.movePath=null;g.time++;c.prepare();assert.ok(g.movePath[0].x>=160);
+});
+test('Blocked retreat must not fall through to pursuit',()=>{
+ const {c,g,mob}=fixture();mob.x=250;
+ g.enemies.push({...mob,x:110});
+ const attempts=[];g.moveTo=(x,y)=>{attempts.push(x);g.movePath=null};
+ c.prepare();assert.equal(attempts.length,1);assert.ok(attempts[0]<100);
+});
+test('No automatic pursuit during pause or death',()=>{
+ for(const dead of [false,true]){
+  const {c,g,mob}=fixture();mob.x=250;
+  if(dead)g.player.dead=true;else g.state='pause';
+  c.prepare();assert.ok(!g.movePath);
+ }
+});
+
+test('Melee pursuit checks the first segment but leaves a safe detour alone',()=>{
+ const {c,g,mob}=fixture();mob.x=250;g.basicAttack='atk_sword';c.kit.j=0;
+ g.weapons=[{id:g.basicAttack,cfg:{range:25}}];
+ c.trackWarning((x,y)=>x>=130&&x<=150&&y<110,()=>true);
+ c.prepare();assert.ok(!g.movePath);
+ g.moveTo(100,140);const path=g.movePath;c.prepare();assert.equal(g.movePath,path);
+});
