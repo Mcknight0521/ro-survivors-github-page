@@ -1,7 +1,7 @@
 /* The roster keeps the splash behind its transparent menu. Phone portrait
    crops the same artwork separately to align the horizon with the sprites. */
 :root {
-  --entry-field: url("./assets/stages/prontera.jpg") 55% center / cover no-repeat;
+  --entry-field: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201440%20900%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23102541%22%2F%3E%3Cstop%20offset%3D%22.44%22%20stop-color%3D%22%2359839a%22%2F%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%23ffc185%22%2F%3E%3Cstop%20offset%3D%22.66%22%20stop-color%3D%22%236298a1%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2310253c%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23s)%22%20d%3D%22M0%200H1440V900H0Z%22%2F%3E%3Ccircle%20fill%3D%22%23ffedbd%22%20cx%3D%22690%22%20cy%3D%22522%22%20r%3D%2243%22%2F%3E%3Cpath%20fill%3D%22%23446078%22%20d%3D%22M0%20350l170%2094%2065-16%20205%20110%2070-18%20145%2074H0M1440%20280l-240%20147-93-30-330%20197h663%22%2F%3E%3Cpath%20fill%3D%22%2318374b%22%20d%3D%22M0%20430l120%2068%2052-31%2090%2067%2048%202%2012-120h34l15%20133%2077%2020%2086%2050H0M310%20416l29-30%2029%2030zm870%20100h38V390l20-40%2020%2040v100h50V340l23-50%2023%2050v120l86-70v260H920z%22%2F%3E%3Cpath%20stroke%3D%22%23ffe39d%22%20stroke-width%3D%229%22%20d%3D%22M332%20430h15m888-25h8m80-50h12%22%2F%3E%3Cpath%20stroke%3D%22%23ffd79c%22%20stroke-width%3D%223%22%20opacity%3D%22.66%22%20d%3D%22M644%20606h93m-72%2010h58m-94%2013h76m-50%2014h100m-81%2020h47m-112%2016h86m-43%2024h109%22%2F%3E%3Cpath%20fill%3D%22%230e2538%22%20d%3D%22M0%20645l262%20100%20178%206%20180%20149H0M1440%20600l-170%20129-120%2017-240%20154h530%22%2F%3E%3C%2Fsvg%3E") 50% center / cover no-repeat;
 }
 
 #splash .sp-bg {
@@ -20,7 +20,7 @@
   background: linear-gradient(transparent 56%, rgb(19 38 33 / 20%) 76%, rgb(19 38 33 / 48%));
 }
 
-/* Keep the existing logo and native RO windows. The second row gives the
+/* The second row gives the
    latest release its own reading space without covering the play controls. */
 #splash:has(#sp-today:not([hidden])):not(.menu, .sp-updating, .sp-checking) {
   grid-template-rows: auto auto;
@@ -246,3 +246,22 @@
   background: linear-gradient(45deg, transparent 45%, #839dcf 46% 54%, transparent 55%) center / 16px 16px no-repeat,
               linear-gradient(-45deg, transparent 45%, #839dcf 46% 54%, transparent 55%) center / 16px 16px no-repeat;
 }
+
+/* Dawn over the harbor. Preserve the host's loading, menu and account states. */
+#splash .sp-bg {background:var(--entry-field)!important}
+#splash :is(#sp-parade,#sp-parade-fly){display:none}
+#splash .sp-logo-name {animation:none;gap:6px}
+#splash .sp-logo-name :is(span,b) {
+  background:none;clip-path:none;filter:none;-webkit-text-fill-color:currentColor;
+  font-family:"Songti TC","Noto Serif TC",serif;color:#ffedbf;
+  text-shadow:0 3px 12px #10253c;letter-spacing:.18em;text-indent:.18em;
+  padding:0;line-height:1.2;white-space:nowrap
+}
+#splash .sp-logo-name span {font-size:clamp(38px,min(9vw,13vh),114px)}
+#splash .sp-logo-name b {font-size:clamp(17px,min(3vw,5vh),38px);color:white}
+#splash .sp-logo small {font:600 11px Georgia,serif;letter-spacing:2px;color:#ffedbf;background:#112d42dd;border-radius:2px}
+#splash :is(.sp-card,#sp-today) {border:1px solid #ead098;border-radius:14px;background:#f9f5ea;box-shadow:0 16px 42px #08192566;overflow:hidden}
+#splash :is(.sp-card,#sp-today)>.ro-title {background:#17374a;color:#fff2cd;text-shadow:none}
+#splash .sp-card .sp-tabs button.active {background:#215569;color:white;text-shadow:none}
+#splash .sp-foot {background:#0e2538d9;color:white}
+#splash .sp-foot :is(p,a,span) {color:#fff5da}
