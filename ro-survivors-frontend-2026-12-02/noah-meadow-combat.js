@@ -1142,7 +1142,7 @@ function mountFieldSkills(root,controller,pageOf){
     if(kit.spin){
       const worldRadius=kit.areaRadius(1),shape=projectSkillArea(groundProject,g.player,worldRadius);
       const radius=shape.radiusX;
-      paintSkillAreaOutline(ctx,shape,whirlwindMode==="official"?"#ffce76":"#a5e8ff",.48);
+      paintSkillAreaOutline(ctx,shape,whirlwindMode==="official"?"#ffce76":"#ffe0a8",whirlwindMode==="official"?.48:.19);
       if(whirlwindMode==="official"&&radius>0){
         if(!whirlwind?.draw(ctx,player,radius,now,kit.spinStart,kit.spinVisualInterval,"official"))
           bladeTrail(ctx,player,radius,now-kit.spinStart);

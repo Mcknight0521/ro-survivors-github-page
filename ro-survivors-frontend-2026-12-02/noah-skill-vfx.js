@@ -98,9 +98,42 @@ export function paintSkillCast(c,n,p,s,progress,now,tint){const t=themes[n];if(!
 export function paintSkillChannel(c,shape,now,{style="original",start=0,interval=1}={}){
  const a=footprint(shape);if(!a)return;const {p,r,flat}=a,t=themes[1];c.save();c.globalCompositeOperation="source-over";const angle=(now-start)*TAU/Math.max(.12,interval); 
  // Full blades ride the world-projected footprint; the old official atlas remains selectable.
- if(style==="original"){band(c,p,r,flat,angle,2.75,.48,t,.92);band(c,p,r*.88,flat,angle+Math.PI,2.5,.35,t,.76);
-  for(let i=0;i<3;i++)band(c,p,r*(.74+i*.075),flat,angle-i*.48,.94,.13,t,.33);
-  for(let i=0;i<7;i++){const theta=angle-i*.45,q=polar(p,r*(.86+.1*Math.sin(i)),theta,flat);diamond(c,q,theta+Math.PI/2,r*.058,r*.014,color(t[0],.86-i*.095))}
+ if(style==="original"){
+  const gold=["#fffef4","#ffce88","#ca713d"];
+  const point=(a,d,h=0)=>polar({x:p.x,y:p.y-r*h},r*d,a,flat);
+  // Each streak has a narrow leading edge and a feathered angular wake.
+  const sweep=(head,span,outer,depth,width,lift,opacity)=>{
+   const tail=point(head-span,outer-depth),tip=point(head,outer,lift);
+   const grad=c.createLinearGradient(tail.x,tail.y,tip.x,tip.y);
+   for(const [at,tint,alpha] of [[0,"#ad7144",0],[.38,"#e49755",.22],[.74,"#ffcf91",.67],[.94,"#fff2d4",1],[1,"#ffffff",1]])grad.addColorStop(at,color(tint,alpha*opacity));
+   const edge=[],back=[];
+   for(let k=0;k<=22;k++){
+    const u=k/22,b=head-span*(1-u),d=outer-depth*(1-u)**2,h=lift*u*u;
+    const w=width*Math.sin(Math.PI*u)**.65*(.22+u*u*1.75);
+    edge.push(point(b,d,h));back.push(point(b,d-w,h));
+   }
+   path(c,edge.concat(back.reverse()),null,1,grad);
+  };
+  for(let k=0;k<24;k++){
+   const u=(k*.618034+(now-start)*.84)%1,theta=angle*.5+k*2.4-u*.6;
+   const q=point(theta,.65+.31*u,.075*u);
+   if(k%3===0)glow(c,q,r*(.08+.14*u),gold,.18*Math.sin(Math.PI*u));
+   else diamond(c,q,Math.atan2(flat*Math.cos(theta),-Math.sin(theta)),r*(.015+.056*u),r*.009,color("#ffe4b5",.79*Math.sin(Math.PI*u)));
+  }
+  for(let side=0;side<2;side++){
+   const head=angle+side*Math.PI, pulse=Math.sin(2*angle+side*1.9),h=.054+pulse*.032;
+   const q=point(head-.16,.91,h);
+   glow(c,q,r*.28,gold,.51);
+   sweep(head,2.87,1,.26,.26,h,.48);
+   sweep(head+.06,2.38,.975,.22,.115,h,.96);
+   sweep(head+.105,2.14,.981,.18,.03,h,1);
+   sweep(head-.21,1.83,.86,.30,.054,h*.5,.83);
+   sweep(head-.51,1.41,.752,.19,.021,h*.2,.8);
+   sweep(head-.75,1.19,.99,.08,.014,0,.86);
+   sweep(head+.48,1.08,.74+.052*pulse,.21,.024,h,.66);
+   diamond(c,q,Math.atan2(flat*Math.cos(head),-Math.sin(head)),r*.139,r*.027,"#fffdf4");
+   diamond(c,q,head,r*.055,r*.009,"#fff5d9");
+  }
  }else{ // no second competing blade; add restrained outer air wake
   band(c,p,r,flat,angle+1.8,1.3,.055,t,.44);
  }
