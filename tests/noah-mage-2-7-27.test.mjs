@@ -15,16 +15,16 @@ function setup(indices,matk=100){
   return {game,hits,controller,kit:new FieldKit(controller,skills)};
 }
 test('First rank, old save and job separation',()=>{
- assert.deepEqual(skills.map(s=>s.n),[8,9,10,11,24,25,26]);
+ assert.deepEqual(skills.map(s=>s.n),[8,9,10,11,24,25,26,27]);
  assert.equal(jobPoints({job:"mage",jobLevel:1}),1);
- for(let i=0;i<11;i++){
+ for(let i=0;i<12;i++){
   const page=allocate({},2,1,i,1);
   assert.equal(ranksFor(page,2,1)[i],1);
-  assert.equal(allocate(page,2,1,(i+1)%11,1),null);
-  assert.deepEqual(ranksFor(allocate(page,2,1,i,-1),2,1),Array(11).fill(0));
+  assert.equal(allocate(page,2,1,(i+1)%12,1),null);
+  assert.deepEqual(ranksFor(allocate(page,2,1,i,-1),2,1),Array(12).fill(0));
  }
  const old={levels:Object.fromEntries(Array.from({length:8},(_,i)=>['noah_rank_'+(16+i),i===5?3:1]))};
- assert.deepEqual(ranksFor(old,2,3),[0,0,0,0,0,2,0,0,0,0,0]);
+ assert.deepEqual(ranksFor(old,2,3),[0,0,0,0,0,2,0,0,0,0,0,0]);
  for(const j of [0,1,3,4,5]){
    assert.deepEqual(ranksFor({},j,0),Array(8).fill(1));
    const page=allocate({},j,1,4,1);
@@ -35,15 +35,16 @@ test('First rank, old save and job separation',()=>{
 for(const [i,s] of skills.entries())test(s.name,()=>{
  const {kit,hits,game}=setup([i]),n=s.n;
  assert.match(description(2,i+4,1),/\d/);
- assert.equal(kit.cast(skills[(i+1)%7].n,true),false);
+ assert.equal(kit.cast(skills[(i+1)%8].n,true),false);
  const mp=kit.mp;
- assert.equal(kit.cast(n),true);
- assert.equal(kit.mp,mp-[20,12,32,24,32,20,32][i]);
+ assert.equal(kit.cast(n,false,n===27?{x:20,y:0}:null),true);
+ assert.equal(kit.mp,mp-[20,12,32,24,32,20,32,20][i]);
  assert.equal(kit.cast(n),false);
  const saved=kit.save();
  const other=setup([i]).kit;other.restore(saved);
  assert.equal(other.left(n),kit.left(n));assert.equal(other.mp,kit.mp);
  game.time+=2.1;kit.tick();
+ if(n===27){assert.equal(hits.length,0);assert.equal(game.player.x,20);return}
  if(n===11){assert.equal(hits.length,0);assert.equal(kit.splitWardDamage(10),2);return}
  const area=[10,24,26].includes(n);
  assert.equal(hits.length,area?2:1);
