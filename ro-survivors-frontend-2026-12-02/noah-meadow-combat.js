@@ -25,9 +25,10 @@ const readBar=(bar,i)=>({id:typeof bar?.id==="string"?bar.id:"bar"+i,vertical:ba
   autoPosition:bar?.autoPosition===true||!bar||(!Number.isFinite(bar.x)&&!Number.isFinite(bar.y)),
   x:Number.isFinite(bar?.x)?clamp(bar.x,0,1):.5,y:Number.isFinite(bar?.y)?clamp(bar.y,0,1):.8,
   slots:Array.from({length:BAR_SIZE},(_,j)=>typeof bar?.slots?.[j]==="string"?bar.slots[j]:null)});
+const movementIds=new Set(["noah_lv1_2","noah_lv1_7"]);
 export function autoOptions(raw={}){
   const pct=(n,fallback)=>Number.isInteger(n)&&n>=1&&n<=99?n:fallback;
-  return {evade:raw?.evade!==false,hp:raw?.hp===true,mp:raw?.mp===true,
+  return {movement:movementIds.has(raw?.movement)?raw.movement:null,evade:raw?.evade!==false,hp:raw?.hp===true,mp:raw?.mp===true,
     hpAt:pct(raw?.hpAt,50),mpAt:pct(raw?.mpAt,30)};
 }
 export function normalizeSkills(saved){
@@ -402,6 +403,20 @@ export class Meadow {
     const ids=p.bars.length||bound.length?[...p.bars.flatMap(b=>b.slots),...bound]:(this.kit?.skills??[]).map(s=>s.id);
     return [...new Set(ids.filter(id=>id&&id!==this.game.basicAttack&&(this.controlled.has(id)||this.kit?.skills.some(s=>s.id===id))))];
   }
+  movementChoices(){
+    const bound=this.shortcuts();
+    return (this.kit?.skills??[]).filter(s=>movementIds.has(s.id)&&bound.includes(s.id)&&this.kit.rank(s.n)>0);
+  }
+  // Readiness only. Trigger policy and destination validation precede actual casting.
+  readyMovement(){
+    const g=this.game,k=this.kit;
+    if(!this.auto||this.manualMove||g.noahManual||g.state!=="playing"||g.player.dead||
+       g.hp<=0||g.timeStopUntil>g.time||!k||k.spin||k.needsBow()||g.loadout.missingWeapon)return null;
+    const id=this.config.pages[this.config.active].automation?.movement;
+    const skill=this.movementChoices().find(s=>s.id===id);
+    if(!skill||k.left(skill.n)>0||k.casts.some(q=>q.n===skill.n)||k.mp<k.cost(skill.n))return null;
+    return skill;
+  }
   enabled(id){
     return !!this.config.pages[this.config.active].autoSkills?.includes(id)&&this.shortcuts().includes(id);
   }
@@ -660,6 +675,20 @@ export function mountCombat(game,controller,labels,saveConfig){
         row.append(key.toUpperCase()+" ≤ ",field,"%");
       }
       line(chooser,"每瓶自動使用間隔 1 秒，手動不受限。");
+      const moves=controller.movementChoices();
+      if(moves.length||opts.movement){
+        const label=document.createElement("label"),select=document.createElement("select");
+        select.add(new Option("關閉",""));
+        for(const s of moves)select.add(new Option(s.name,s.id));
+        if(opts.movement&&!moves.some(s=>s.id===opts.movement)){
+          const unavailable=new Option("已選技能暫不可用",opts.movement);
+          unavailable.disabled=true;select.add(unavailable);
+        }
+        select.value=opts.movement??"";
+        select.onchange=()=>change(page.autoSkills,{...opts,movement:select.value||null});
+        label.append("自動位移 ",select);chooser.append(label);
+        line(chooser,"目前僅儲存偏好，尚未啟用自動位移。");
+      }
     }
     const ids=controller.shortcuts().filter(id=>{const s=controller.kit?.skills.find(x=>x.id===id);return !s||controller.kit.rank(s.n)>0});
     line(chooser,"自動施放 · 配置 "+(config.active+1));
@@ -1519,6 +1548,7 @@ export function noahOnlyConfig(saved,catalog){
  const ranks=new Set(catalog.length?Array.from({length:rankCount(catalog[0].n>>2)},(_,i)=>rankKey(rankId(catalog[0].n>>2,i))):[]);
  for(const p of config.pages){
    p.bindings=Object.fromEntries(Object.entries(p.bindings).filter(([,v])=>valid.has(v)));
+   if(!valid.has(p.automation.movement))p.automation.movement=null;
    p.autoSkills=(p.autoSkills??[]).filter(id=>valid.has(id));
    p.bars=p.bars.map(b=>({...b,slots:b.slots.map(id=>valid.has(id)?id:null)}));
    p.levels=Object.fromEntries(Object.entries(p.levels).filter(([k])=>ranks.has(k)));
