@@ -232,3 +232,160 @@ test('Hold the movement cooldown for the chosen trigger without suppressing manu
  c.request(options.movement);assert.deepEqual(calls,[[2,undefined]]);
  options.moveRed=false;g.time++;c.prepare();assert.deepEqual(calls.at(-1),[2,true]);
 });
+
+test('Held joystick owns movement even after the host clears the path; release resumes',()=>{
+ const {g,c,k,options}=moving();options.moveRed=true;
+ c.trackWarning((x,y)=>Math.hypot(x-100,y-100)<12,()=>true);
+ g.touchMove={x:0,y:-.5};c.manualWalk();const before=k.mp;
+ for(let i=0;i<5;i++){
+   g.movePath=null;g.time+=.1;c.prepare();
+   assert.equal(k.mp,before);assert.equal(g.player.x,100);assert.ok(!g.movePath);
+ }
+ g.touchMove.y=0;g.time+=.1;c.prepare();
+ assert.ok(k.left(27)>0);assert.equal(c.auto,true);
+});
+test('Host silence blocks manual and automatic displacement but not walking',()=>{
+ const src=readFileSync(new URL('../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js',import.meta.url),'utf8');
+ const method=src.slice(src.indexOf('canUseRunWeapon(weapon) {'),src.indexOf('updateRunWeapons(dt) {'));
+ for(const job of ['mage','swordsman','archer']){
+   const {g,c,k,options,n}=moving(job);options.moveRed=true;
+   g.canUseRunWeapon=Function('return ({'+method+'}).canUseRunWeapon')();
+   g.buffValue=name=>Number(name==='silence');
+   const before=k.mp;
+   assert.equal(k.cast(n,false,{x:120,y:100}),false);
+   c.trackWarning((x,y)=>Math.hypot(x-100,y-100)<10,()=>true);
+   c.prepare();assert.ok(g.movePath?.length);assert.equal(k.mp,before);assert.equal(k.left(n),0);
+   g.buffValue=()=>0;assert.ok(k.cast(n,false,{x:120,y:100}));
+ }
+});
+test('A second telegraph invalidates a cached escape immediately',()=>{
+ const {g,c}=moving();c.trackWarning((x,y)=>Math.hypot(x-100,y-100)<9,()=>true);
+ c.prepare();const old=g.movePath[0];assert.ok(old.x>100);
+ c.trackWarning(x=>x>=old.x-5,()=>true);g.time+=.01;c.prepare();
+ assert.ok(g.movePath?.length);assert.ok(g.movePath[0].x<old.x-5);
+});
+test('An expired warning cannot trap an ongoing manual aim or prevent the next escape',()=>{
+ const {g,c,k,options}=moving();options.moveRed=true;let active=true;
+ c.trackWarning(()=>true,()=>active);
+ c.request(options.movement);active=false;g.time+=.1;c.prepare();assert.equal(c.warnings.size,0);
+ c.request(options.movement);c.trackWarning((x,y)=>Math.hypot(x-100,y-100)<12,()=>true);
+ g.time+=.1;c.prepare();assert.ok(k.left(27)>0);
+});
+test('A failed escape cannot leave a pursuit path running into danger',()=>{
+ const {g,c}=moving();g.moveTo(220,100);c.approach=g.movePath;
+ c.trackWarning(()=>true,()=>true);c.prepare();assert.ok(!g.movePath);
+});
+
+test('Host save and re-entry restore only the chosen character and page, including MP and cooldown',async()=>{
+ const src=readFileSync(new URL('../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js',import.meta.url),'utf8');
+ const meadow=await import('../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js');
+ const start=src.indexOf('function noahSkillModel('),end=src.indexOf('let noahSoloStarting',start);
+ assert.ok(start>=0&&end>start);
+ let db=JSON.stringify([{id:'a',job:'mage',jobLevel:5},{id:'b',job:'mage',jobLevel:2}]),checkpoints=0;
+ const api=Function('meadow','Tn','jw','notifyCloudCheckpoint',`
+ const st=id=>Tn().find(c=>c.id===id),FI=c=>({id:c.job}),K5=()=>({int:20}),yg=()=>({}),
+ Ah=()=>true,xa=()=>0,Cw=0,Ht=null,progressSaved=async()=>true;
+ ${src.slice(start,end)}
+ return {noahSaveField,noahMeadowLoadout}`)(meadow,()=>JSON.parse(db),(_,data)=>{db=JSON.stringify(data);return true},()=>checkpoints++);
+ const config=normalizeSkills();config.active=1;
+ let page=config.pages[1];for(let i=0;i<5;i++)page=allocate(page,2,5,11,1);
+ config.pages[1]=page;Object.assign(page.automation,{moveRed:true,movement:'noah_lv1_27',hp:true,hpAt:37});
+ assert.equal(await api.noahSaveField('a','noahMeadowSkills',config,true),true);
+ assert.equal(checkpoints,1);assert.equal(JSON.parse(db)[1].noahMeadowSkills,undefined);
+ const enter=rows=>{
+   const {g}=fixture();g.loadout=api.noahMeadowLoadout(JSON.parse(db)[0]);g.enemies=[];
+   const ctrl=new Meadow(g,10);ctrl.restoreTimers(rows);return ctrl;
+ };
+ const c=enter([]);assert.equal(c.config.active,1);assert.equal(c.kit.rank(27),5);
+ assert.ok(c.kit.cast(27,false,{x:180,y:100}));c.game.time+=4;
+ const next=enter(JSON.parse(JSON.stringify(c.timers())));
+ assert.equal(next.kit.left(27),11);assert.equal(next.kit.mp,c.kit.mp);
+ assert.equal(next.config.pages[0].automation.moveRed,false);
+ assert.deepEqual(next.config.pages[1].automation,page.automation);
+ next.auto=true;assert.equal(next.readyMovement(),null);next.game.time+=11;
+ assert.equal(next.readyMovement()?.n,27);
+});
+
+test('Phone pad reserves joystick width, fits eight skills, follows UI scale and rotation',async()=>{
+ const {touchPadSize}=await import('../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js');
+ for(const [w,h,inset,bottom] of [[320,568,8,8],[375,667,8,8],[390,844,8,34],[430,932,8,34],
+   [568,320,8,8],[667,375,8,8],[844,390,47,21],[932,430,59,21]]){
+   for(const ui of [.75,1,1.3]){
+     const pad=touchPadSize(w,h,ui),cols=w>h?5:4,rows=w>h?3:4;
+     assert.ok(pad>=44);assert.ok(w-inset-cols*pad-(cols-1)*4>=116);
+     assert.ok(h-bottom-rows*pad-(rows-1)*4>=140);
+   }
+ }
+ assert.ok(touchPadSize(430,932,.8)<touchPadSize(430,932,1.1));
+});
+test('Phone combat mount, two-thumb movement, utilities and cleanup using a simulated DOM',async t=>{
+ const {mountCombat}=await import('../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js');
+ class Element{
+  constructor(tag='div'){
+   this.tagName=tag.toUpperCase();this.children=[];this.style={setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}};
+   this.dataset={};this.className='';this.listeners={};this.attrs={};
+   const names=()=>new Set(this.className.split(' ').filter(Boolean));
+   this.classList={contains:k=>names().has(k),add:(...keys)=>this.className=[...new Set([...names(),...keys])].join(' '),
+    remove:(...keys)=>this.className=[...names()].filter(k=>!keys.includes(k)).join(' '),
+    toggle:(k,on)=>on?this.classList.add(k):this.classList.remove(k)};
+  }
+  setAttribute(k,v){this.attrs[k]=v}
+  remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this)}
+  append(...nodes){for(const x of nodes){if(typeof x==='string')continue;x.remove();x.parent=this;this.children.push(x)}}
+  prepend(x){x.remove();x.parent=this;this.children.unshift(x)}
+  replaceChildren(...nodes){this.children=[];this.append(...nodes)}
+  addEventListener(k,fn){this.listeners[k]=fn}
+  removeEventListener(k,fn){if(this.listeners[k]===fn)delete this.listeners[k]}
+  querySelector(cls){return this.all().find(n=>n.classList.contains(cls.slice(1)))}
+  querySelectorAll(){return this.children.filter(n=>!n.disabled)}
+  getBoundingClientRect(){return {left:0,top:0,width:390,height:844,right:390,bottom:844}}
+  after(){} getContext(){return {clearRect(){}}}
+  all(){return [this,...this.children.flatMap(n=>n.all())]}
+ }
+ class Canvas extends Element{}
+ class Observer{observe(){}disconnect(){}}
+ const dock=new Element(),win=new Element(),doc={head:new Element(),body:new Element(),documentElement:{matches:()=>true},
+   getElementById:()=>dock,querySelector:()=>new Element(),createElement:tag=>new Element(tag)};
+ const env={window:win,document:doc,innerWidth:390,innerHeight:844,HTMLCanvasElement:Canvas,Image:Element,
+   MutationObserver:Observer,ResizeObserver:Observer,getComputedStyle:()=>({getPropertyValue:()=>1}),
+   requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},setInterval:()=>1,clearInterval:()=>{}};
+ for(const [key,value] of Object.entries(env)){
+   const old=Object.getOwnPropertyDescriptor(globalThis,key);
+   Object.defineProperty(globalThis,key,{configurable:true,value});
+   t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]});
+ }
+ const {g,c,k}=moving();g.app={screen:{width:390,height:844}};g.world3d={pickGround:(x,y)=>({x,y})};
+ g.touchMove={x:1,y:0};k.ranks.fill(1);
+ const dispose=mountCombat(g,c,id=>id,async()=>true);
+ const find=cls=>dock.all().find(n=>n.classList.contains(cls));
+ assert.ok(dock.classList.contains('noah-touch'));
+ const buttons=dock.all().filter(n=>n.classList.contains('skill-slot'));
+ assert.equal(buttons.length,8);assert.ok(buttons.every(b=>!b.disabled));
+ assert.ok(find('pad-attack'));assert.equal(dock.all().filter(n=>n.dataset.flask).length,2);
+ const tools=find('noah-tools'),more=find('pad-more');assert.ok(tools.hidden);
+ const tap=()=>({preventDefault(){this.blocked=true},stopPropagation(){this.stopped=true},stopImmediatePropagation(){this.stopped=true}});
+ more.listeners.touchstart(tap());assert.ok(!tools.hidden);
+ tools.children.find(n=>n.textContent==='物品與戰鬥選單').onclick();assert.ok(dock.classList.contains('show-native'));
+ more.listeners.touchstart(tap());assert.ok(!dock.classList.contains('show-native'));
+ const press=tap();buttons[7].listeners.touchstart(press);
+ assert.ok(press.blocked&&press.stopped);assert.equal(c.aimMove,27);
+ const finger={clientX:130,clientY:100},canvas=new Canvas(),before=k.mp;
+ win.listeners.pointerdown({...tap(),target:canvas,pointerType:'touch',button:0,...finger});
+ assert.equal(k.mp,before);
+ const event={...tap(),target:canvas,changedTouches:[finger],touches:[{},finger]};
+ win.listeners.touchstart(event);assert.ok(event.blocked&&event.stopped);
+ assert.equal(k.mp,before-20);assert.equal(g.player.x,130);assert.equal(g.touchMove.x,1);
+ const pinch={...tap(),target:canvas,changedTouches:[finger]};win.listeners.touchstart(pinch);
+ assert.ok(!pinch.blocked);assert.equal(k.mp,before-20);
+ dispose();assert.deepEqual(win.listeners,{});assert.ok(!dock.classList.contains('noah-touch'));
+});
+
+test('Saved six-slot bar clears touch controls without changing the desktop position',async()=>{
+ const {layoutBars}=await import('../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js');
+ const el={offsetWidth:308,offsetHeight:78,style:{}},bar=Object.freeze({x:1,y:1,autoPosition:false});
+ const reserved=[{left:170,right:382,top:610,bottom:810},{left:0,right:116,top:696,bottom:844}];
+ layoutBars([{el,bar}],reserved,390,844,true);
+ assert.ok(parseFloat(el.style.top)+78<=610);
+ layoutBars([{el,bar}],reserved,390,844);
+ assert.equal(el.style.top,'766px');assert.equal(el.style.left,'82px');
+});
