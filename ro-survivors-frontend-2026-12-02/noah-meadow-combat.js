@@ -75,11 +75,20 @@ export function initialBarPosition(width,height,w,h,reserved,gap=8){
   // Keep controls reachable; users can hide/reposition groups, no hard count cap.
   return {x:0,y:0,fit:false};
 }
-export function layoutBars(groups,reserved,width,height){
+export function layoutBars(groups,reserved,width,height,protectPad=false){
   const occupied=[...reserved],rect=(x,y,w,h)=>({left:x,top:y,right:x+w,bottom:y+h});
   for(const {el,bar} of groups.filter(g=>!g.bar.autoPosition)){
     positionBar(el,bar,width,height);
-    occupied.push(rect(parseFloat(el.style.left),parseFloat(el.style.top),el.offsetWidth,el.offsetHeight));
+    let pos=rect(parseFloat(el.style.left),parseFloat(el.style.top),el.offsetWidth,el.offsetHeight);
+    if(protectPad&&reserved.some(r=>pos.left<r.right&&pos.right>r.left&&pos.top<r.bottom&&pos.bottom>r.top)){
+      const alt=initialBarPosition(width,height,el.offsetWidth,el.offsetHeight,occupied);
+      if(alt.fit){
+        // Temporary phone placement only. Never write a rotated layout into a player's save.
+        el.style.left=alt.x+"px";el.style.top=alt.y+"px";
+        pos=rect(alt.x,alt.y,el.offsetWidth,el.offsetHeight);
+      }
+    }
+    occupied.push(pos);
   }
   for(const {el,bar} of groups.filter(g=>g.bar.autoPosition)){
     const p=initialBarPosition(width,height,el.offsetWidth,el.offsetHeight,occupied);
@@ -273,7 +282,7 @@ export class Meadow {
   request(id){this.cancelMelee();const s=this.kit?.skills.find(x=>x.id===id);const cancel=this.aimMove===s?.n;this.aimMove=null;
     if(s&&(s.n===27||(!alive(this.target)&&movementIds.has(id)))){
       if(cancel)return this.kit.notice("已取消位移");
-      if(!this.kit.rank(s.n)||this.kit.left(s.n)||this.kit.mp<this.kit.cost(s.n)||this.kit.spin||this.kit.needsBow()||this.game.loadout.missingWeapon)return this.kit.cast(s.n);
+      if(this.game.canUseRunWeapon?.(s)===false||!this.kit.rank(s.n)||this.kit.left(s.n)||this.kit.mp<this.kit.cost(s.n)||this.kit.spin||this.kit.needsBow()||this.game.loadout.missingWeapon)return this.kit.cast(s.n);
       if(!this.manualMove)this.game.movePath=null;
       this.aimMove=s.n;return this.kit.notice("點選地面位移，再按技能取消");
     }
@@ -358,19 +367,25 @@ export class Meadow {
   }
   avoidRed(){
     const g=this.game,p=g.player;
-    for(const w of this.warnings)if(!w.active())this.warnings.delete(w);
     if(!this.auto||g.noahManual||p.dead||g.state!=="playing"||!this.warnings.size)return false;
     const danger=(x,y)=>{for(const w of this.warnings)if(w.inside(x,y))return true;return false};
     if(!danger(p.x,p.y))return this.guardAutoPath();
-    if(g.time<this.nextDodge&&g.movePath?.length&&this.escape===g.movePath)return true;
-    if(g.time<this.retryDodge)return true;
+    const safeEnd=(x,y)=>!(danger(x,y)||danger(x+10,y)||danger(x-10,y)||danger(x,y+10)||danger(x,y-10));
+    const cached=this.escape===g.movePath&&g.movePath?.length;
+    if(cached&&g.time<this.nextDodge){
+      const last=g.movePath.at(-1);
+      if(safeEnd(last.x,last.y))return true;
+    }
+    // An obsolete escape or pursuit must never survive a failed path search.
+    g.movePath=this.escape=this.approach=this.kitePath=null;
+    if(!cached&&g.time<this.retryDodge)return true;
     this.retryDodge=g.time+.08;
     if(this.tryMovement("moveRed"))return true;
     const bounds=g.bounds;
     for(let r=24;r<=640;r+=16)for(let i=0;i<24;i++){
       const a=i*Math.PI/12,x=p.x+r*Math.cos(a),y=p.y+r*Math.sin(a);
       if(bounds&&(x<bounds.x0||x>bounds.x1||y<bounds.y0||y>bounds.y1))continue;
-      if(danger(x,y)||danger(x+10,y)||danger(x-10,y)||danger(x,y+10)||danger(x,y-10))continue;
+      if(!safeEnd(x,y))continue;
       if(g.walk&&!g.walk.lineClear(p.x,p.y,x,y))continue;
       g.moveTo(x,y);
       if(g.movePath?.length){this.approach=null;this.escape=g.movePath;this.nextDodge=g.time+.18;return true}
@@ -380,12 +395,16 @@ export class Meadow {
   prepare(){
     if(this.game.noahManual)this.auto=false;
     if(this.game.state!=="playing"||this.game.player.dead){this.aimMove=null;return;}
+    for(const w of this.warnings)if(!w.active())this.warnings.delete(w);
+    const {touchMove,keys}=this.game;
+    const steering=!!(touchMove?.x||touchMove?.y||keys&&["left","right","up","down"].some(k=>held(keys,k)));
+    if(steering&&this.auto&&!this.manualMove)this.manualWalk();
     if(this.aimMove!=null){this.kit?.tick();return}
     this.followMelee();
     if(!alive(this.target)){this.target=null;this.repeatBasic=false;}
     if(this.auto&&!this.target)this.target=this.candidates().filter(e=>this.game.inView(e.x,e.y))[0]??null;
     if(this.kit)for(const boss of this.game.bosses??[])if(!boss.dead&&boss.hp!==boss.noahLastHp&&boss.def?.boss==="mvp")this.kit.chargeMvp(boss);
-    if(this.manualMove&&!this.game.movePath?.length)this.manualMove=false;
+    if(this.manualMove&&!steering&&!this.game.movePath?.length)this.manualMove=false;
     this.dodging=!this.manualMove&&this.avoidRed();
     const kiting=!this.manualMove&&!this.dodging&&this.avoidMobs();
     this.kit?.tick();
@@ -453,7 +472,7 @@ export class Meadow {
        g.hp<=0||g.timeStopUntil>g.time||!k||k.spin||k.needsBow()||g.loadout.missingWeapon)return null;
     const id=this.config.pages[this.config.active].automation?.movement;
     const skill=this.movementChoices().find(s=>s.id===id);
-    if(!skill||k.left(skill.n)>0||k.casts.some(q=>q.n===skill.n)||k.mp<k.cost(skill.n))return null;
+    if(!skill||g.canUseRunWeapon?.(skill)===false||k.left(skill.n)>0||k.casts.some(q=>q.n===skill.n)||k.mp<k.cost(skill.n))return null;
     return skill;
   }
   enabled(id){
@@ -530,6 +549,70 @@ function uiStyle(){
  .noah-loot{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);width:min(330px,88vw);white-space:pre-line;padding:10px;max-height:32vh;overflow:auto;font-size:var(--fs-sm,13px)}
  .noah-float{background:var(--hud-panel);border:1px solid var(--ro-border);box-shadow:var(--hud-shadow);border-radius:10px;color:#2a3a6a}
  @media(max-height:540px){#noah-meadow-combat{display:flex;flex-wrap:wrap;justify-content:center}.noah-note{flex-basis:100%}#noah-meadow-combat .skill-slot{height:45px;width:48px;font-size:10px}#noah-meadow-combat .skill-slot img{width:24px;height:24px}.noah-actions{max-width:240px}}
+ /* Touch combat is independent of the native one-row phone dock. */
+ #hud #skillbar.noah-touch{
+   position:fixed;inset:auto max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) auto;
+   transform:none;zoom:1;z-index:8;width:auto!important;max-width:none;height:auto!important;
+   border:0;box-shadow:none;background:none;padding:0;touch-action:auto;pointer-events:none;
+ }
+ #hud #skillbar.noah-touch #noah-meadow-combat{
+   display:grid;grid-template-columns:repeat(4,var(--pad));grid-template-rows:auto auto var(--pad);
+   gap:4px;justify-items:stretch;align-items:end;pointer-events:none;max-width:none;
+ }
+ #hud .noah-touch #noah-meadow-combat :is(button,select,input,.noah-loot,.noah-tools){pointer-events:auto}
+ #hud .noah-touch #noah-meadow-combat .noah-pots{display:contents}
+ #hud .noah-touch #noah-meadow-combat .noah-slots{
+   display:grid;grid-template-columns:repeat(4,var(--pad));gap:4px;grid-area:2/1/3/5;
+   max-width:none!important;overflow:visible!important;touch-action:none;justify-content:end!important;
+ }
+ #hud #skillbar.noah-touch #noah-meadow-combat :is(.skill-slot,.pad-key,[data-flask]){
+   box-sizing:border-box;position:relative;width:var(--pad)!important;height:var(--pad)!important;
+   min-width:0!important;min-height:0!important;padding:0!important;margin:0;border-radius:13px;
+   display:grid!important;place-items:center;align-content:center;gap:0!important;
+   border:1px solid #a8c8f7;background:linear-gradient(#fcfeff,#ccdef5);
+   color:#1b3862;font-size:12px;line-height:1.1;box-shadow:0 2px 4px #09172a88;
+   user-select:none;-webkit-touch-callout:none;touch-action:none;
+ }
+ #hud #skillbar.noah-touch #noah-meadow-combat .skill-slot:disabled{display:none!important}
+ #hud #skillbar.noah-touch .skill-slot img{width:calc(var(--pad) - 19px);height:calc(var(--pad) - 19px)}
+ #hud #skillbar.noah-touch .skill-slot span:not(.cd):not(.cdt):not(.lvl){font-size:10px;white-space:nowrap;letter-spacing:-.35px}
+ #hud #skillbar.noah-touch .noah-slots:not(:has(.skill-slot:enabled)){display:none}
+ #hud .noah-touch .noah-key,#hud .noah-touch .skill-slot .lvl,#hud .noah-touch [data-flask] small{display:none}
+ #hud .noah-touch [data-flask]>span:first-child{transform:scale(.79);margin:-3px}
+ #hud .noah-touch [data-flask] b{font-size:10px;white-space:nowrap}
+ #hud .noah-touch [data-flask=hp]{grid-area:3/1}
+ #hud .noah-touch [data-flask=mp]{grid-area:3/2}
+ #hud #skillbar.noah-touch #noah-meadow-combat .pad-attack{grid-area:3/3;border-radius:50%;background:linear-gradient(#ffe6a5,#efac49);color:#552d0d}
+ #hud .noah-touch .pad-more{grid-area:3/4}
+ #hud .noah-touch .pad-target{grid-area:1/3}
+ #hud .noah-touch .pad-mode{grid-area:1/4}
+ #hud #skillbar.noah-touch #noah-meadow-combat .pad-key:is(.primary,[aria-expanded=true]){background:#20559c;color:white}
+ #hud .noah-touch .noah-note{pointer-events:none;font-size:11px;line-height:1.3}
+ #hud .noah-touch .pad-meter{grid-area:1/1/2/3;align-self:center;color:white;text-shadow:0 1px 3px #001129;background:#102647aa;border-radius:6px;max-height:42px;overflow:hidden}
+ #hud .noah-touch .noah-tools,#hud .noah-touch .noah-loot{
+   position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);bottom:auto;
+   width:min(320px,86vw);max-width:none;max-height:74dvh;overflow:auto;overscroll-behavior:contain;
+   padding:10px;box-sizing:border-box;touch-action:pan-y;background:#f3f8ff;color:#143360;border-radius:14px;
+   border:1px solid #90b1db;box-shadow:0 5px 16px #091c4577;z-index:2;
+ }
+ #hud .noah-touch .noah-tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+ #hud .noah-touch .noah-tools .noah-note{flex-basis:100%}
+ #hud .noah-touch .noah-tools button,#hud .noah-touch .noah-loot button{min-height:44px}
+ #hud .noah-touch :is(.noah-tools,.noah-loot)[hidden],#hud .noah-touch .noah-tools button[hidden]{display:none!important}
+ #hud .noah-touch .noah-loot{z-index:3}
+ body:has(#skillbar.noah-touch :is(.noah-tools,.noah-loot):not([hidden]),#skillbar.noah-touch.show-native) .noah-touch-bars{visibility:hidden}
+ #hud:has(#skillbar.noah-touch:not(.show-native))>:is(#runitems,#battle-controls){display:none!important}
+ #hud:has(#skillbar.noah-touch.show-native)>:is(#runitems,#battle-controls){z-index:9}
+ #hud:has(#skillbar.noah-touch.show-native) #noah-meadow-combat>:not(.pad-more){visibility:hidden}
+ #hud:has(#skillbar.noah-touch.show-native) #battle-controls{right:auto;left:var(--ph-left,10px);bottom:calc(max(8px,env(safe-area-inset-bottom)) + 122px);max-height:calc(100dvh - 175px);overflow-y:auto}
+ #hud:has(#skillbar.noah-touch.show-native) #runitems{bottom:calc(max(8px,env(safe-area-inset-bottom)) + var(--pad,54px) + 6px)}
+ #hud #skillbar.noah-touch .pad-key:active,#hud #skillbar.noah-touch .skill-slot:active{filter:brightness(1.2)}
+ @media (orientation:landscape) and (min-width:480px){
+   #hud #skillbar.noah-touch #noah-meadow-combat .pad-mode,#hud #skillbar.noah-touch #noah-meadow-combat .pad-target{position:absolute;left:calc(-1 * (var(--pad) + 4px));bottom:0;grid-area:auto}
+   #hud #skillbar.noah-touch #noah-meadow-combat .pad-target{bottom:calc(var(--pad) + 4px)}
+   #hud .noah-touch .pad-meter{position:absolute;right:calc(100% + var(--pad) + 10px);bottom:0;width:min(24vw,170px);grid-area:auto}
+ }
+
  `;
  document.head.append(style);return style;
 }
@@ -633,6 +716,12 @@ export function mountSkillPanel(read,save){
   window.addEventListener("keydown",key,true);
   return ()=>{window.removeEventListener("keydown",key,true);observer.disconnect();tabs.removeEventListener("click",click,true);close();root.remove();trigger.remove();style.remove();};
 }
+// Default touch controls only. Custom six-slot bars keep their own layout and saved coordinates.
+export function touchPadSize(width,height,ui=1){
+  const side=width>=480&&width>height;
+  const room=Math.floor((width-128-(side?16:12))/(side?5:4));
+  return Math.max(44,Math.min(room,height<=375?46:54,Math.round(50*ui)));
+}
 export function mountCombat(game,controller,labels,saveConfig){
   const style=uiStyle(),dock=document.getElementById("skillbar");
   const root=document.createElement("div");root.id="noah-meadow-combat";dock.replaceChildren(root);
@@ -641,8 +730,8 @@ export function mountCombat(game,controller,labels,saveConfig){
   const actions=line(root,"");actions.className="noah-actions";
   const mode=combatButton(actions,"手動",()=>{controller.auto=!controller.auto;if(!controller.auto)controller.stop()});
   mode.disabled=!!game.noahManual;mode.title=game.noahManual?"限手動戰鬥":"手動／自動戰鬥";
-  combatButton(actions,"選敵",()=>controller.cycle()).title=keyName(controls.target);
-  combatButton(actions,"普攻",()=>controller.request(game.basicAttack)).title=keyName(controls.attack);
+  const targetKey=combatButton(actions,"選敵",()=>controller.cycle());targetKey.title=keyName(controls.target);
+  const attackKey=combatButton(actions,"普攻",()=>controller.request(game.basicAttack));attackKey.title=keyName(controls.attack);
   combatButton(actions,"脫戰",()=>controller.stop()).title=keyName(controls.stop);
   const config=controller.config;let page=config.pages[config.active],groups=[],saving=false,activeDrag=false;
   const unmount=mountFieldSkills(root,controller,()=>page);
@@ -670,7 +759,16 @@ export function mountCombat(game,controller,labels,saveConfig){
     reposition();
   }
   const revealBars=button(actions,"展開",async()=>{if(await update({...page,bars:page.bars.map(b=>({...b,hidden:false}))}))renderBars();});
-  const reposition=()=>!activeDrag&&layoutBars(groups.map(({el,id})=>({el,bar:page.bars.find(x=>x.id===id)})).filter(g=>g.bar),[root.getBoundingClientRect()],innerWidth,innerHeight);
+  const touch=document.documentElement.matches(".phone-ui,.touch")||matchMedia("(pointer:coarse)").matches;
+  const padButtons=[mode,targetKey,attackKey];
+  if(touch)barsRoot.className="noah-touch-bars";
+  const reposition=()=>{
+    if(touch){
+      const ui=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui"))||1;
+      dock.style.setProperty("--pad",touchPadSize(innerWidth,innerHeight,ui)+"px");
+    }
+    if(!activeDrag)layoutBars(groups.map(({el,id})=>({el,bar:page.bars.find(x=>x.id===id)})).filter(g=>g.bar),[root.getBoundingClientRect(),...(touch?[...padButtons.map(b=>b.getBoundingClientRect()),{left:0,top:innerHeight-148,right:116,bottom:innerHeight}]:[])],innerWidth,innerHeight,touch);
+  };
   renderBars();
   window.addEventListener("resize",reposition);
   const controlsResize=new ResizeObserver(reposition);controlsResize.observe(root);
@@ -685,6 +783,8 @@ export function mountCombat(game,controller,labels,saveConfig){
     const target=e.target;if(!(target instanceof HTMLCanvasElement))return;
     const rect=target.getBoundingClientRect(),px=(e.clientX-rect.left)*game.app.screen.width/rect.width,py=(e.clientY-rect.top)*game.app.screen.height/rect.height;
     if(controller.aimMove!=null){
+      // The canvas joystick also consumes touchstart. Route touch aiming there once.
+      if(e.pointerType==="touch")return;
       const n=controller.aimMove;controller.aimMove=null;
       e.preventDefault();e.stopImmediatePropagation();
       const dest=game.world3d?.pickGround(e.clientX-rect.left,e.clientY-rect.top);
@@ -696,7 +796,14 @@ export function mountCombat(game,controller,labels,saveConfig){
     else if(controller.auto)controller.manualWalk();
     else if(controller.repeatBasic||controller.meleeOrder)controller.stop();
   };
+  const aimTouch=e=>{
+    if(controller.aimMove==null||game.state!=="playing"||!(e.target instanceof HTMLCanvasElement))return;
+    const finger=e.changedTouches[0];if(!finger)return;
+    mouse({target:e.target,button:0,clientX:finger.clientX,clientY:finger.clientY,
+      preventDefault:()=>e.preventDefault(),stopImmediatePropagation:()=>e.stopImmediatePropagation()});
+  };
   window.addEventListener("keydown",keys,true);window.addEventListener("pointerdown",mouse,true);
+  window.addEventListener("touchstart",aimTouch,{capture:true,passive:false});
   const chooser=line(root,"");chooser.hidden=true;chooser.className="ro-window noah-loot";
   chooser.setAttribute("aria-label","自動施放技能");
   button(actions,game.noahManual?"選招":"自動設定",()=>{pending.hidden=true;chooser.hidden=!chooser.hidden;if(!chooser.hidden)showChoices()});
@@ -766,7 +873,46 @@ export function mountCombat(game,controller,labels,saveConfig){
   }
   const loot=button(actions,"掉落",()=>{chooser.hidden=true;pending.hidden=!pending.hidden;refreshLoot()});
   const pending=line(root,"");pending.hidden=true;pending.className="ro-window noah-loot";
+  const lootBody=line(pending,"");
   let db;import("./build/soul_linker-JI7_ZzFw.js").then(m=>{db=m;controller.castBar=m.noahCastBar;controller.hitAudio=id=>m.cU.play(id,.30,3)}).catch(()=>{});
+  if(touch){
+    dock.classList.add("noah-touch");
+    actions.classList.add("noah-tools");actions.hidden=true;actions.prepend(status);
+    for(const [i,b] of padButtons.entries()){
+      b.classList.add("pad-key","pad-"+["mode","target","attack"][i]);root.append(b);
+    }
+    const more=combatButton(root,"更多",()=>{
+      const open=actions.hidden&&pending.hidden&&chooser.hidden&&!dock.classList.contains("show-native");
+      dock.classList.remove("show-native");if(!pending.hidden)pending.hidden=true;if(!chooser.hidden)chooser.hidden=true;
+      actions.hidden=!open;more.setAttribute("aria-expanded",String(open));
+      more.textContent=open?"收起":"更多";
+    });
+    more.classList.add("pad-key","pad-more");more.setAttribute("aria-expanded","false");
+    const closeTools=()=>{
+      actions.hidden=true;dock.classList.remove("show-native");
+      more.textContent="更多";more.setAttribute("aria-expanded","false");
+    };
+    button(actions,"物品與戰鬥選單",()=>{
+      actions.hidden=true;dock.classList.add("show-native");more.textContent="返回";
+    });
+    button(actions,"關閉",closeTools);
+    button(pending,"關閉",()=>pending.hidden=true);
+    for(const panel of [actions,chooser,pending]){
+      panel.addEventListener("touchstart",e=>e.stopPropagation(),{passive:true});
+    }
+    // Both panels are siblings of the menu. Keep a close target inside scrollable content.
+    const syncPanels=()=>{
+      if(!pending.hidden||!chooser.hidden)actions.hidden=true;
+      else if(!dock.classList.contains("show-native"))closeTools();
+    };
+    const panels=new MutationObserver(syncPanels);
+    for(const panel of [chooser,pending])panels.observe(panel,{attributes:true,attributeFilter:["hidden"]});
+    const slots=root.querySelector(".noah-slots");
+    const learned=slots?.querySelectorAll(".skill-slot:enabled");
+    if(learned?.length&&learned.length<4)learned[0].style.gridColumnStart=String(5-learned.length);
+    root.disposeTouch=()=>{panels.disconnect();dock.classList.remove("noah-touch","show-native");dock.style.removeProperty("--pad")};
+    reposition();
+  }
   function refreshLoot(){
     const ground=(game.pickups??[]).filter(p=>!p.dead&&["loot","card","egg"].includes(p.kind));
     loot.textContent="掉落"+(ground.length?" "+ground.length:"");
@@ -776,15 +922,15 @@ export function mountCombat(game,controller,labels,saveConfig){
     const names=ground.map(x=>x.kind==="card"?card(x.ref):item(x.ref));
     const possible=[...(info.gear??[]),info.card,info.egg].filter(Boolean);
     const counts=items=>{const entries=new Map();for(const x of items)entries.set(x,(entries.get(x)||0)+1);return Array.from(entries,([k,v])=>k+(v>1?" × "+v:"")).join("、")||"無"};
-    if(game.noahTraining){pending.textContent=[game.noahManual?"本場地面待撿":"練等模式 · 地面待撿",counts(names),"已拾取",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");return}
-    pending.textContent=["波利 · 可能掉落（依條件）",materials.map(([,name,p])=>name+" "+p+"%").join("、"),"材料自動拾取，回城存入背包","其他掉落 · "+counts(possible),info.count>=info.cap?"本次小怪裝備掉落已達上限":"","地面待撿 · 靠近拾取",counts(names),"已拾取 · 回城自動入帳",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");
+    if(game.noahTraining){lootBody.textContent=[game.noahManual?"本場地面待撿":"練等模式 · 地面待撿",counts(names),"已拾取",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");return}
+    lootBody.textContent=["波利 · 可能掉落（依條件）",materials.map(([,name,p])=>name+" "+p+"%").join("、"),"材料自動拾取，回城存入背包","其他掉落 · "+counts(possible),info.count>=info.cap?"本次小怪裝備掉落已達上限":"","地面待撿 · 靠近拾取",counts(names),"已拾取 · 回城自動入帳",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");
   }
   const timer=setInterval(()=>{refreshLoot();const m=controller.target;mode.textContent=controller.auto?"自動":"手動";mode.classList.toggle("primary",controller.auto);revealBars.hidden=!page.bars.some(b=>b.hidden);status.textContent=(game.noahManual?"手動戰鬥 · ":game.noahTraining?"練等模式 · ":"")+(alive(m)?labels(m.def.id)+" HP "+Math.ceil(m.hp)+"/"+m.maxHp:"未選敵");
     if(game.time<controller.pickupUntil)status.textContent="拾取 "+controller.pickupText;
     const wait=controller.slots.filter(x=>x.done);
     if(wait.length)status.textContent+=" · "+wait.length+" 處重生中，最近 "+Math.ceil(Math.max(0,Math.min(...wait.map(x=>x.due))-game.time))+" 秒";
   },150);
-  return ()=>{unmount();style.remove();clearInterval(timer);ob.disconnect();controlsResize.disconnect();root.remove();barsRoot.remove();window.removeEventListener("resize",reposition);window.removeEventListener("keydown",keys,true);window.removeEventListener("pointerdown",mouse,true);};
+  return ()=>{root.disposeTouch?.();unmount();style.remove();clearInterval(timer);ob.disconnect();controlsResize.disconnect();root.remove();barsRoot.remove();window.removeEventListener("resize",reposition);window.removeEventListener("keydown",keys,true);window.removeEventListener("pointerdown",mouse,true);window.removeEventListener("touchstart",aimTouch,true);};
 }
 
 
@@ -1048,6 +1194,7 @@ export class FieldKit{
     const fail=msg=>{if(!automatic)this.notice(msg);return false};
     if(!this.skills.some(s=>s.n===n)||g.state!=="playing"||p.dead||g.timeStopUntil>now)return false;
     if(!this.rank(n))return fail("尚未習得此技能");
+    if([2,7,27].includes(n)&&g.canUseRunWeapon?.(this.skills[skillSlot(n)])===false)return fail("目前無法施放位移技能");
     if(this.spin){if(n===1&&!automatic){this.spin=false;this.sync();return true}return fail("先按旋風斬停轉")}
     if(this.needsBow())return fail("請先裝備弓");
     if(g.loadout.missingWeapon)return fail("請先裝備武器");
@@ -1315,7 +1462,7 @@ function pixelLayer(ctx){
 function mountFieldSkills(root,controller,pageOf){
   const kit=controller.kit,g=controller.game;
   if(!kit)return ()=>{};
-  const potRow=line(root,"");potRow.className="noah-actions";
+  const potRow=line(root,"");potRow.className="noah-actions noah-pots";
   const pots=["hp","mp"].map(kind=>{
     const hp=kind==="hp",name=hp?"紅水":"藍水",b=combatButton(potRow,"",()=>kit.drink(kind));
     b.dataset.flask=kind;b.style.cssText="display:flex;align-items:center;gap:5px;min-height:42px;min-width:104px;padding:2px 7px;text-align:left;color:"+(hp?"#992e36":"#194789");
@@ -1341,7 +1488,7 @@ function mountFieldSkills(root,controller,pageOf){
       b.title="回復上限 30% · 10 點一次 · 擊殺及 MVP 血線充能";b.setAttribute("aria-label",name+" 剩 "+count+" 次，"+counter.textContent);
     };
   });
-  const meter=line(root,""),row=line(root,"");meter.className="noah-note";row.className="noah-slots";
+  const meter=line(root,""),row=line(root,"");meter.className="noah-note pad-meter";row.className="noah-slots";
   if(kit.skills.length>4){row.style.overflowX="auto";row.style.maxWidth="90vw";row.style.touchAction="pan-x";row.style.justifyContent="flex-start"}
   const track=document.createElement("div");track.className="bar";track.id="noah-mp";
   const fill=line(track,""),mp=document.createElement("span");track.append(mp);
@@ -1380,7 +1527,7 @@ function mountFieldSkills(root,controller,pageOf){
     const now=g.time;
     kit.effects=kit.effects.filter(e=>now-e.start<.56);
     if(g.state!=="playing")return;
-    if(!kit.effects.length&&!kit.casts.length&&!kit.spin&&kit.guard<=now&&kit.ward<=now&&kit.hide<=now&&kit.rush<=now&&kit.bless<=now)return;
+    if(controller.aimMove==null&&!kit.effects.length&&!kit.casts.length&&!kit.spin&&kit.guard<=now&&kit.ward<=now&&kit.hide<=now&&kit.rush<=now&&kit.bless<=now)return;
     const project=(v,height=16)=>{const q=g.screenPos(v.x,v.y,height);return {x:q.x*cv.width/g.app.screen.width,y:q.y*cv.height/g.app.screen.height}};
     const groundProject=v=>project(v,0);
     const arc=(a,r,start,end,col,width=3,flat=.62)=>{
