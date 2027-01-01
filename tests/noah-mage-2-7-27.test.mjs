@@ -17,16 +17,16 @@ function setup(indices,matk=100){
 test('First rank, old save and job separation',()=>{
  assert.deepEqual(skills.map(s=>s.n),[8,9,10,11,24,25,26,27]);
  assert.equal(jobPoints({job:"mage",jobLevel:1}),3);
- for(let i=0;i<12;i++){
+ for(let i=0;i<13;i++){
   const page=allocate({},2,1,i,1);
   assert.equal(ranksFor(page,2,1)[i],1);
-  assert.equal(allocate(page,2,1,(i+1)%12,1),null);
-  assert.deepEqual(ranksFor(allocate(page,2,1,i,-1),2,1),Array(12).fill(0));
+  assert.equal(allocate(page,2,1,(i+1)%13,1),null);
+  assert.deepEqual(ranksFor(allocate(page,2,1,i,-1),2,1),Array(13).fill(0));
  }
  const old={levels:Object.fromEntries(Array.from({length:8},(_,i)=>['noah_rank_'+(16+i),i===5?3:1]))};
- assert.deepEqual(ranksFor(old,2,3),[0,0,0,0,0,2,0,0,0,0,0,0]);
+ assert.deepEqual(ranksFor(old,2,3),[0,0,0,0,0,2,0,0,0,0,0,0,0]);
  for(const j of [0,1,3,4,5]){
-   assert.deepEqual(ranksFor({},j,0),Array(j===1?10:8).fill(1));
+   assert.deepEqual(ranksFor({},j,0),j<2?[0,0,0,0,...Array(j===1?6:4).fill(1),...Array(j===1?2:3).fill(0)]:Array(8).fill(1));
    const page=allocate({},j,1,4,1);
    assert.equal(ranksFor(page,j,1)[4],2);
    assert.equal(allocate(page,j,1,5,1),null);
@@ -132,7 +132,8 @@ function bow(){
  const {game,controller,hits,kit:previous}=setup([]);
  previous.detachDamage();
  controller.config=normalizeSkills();game.player.attack=()=>{};game.loadout.weapon={wtype:"활"};
- game.stats.atkRanged=98;controller.target.speedMult=2;
+ game.stats.atkRanged=100; // No free mastery on unallocated pages.
+ controller.target.speedMult=2;
  const kit=new FieldKit(controller,kitFor({id:'archer'}));
  return {game,controller,hits,kit,m:controller.target};
 }

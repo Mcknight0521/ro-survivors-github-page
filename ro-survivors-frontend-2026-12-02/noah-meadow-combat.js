@@ -37,7 +37,7 @@ export function normalizeSkills(saved){
   const raw=saved?.v===2?saved:{}, pages=Array.from({length:FREE_PAGES},(_,i)=>{
     const old=raw.pages?.[i]??blankPage(),levels={};
     for(const [id,rank] of Object.entries(old.levels??{}))levels[id]=id.startsWith("noah_rank_")?(Number.isSafeInteger(rank)&&rank>0?rank:0):level(rank);
-    return {automation:autoOptions(old.automation),paidRanks:old.paidRanks===true,autoSkills:Array.isArray(old.autoSkills)?[...new Set(old.autoSkills.filter(x=>typeof x==="string"))]:[],bindings:Object.fromEntries(Object.entries(old.bindings??{}).filter(([code,id])=>codeOk(code)&&typeof id==="string")),
+    return {automation:autoOptions(old.automation),passiveV2:old.passiveV2===true,paidRanks:old.paidRanks===true,autoSkills:Array.isArray(old.autoSkills)?[...new Set(old.autoSkills.filter(x=>typeof x==="string"))]:[],bindings:Object.fromEntries(Object.entries(old.bindings??{}).filter(([code,id])=>codeOk(code)&&typeof id==="string")),
       bars:Array.isArray(old.bars)?old.bars.map(readBar):[],levels};
   });
   return {v:2,active:raw.active===1?1:0,pages};
@@ -219,7 +219,7 @@ export class Meadow {
   }
   tickWeapon(w,dt){
     if(this.shrines?.active("狂暴")&&w.id===this.game.basicAttack)dt*=1+this.shrines.cfg.attack;
-    if(this.kit&&w.id===this.game.basicAttack)dt*=1+(this.kit.j===1?.01*this.kit.ranks[1]:this.kit.j===5?.015*this.kit.ranks[2]:0)+(this.kit.rush>this.game.time?this.kit.value(23)/100:0);
+    if(this.kit&&w.id===this.game.basicAttack)dt*=1+(this.kit.j===1?(this.game.stats.noahBowSpeed||0):this.kit.j===5?.015*this.kit.ranks[2]:0)+(this.kit.rush>this.game.time?this.kit.value(23)/100:0);
     if(!this.controlled.has(w.id)&&w.id!==this.game.basicAttack){w.update(dt,this.game);return;}
     if(!this.wrapped.has(w)){
       this.wrapped.add(w);const controller=this, original=w.step;
@@ -738,7 +738,7 @@ export function mountSkillPanel(read,save){
           const levels={...page.levels};for(let i=0;i<rankCount(j);i++)delete levels[rankKey(rankId(j,i))];modify({...page,levels});
         });refund.disabled=locked||free===budget;
         const grid=line(body,"");grid.className="noah-grid";
-        for(const i of [...field.map((_,i)=>4+i),0,1,2,3]){
+        for(const i of [...field.map((_,i)=>4+i),0,1,2,3,...(j<3?[rankCount(j)-1]:[])]){
           const s=field[i-4],k=rankId(j,i),l=ranks[i],max=maxRanks[k],name=s?.name??skillNames[k];
           const card=line(grid,"");card.className="noah-card";card.append(icon(j,i));
           const content=line(card,""),title=document.createElement("b");content.append(title);
@@ -992,7 +992,7 @@ export function mountCombat(game,controller,labels,saveConfig){
     const panels=new MutationObserver(syncPanels);
     for(const panel of [chooser,pending])panels.observe(panel,{attributes:true,attributeFilter:["hidden"]});
     const slots=root.querySelector(".noah-slots");
-    const order=controller.kit?.j===2?[27,11,8,9,10,24,25,26]:controller.kit?.j===0?[2,3,0,1]:controller.kit?.j===1?[7,4,5,6,28,29]:[];
+    const order=controller.kit?.j===2?[27,11,8,9,10,24,25,26]:controller.kit?.j===0?[2,3,0,1,30,31]:controller.kit?.j===1?[7,4,5,6,28,29,32]:[];
     const skillKeys=Array.from(slots?.children??[]).map((el,i)=>({el,n:controller.kit.skills[i].n})).filter(x=>!x.el.disabled);
     const priority=n=>order.includes(n)?order.indexOf(n):100+n;
     skillKeys.sort((a,b)=>priority(a.n)-priority(b.n));
@@ -1044,22 +1044,24 @@ const families=[
   "taekwon fighter monk champion star_gladiator soul_linker"
 ].map(s=>s.split(" "));
 const familyNames=["劍士","弓箭手","法師","盜賊","牧師","格鬥家"];
-const skillNames=["強健體魄","鋼鐵之軀","自我修補","武器大師","重擊","旋風斬","衝鋒","防禦姿態","弓術基礎","穩定放弦","追風步","遠望","雙發矢","留傷箭","扇形散射","撤步射擊","魔力研習","魔力容器","調息","咒文熟讀","火矢","冰針","落焰","魔力衣","短刃精通","察隙","輕身","夜行步","潛行","破隱斬","雙刃","迴身刃","祈禱研習","慈心","靜心","信念","曙光彈","治療術","晨光","祝禱","拳法基礎","壯骨","快拳","吐納","三連拳","踏步拳","掃堂腿","疾拳"];
+const skillNames=["血量增幅","鋼鐵之軀","自我修補","武器大師","重擊","旋風斬","衝鋒","防禦姿態","弓術精通","快速射擊","精準射擊","弱點洞察","雙發矢","留傷箭","扇形散射","撤步射擊","魔力精通","魔力增幅","魔力回流","快速詠唱","火矢","冰針","落焰","魔力衣","短刃精通","察隙","輕身","夜行步","潛行","破隱斬","雙刃","迴身刃","祈禱研習","慈心","靜心","信念","曙光彈","治療術","晨光","祝禱","拳法基礎","壯骨","快拳","吐納","三連拳","踏步拳","掃堂腿","疾拳"];
 const mana=[15,3,12,15,14,16,22,12,20,12,32,24,18,20,13,19,12,18,36,20,14,9,18,18];
 const cooldown=[2,0,5,20,2,5,3,5,3,2,7,40,18,6,2,5,2,2,8,5,2,4,4,14];
 // Keep 0–23 and existing rank keys stable for all six families.
 const extraMage=["冰霜新星","雷矢","雷暴","瞬間移動"];
-const rankCount=j=>j===2?12:j===1?10:8;
-const rankId=(j,i)=>j===2&&i>=8?48+i-8:j===1&&i>=8?52+i-8:j*8+i;
-const activeId=(j,i)=>j===2&&i>=4?24+i-4:j===1&&i>=4?28+i-4:j*4+i;
-const skillSlot=n=>n>=28?n-24:n>=24?n-20:n%4;
+const rankCount=j=>[11,12,13,8,8,8][j];
+const fifth=(j,i)=>j<3&&i===rankCount(j)-1;
+skillNames.push(...extraMage,"陷阱投擲","箭雨","防禦增幅","靈巧身法","元素精通","精準射擊","弱點洞察");
+const rankId=(j,i)=>fifth(j,i)?54+j:j===0&&i>=8?59+i-8:j===1&&i===10?61:j===1&&(i===2||i===3)?55+i:j===2&&i>=8?48+i-8:j===1&&i>=8?52+i-8:j*8+i;
+const activeId=(j,i)=>j===0&&i>=4?30+i-4:j===1&&i===6?32:j===2&&i>=4?24+i-4:j===1&&i>=4?28+i-4:j*4+i;
+const skillSlot=n=>n>=30?n-26:n>=28?n-24:n>=24?n-20:n%4;
 const school={8:"fire",9:"ice",10:"fire",16:"holy",24:"ice",25:"lightning",26:"lightning"};
 const groundSpells=new Set([10,24,26]);
 export function kitFor(job){
   const index=id=>families.findIndex(list=>list.includes(id?.replace?.(/_peco$/,"")));
   const j=index(job?.id)>=0?index(job.id):index(job?.base);
   if(j<0)return [];
-  return skillNames.slice(j*8+4,j*8+8).concat(j===2?extraMage:j===1?["陷阱投擲","箭雨"]:[]).map((name,i)=>({
+  return skillNames.slice(j*8+4,j*8+8).concat(j===2?extraMage:j===1?["陷阱投擲","箭雨","迅捷步伐"]:j===0?["盾擊","氣定神閒"]:[]).map((name,i)=>({
     id:"noah_lv1_"+activeId(j,i),name,rank:1,maxLevel:1,usable:true,fieldAction:true,n:activeId(j,i)
   }));
 }
@@ -1067,7 +1069,7 @@ const point=v=>({x:v.x,y:v.y});
 // Radius is derived from the existing area multiplier (area, not linear radius).
 // All six implemented damaging AoEs read this same geometry. No balance changes.
 export function skillAreaRadius(n,unit,rank,areaMult){
-  const factor=({1:2.3,6:6,10:2.5,24:2.5,26:2.5,28:2.5,29:3,15:2,16:1.5,22:2})[n];
+  const factor=({1:2.3,6:6,10:2.5,24:2.5,26:2.5,28:2.5,29:3,30:2.5,15:2,16:1.5,22:2})[n];
   if(factor===undefined)return 0;
   const base=factor*unit*(n===1?Math.sqrt(1+.4*(rank-1)/19):1);
   return base*Math.sqrt(Math.max(.01,areaMult||1));
@@ -1075,10 +1077,10 @@ export function skillAreaRadius(n,unit,rank,areaMult){
 // Project the actual world circle/cone, not a fixed screen-space ellipse.
 // The horizontal extent sizes the authored effect; the footprint itself is exact
 // to the sampled world radius and uses the same centre/angle as the hit query.
-export function projectSkillArea(project,origin,radius,angle=null){
+export function projectSkillArea(project,origin,radius,angle=null,half=Math.PI/3){
   const center=project(origin),fan=angle!==null,steps=fan?16:40,points=[];
   for(let i=0;i<=steps;i++){
-    const a=fan?angle-Math.PI/3+i*2*Math.PI/3/steps:i*Math.PI*2/steps;
+    const a=fan?angle-half+i*2*half/steps:i*Math.PI*2/steps;
     points.push(project({x:origin.x+radius*Math.cos(a),y:origin.y+radius*Math.sin(a)}));
   }
   const radiusX=Math.max(...points.map(p=>Math.abs(p.x-center.x)));
@@ -1091,17 +1093,34 @@ export function paintSkillAreaOutline(ctx,shape,color,alpha=1){
   ctx.beginPath();shape.points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
   ctx.closePath();ctx.stroke();ctx.restore();
 }
-function applyNoahPassives(s,j,ranks){
+const hpFlat=l=>l?Math.round(30+120*(l-1)/9):0;
+const defFlat=l=>l?Math.round(3+97*(l-1)/19):0;
+export function avoidsStun(stats,random=Math.random){
+  return stats.stunAvoid>0&&random()<stats.stunAvoid;
+}
+export function applyNoahPassives(s,j,ranks){
     const [a,b,c,d]=ranks;
     if(s.ext)s.ext.noahVIT=0;
     s.healingPower=1.5*(s.int??0);s.healBonus=j===4?b/100:0;
-    const bonus=j===0?5*a:j===5?8*b:0;s.maxHp+=bonus;
-    if(j===0){s.def+=3*b;s.regen+=10*c}
+    const fifthRank=ranks[rankCount(j)-1]||0;
+    const bonus=j===0?Math.round((s.maxHp+hpFlat(a))*(1+Math.floor(a/2)/100))-s.maxHp:j===5?8*b:0;s.maxHp+=bonus;
+    if(j===0){
+      s.noahDefRate=Math.floor(fifthRank/4)/100;
+      s.def=(s.def||0)+defFlat(fifthRank);
+      s.def+=(s.def+(s.armor||0))*s.noahDefRate;
+      s.regen=(s.regen||0)+2*c;
+      s.stunAvoid=Math.min(1,(s.stunAvoid||0)+.02*b);
+    }
     if(j===5)s.regen+=6*d;
     if(j===3){s.critChance=Math.min(1,s.critChance+.005*b);s.flee=Math.min(.5,s.flee+.005*c)}
-    if(j===2||j===4)s.matk+=2*a;else{s.atk+=2*(j===0?d:a);s.atkRanged+=2*(j===0?d:a)}
-    if(j===2)s.castHaste+=.01*d;
-    if(j===1)s.speedMult*=1+.01*c;
+    if(j===2||j===4)s.matk=(s.matk||0)+2*a;else{s.atk=(s.atk||0)+2*(j===0?d:a);s.atkRanged=(s.atkRanged||0)+2*(j===0?d:a)}
+    if(j===2){s.noahCastReduction=.01*d;s.noahElementChance=.01*fifthRank}
+    if(j===1){
+      s.noahBowSpeed=.01*b;
+      s.extraAccuracy=(s.extraAccuracy||0)+.01*c;
+      s.critChance=Math.min(1,(s.critChance||0)+.005*d);
+      s.flee=Math.min(.5,(s.flee||0)+.01*fifthRank);
+    }
   return bonus;
 }
 export function panelStats(s,hero){
@@ -1126,7 +1145,7 @@ export function damageParts(n,l,power,pct,stats={},part="hit",rawOverride){
     tags.add(school[n]?"spell":"attack");
     if([1,2,6,10,15,16,22,24,26,28,29,30].includes(n))tags.add("area");
     if([4,5,6,7].includes(n))tags.add("projectile");
-    if([0,1,2,13,14,20,21].includes(n))tags.add("melee");
+    if([0,1,2,13,14,20,21,30].includes(n))tags.add("melee");
     if([28,29].includes(n))tags.add("duration");
     if(part==="ground")tags.add("ground");
   }
@@ -1157,6 +1176,11 @@ export class FieldKit{
     if(typeof g.damageEnemy==="function"){
       const original=g.damageEnemy,kit=this;
       const wrapped=function(m,amount,...args){
+        const info=args[0];
+        if(kit.j===1&&!g.pvp&&!info?.burnNoChain&&(info?.src===g.basicAttack||kit.skills.some(s=>s.id===info?.src))){
+          const miss=(m.def?.evasion||0)+(g.stats.accuracyReduction||0)-(g.stats.extraAccuracy||0);
+          if(miss>0&&(g.noahRandom??Math.random)()<Math.min(1,miss))return;
+        }
         const shock=kit.shocks.get(m);
         const bonus=Math.max(shock&&shock.until>g.time?shock.value:0,kit.onStorm(m)?.05:0);
         return original.call(this,m,amount*(1+bonus),...args);
@@ -1170,7 +1194,7 @@ export class FieldKit{
     const hurt=g.hurtPlayer;
     g.hurtPlayer=(amount,enemy,pierce,magic)=>{
       const hp=g.hp;
-      if(magic&&this.j===0)amount*=1-Math.floor(this.ranks[1]/2)/100;
+
       const result=hurt.call(g,amount,enemy,pierce,magic);
       if(g.hp<hp){
         if(this.guard>g.time){this.fx(g.player,g.player,"#e8be87",0,3);this.effects.at(-1).react=true}
@@ -1189,6 +1213,10 @@ export class FieldKit{
     if(!controller.resuming)g.hp+=this.hpBonus;
     for(const s of skills)g.hitElem?.set(s.id,school[s.n]??"neutral");
   }
+  tryStun(apply){
+    if(avoidsStun(this.g.stats,this.g.noahRandom??Math.random))return false;
+    apply();return true;
+  }
   splitWardDamage(damage){
     if(this.j!==2||this.ward<=this.g.time||!(damage>0)||!(this.mp>0))return damage;
     const spent=Math.min(this.mp,damage*this.value(11)/100);
@@ -1203,7 +1231,7 @@ export class FieldKit{
     const mana=manaStats(j,this.ranks,s.int);
     this.max=mana.maxMp;this.mpPerSec=mana.mpPerSec;
     this.mp=Math.min(this.mp??this.max,this.max);
-    this.baseDef=s.def??0;this.baseSpeed=s.speedMult;this.baseReduction=s.damageReduction;
+    this.baseFlee=s.flee||0;this.baseDef=s.def??0;this.baseSpeed=s.speedMult;this.baseReduction=s.damageReduction;
     this.sync();
   }
   rank(n){return this.ranks[4+skillSlot(n)]}
@@ -1212,7 +1240,12 @@ export class FieldKit{
   sync(){
     const g=this.g;
     g.stats.speedMult=this.baseSpeed*(this.c.shrines?.active("神速")?1+this.c.shrines.cfg.speed:1)*(this.spin?.8:this.hide>g.time?1+.03*this.ranks[3]:1);
-    if(this.j===0)g.stats.def=this.baseDef+(this.guard>g.time?this.value(3):0)+(this.chargeUntil>g.time?4+this.rank(2):0);
+    if(this.j===1){
+      const swift=this.swift>g.time?this.rank(32):0;
+      g.stats.flee=Math.min(.5,this.baseFlee+.02*swift);
+      if(swift&&g.classDef?.speed>0)g.stats.speedMult*=1+4*swift/g.classDef.speed;
+    }
+    if(this.j===0)g.stats.def=this.baseDef+((this.guard>g.time?this.value(3):0)+(this.chargeUntil>g.time?4+this.rank(2):0))*(1+(g.stats.noahDefRate||0));
   }
   reveal(){
     if(this.hide&&this.g.hiddenUntil===this.hide)this.g.hiddenUntil=this.g.time;
@@ -1261,11 +1294,18 @@ export class FieldKit{
     this.notice(kind.toUpperCase()+" 藥水");return true
   }
   save(){
-    return [{id:"noah_mp",timer:this.mp},...this.skills.map(s=>({id:s.id,timer:this.left(s.n)}))];
+    return [{id:"noah_mp",timer:this.mp},...(this.swift>this.g.time?[{id:"noah_swift",timer:this.swift-this.g.time}]:[]),
+      ...(this.calm?.left?[{id:"noah_calm",timer:Math.max(0,this.calm.next-this.g.time)+this.calm.left-1}]:[]),
+      ...this.skills.map(s=>({id:s.id,timer:this.left(s.n)}))];
   }
   restore(rows){
     for(const r of rows??[]){
       if(!Number.isFinite(r?.timer))continue;
+      if(r.id==="noah_swift"&&this.j===1&&this.rank(32)&&r.timer>0){this.swift=this.g.time+Math.min(20,r.timer);this.sync()}
+      if(r.id==="noah_calm"&&this.j===0&&this.rank(31)&&r.timer>0){
+        const remaining=Math.min(5,r.timer),left=Math.ceil(remaining);
+        this.calm={left,next:this.g.time+remaining-left+1};
+      }
       if(r.id==="noah_mp")this.mp=clamp(r.timer,0,this.max);
       const s=this.skills.find(x=>x.id===r.id);
       if(s)this.ready.set(s.n,this.g.time+clamp(r.timer,0,cooldown[s.n]));
@@ -1305,7 +1345,7 @@ export class FieldKit{
     map.set(m,{n,rate,next,until:at+duration,from:old?.from??at,x:m.x,y:m.y,moving:false});
   }
   rollIgnite(m,n,raw,at){
-    if((this.g.noahRandom??Math.random)()<Math.min(1,.1+(this.g.stats.igniteChance??0)))this.applyDot(m,n,"ignite",raw,at);
+    if((this.g.noahRandom??Math.random)()<Math.min(1,.1+(this.g.stats.igniteChance??0)+(this.g.stats.noahElementChance||0)))this.applyDot(m,n,"ignite",raw,at);
   }
   deal(m,n,part,raw){
     const g=this.g,skill=this.skills[skillSlot(n)],before=m.hp;
@@ -1398,13 +1438,13 @@ export class FieldKit{
     const g=this.g;
     if(!alive(m))return;
     this.fxSkill=n;const strike=()=>this.fx(g.player,m,({8:"#ff9346",9:"#80e8ff",10:"#ff6638",24:"#80e8ff",25:"#b6baff",26:"#b6baff",16:"#fff4ae"})[n]??["#ffd082","#a5ffba","#68dcff","#de96ff","#fff7ac","#ffbd84"][this.j]);
-    const hpBefore=m.hp,raw=damageParts(n,this.rank(n),this.strikePower(),pct).raw;
+    const hpBefore=m.hp,raw=damageParts(n,this.rank(n),this.strikePower()+(n===30?.1*g.loadout.shieldDef:0),pct).raw;
     for(let i=0;i<count&&alive(m);i++)this.deal(m,n,"hit",raw);
     if(!(m.hp<hpBefore||m.dead))return;
     if(alive(m)&&m.hp>0){
       if(n===5)this.applyDot(m,n,"bleed",raw,g.time);
       if(n===8||n===10)this.rollIgnite(m,n,raw,g.time);
-      if(n===25&&(g.noahRandom??Math.random)()<.1){
+      if(n===25&&(g.noahRandom??Math.random)()<.1+(g.stats.noahElementChance||0)){
         const value=shockEffect(hpBefore-m.hp,m.def.boss?m.def.shockThreshold:m.maxHp);
         if(value&&value>=(this.shocks.get(m)?.value??0))this.shocks.set(m,{value,until:g.time+2});
       }
@@ -1433,7 +1473,7 @@ export class FieldKit{
   }
   area(o,r,fn,color="#ffce76"){
     const g=this.g; // r is already the final damage radius; no second scaling.
-    if(this.fxSkill!==1&&this.fxSkill!==6)this.fx(o,o,color,r);
+    if(this.fxSkill!==1&&this.fxSkill!==6&&this.fxSkill!==30)this.fx(o,o,color,r);
     const targets=this.c.candidates().filter(m=>distance(o,m)<=r+(m.def.radius||0)&&g.walk.lineClear(o.x,o.y,m.x,m.y));
     for(const m of new Set(targets))fn(m);
   }
@@ -1472,6 +1512,7 @@ export class FieldKit{
     if(!this.rank(n))return fail("尚未習得此技能");
     if([2,7,27].includes(n)&&g.canUseRunWeapon?.(this.skills[skillSlot(n)])===false)return fail("目前無法施放位移技能");
     if(this.spin){if(n===1&&!automatic){this.spin=false;this.sync();return true}return fail("先按旋風斬停轉")}
+    if(n===30&&(!g.loadout.shield||!Number.isFinite(g.loadout.shieldDef)))return fail("盾擊需裝備盾牌");
     if(this.needsBow())return fail("請先裝備弓");
     if(g.loadout.missingWeapon)return fail("請先裝備武器");
     if(this.left(n)>0||this.casts.some(q=>q.n===n))return fail("冷卻中");
@@ -1483,19 +1524,19 @@ export class FieldKit{
       p.facingX=dir*(dest.x-p.x);p.facingY=dir*(dest.y-p.y);
       this.mp-=this.cost(n);this.ready.set(n,now+cooldown[n]*Math.max(.2,1/(1+Math.max(0,g.stats.haste||0))));
       c.cancelMelee?.();c.manualMove=false;c.approach=c.escape=c.kitePath=g.movePath=null;
-      if(n===7&&!automatic&&alive(c.target)&&distance(p,c.target)<=this.reach()+.1*u*this.ranks[3]+(c.target.def.radius||0)&&g.inView(c.target.x,c.target.y)&&g.walk.lineClear(p.x,p.y,c.target.x,c.target.y))this.hit(n,c.target,this.value(n));
+      if(n===7&&!automatic&&alive(c.target)&&distance(p,c.target)<=this.reach()+(c.target.def.radius||0)&&g.inView(c.target.x,c.target.y)&&g.walk.lineClear(p.x,p.y,c.target.x,c.target.y))this.hit(n,c.target,this.value(n));
       p.x=dest.x;p.y=dest.y;
       if(n===2)this.charge(from,p);
       this.fx(from,p,n===27?"#9af5ff":"#fff5a2",0,n);this.effects.at(-1).travel=true;
       this.notice(this.skills[skillSlot(n)].name);this.sync();return true;
     }
     const reach=this.reach();
-    const range=[reach,0,u*4,0,reach+.1*u*this.ranks[3],reach+.1*u*this.ranks[3],6*u,reach+.1*u*this.ranks[3],9*u,8*u,8*u,0,0,reach,reach,0,8*u,0,0,0,reach,4*u,0,0,8*u,9*u,8*u,0,6*u,8*u][n];
+    const range=[reach,0,u*4,0,reach,reach,6*u,reach,9*u,8*u,8*u,0,0,reach,reach,0,8*u,0,0,0,reach,4*u,0,0,8*u,9*u,8*u,0,6*u,8*u,n===30?this.areaRadius(30):0,0,0][n];
     if(range&&!alive(c.target))c.cycle();
     const t=c.target;
     if(range){
       if(!alive(t)||!g.inView(t.x,t.y))return fail("請先選敵");
-      if(!automatic&&!c.auto&&[0,2,13,14,20,21].includes(n)&&(distance(p,t)>range+(t.def.radius||0)||!g.walk.lineClear(p.x,p.y,t.x,t.y)))return c.walkMelee(n,range+(t.def.radius||0));
+      if(!automatic&&!c.auto&&[0,2,13,14,20,21,30].includes(n)&&(distance(p,t)>range+(t.def.radius||0)||!g.walk.lineClear(p.x,p.y,t.x,t.y)))return c.walkMelee(n,range+(t.def.radius||0));
       if(distance(p,t)>range+(t.def.radius||0))return fail("距離太遠，請靠近");
       if(!g.walk.lineClear(p.x,p.y,t.x,t.y))return fail("前方有障礙");
       if(n===2&&distance(p,t)<2*u)return fail("太近，改用重擊");
@@ -1504,7 +1545,7 @@ export class FieldKit{
     const ground=t&&point(t),hidden=this.hide>now;
     if(n!==12)this.reveal();
     this.mp-=this.cost(n);this.ready.set(n,now+cooldown[n]*Math.max(.2,1/(1+Math.max(0,g.stats.haste||0))));
-    const delay=(castBase[n]||0)/(1+Math.max(0,g.stats.castHaste||0))/(c.shrines?.active("狂暴")?1+c.shrines.cfg.cast:1);
+    const delay=(castBase[n]||0)*(1-(g.stats.noahCastReduction||0))/(1+Math.max(0,g.stats.castHaste||0))/(c.shrines?.active("狂暴")?1+c.shrines.cfg.cast:1);
     if(this.j===2||this.j===4)p.cast();else p.attack();
     this.notice(this.skills[skillSlot(n)].name);
     const v=this.value(n);
@@ -1513,6 +1554,19 @@ export class FieldKit{
       const hit=(m,v,k)=>this.hit(n,m,v,k),d=t?Math.max(1,distance(p,t)):1;
       switch(n){
         case 0:hit(t,v);break;
+        case 30:{
+          const radius=this.areaRadius(n),half=145*Math.PI/360;
+          const angle=Math.atan2(t.y-p.y,t.x-p.x),dx=Math.cos(angle),dy=Math.sin(angle);
+          this.fx(p,t,"#ffdb8a");Object.assign(this.effects.at(-1),{fan:radius,half});
+          this.area(p,radius,m=>{
+            const x=m.x-p.x,y=m.y-p.y,forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx);
+            const edge=forward*Math.cos(half)+side*Math.sin(half);
+            const gap=edge<0?Math.hypot(x,y):side*Math.cos(half)-forward*Math.sin(half);
+            if(gap<=(m.def.radius||0))hit(m,v);
+          });break;
+        }
+        case 31:this.calm={next:now+1,left:5};this.fx(p,p,"#8bffbb",u);break;
+        case 32:this.swift=now+20;this.fx(p,p,"#b4ffde",u);break;
         case 1:this.spinStart=now;this.spinVisualInterval=1;this.autoSpin=automatic;this.spin=true;this.paid=now+1;this.next=now;c.repeatBasic=false;c.queue.clear();break;
         case 2:case 21:{
           const from=point(p);
@@ -1568,6 +1622,10 @@ export class FieldKit{
     if(p.dead){this.zones=[];this.updateZones(now);return}
     if(now<=this.last||g.state!=="playing")return;
     const dt=Math.min(.25,now-this.last);this.last=now;
+    while(this.calm?.left&&now>=this.calm.next){
+      this.calm.next++;this.calm.left--;
+      g.healPlayer(this.value(31));
+    }
     this.autoDrink();
     this.mp=Math.min(this.max,this.mp+(this.spin?0:dt)*this.mpPerSec);
     this.updateStatuses(now);
@@ -1593,13 +1651,13 @@ export class FieldKit{
     this.sync();
     if(!c.auto||c.aimMove!=null||c.manualMove||c.dodging||this.spin||!alive(c.target)||this.needsBow())return;
     const close=distance(p,c.target)<2.2*u;
-    for(const i of [[2,3,0,1],[4,5,1,2,0,3],[2,4,6,0,1,5,3],[0,1,2,3],[3,1,2,0],[3,1,0,2]][this.j]){
+    for(const i of [[5,3,4,2,0,1],[6,4,5,1,2,0,3],[2,4,6,0,1,5,3],[0,1,2,3],[3,1,2,0],[3,1,0,2]][this.j]){
       if(!this.skills[i])continue;
       const n=this.skills[i].n;
       if(!this.rank(n)||!c.enabled(this.skills[i].id))continue;
       const opts=c.config.pages[c.config.active].automation;
       if(opts?.movement===this.skills[i].id&&(opts.moveNear||opts.moveRed))continue;
-      if(([1,15,22].includes(n)&&!close)||(n===7&&!close)||(n===12&&this.left(13))||
+      if((n===31&&g.hp>=g.stats.maxHp)||([1,15,22].includes(n)&&!close)||(n===7&&!close)||(n===12&&this.left(13))||
         (this.hide>now&&n!==13)||(n===19&&this.bless>now)||([17,18].includes(n)&&g.hp>=g.stats.maxHp*.75))continue;
       if(this.cast(n,true))break;
     }
@@ -1946,10 +2004,10 @@ function mountFieldSkills(root,controller,pageOf){
       }
       const fanAngle=e.fan?Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x):null;
       const areaRadius=e.fan||([10,15,16,22,24,26].includes(n)?e.r:0);
-      const shape=areaRadius?projectSkillArea(groundProject,e.a,areaRadius,fanAngle):null;
+      const shape=areaRadius?projectSkillArea(groundProject,e.a,areaRadius,fanAngle,e.half):null;
       if(shape)paintSkillAreaOutline(ctx,shape,e.color,.55*(1-k));
       const fanEnds=e.fan?Array.from({length:5},(_,i)=>{
-        const a=fanAngle+(i-2)*Math.PI/6;
+        const a=fanAngle+(i-2)*(e.half??Math.PI/3)/2;
         return project({x:e.a.x+e.fan*Math.cos(a),y:e.a.y+e.fan*Math.sin(a)});
       }):[];
       if(n===27){
@@ -1958,6 +2016,9 @@ function mountFieldSkills(root,controller,pageOf){
           ctx.beginPath();ctx.ellipse(pos.x,pos.y,scale*(.12+.38*t),scale*.8,0,0,Math.PI*2);ctx.stroke();
         }
         ctx.restore();
+      }else if(n>=30){
+        const fxId=n===30?6:n===31?17:23;
+        paintSkillEffect(ctx,{...e,n:fxId},{a,b,player,scale,phase:k,shape,fanEnds,pixel});
       }else if(n>=24)paintElement(ctx,n,a,b,scale,k,shape);
       else paintSkillEffect(ctx,e,{a,b,player,scale,phase:k,shape,fanEnds,pixel});
     }
@@ -2078,51 +2139,61 @@ export function jobPoints(ch){
 }
 const maxRanks=[10,10,5,20,20,20,10,10,20,10,5,10,20,20,20,10,20,10,5,10,20,20,20,10,20,10,10,5,10,20,20,20,20,10,5,10,20,20,20,10,20,10,10,5,20,10,20,10];
 Object.assign(maxRanks,{6:20,7:20,14:20,15:20,18:10,19:15,23:20});
-maxRanks.push(20,20,20,5,20,20);
+maxRanks.push(20,20,20,5,20,20,20,10,10,15,10,20,20,5);
 mana.push(mana[10],mana[8],mana[10],20);
-cooldown.push(cooldown[10],4,cooldown[10],15,4,8);
+cooldown.push(cooldown[10],4,cooldown[10],15,4,8,2,20,30);
 const rankKey=i=>"noah_rank_"+i;
-const spentRanks=(list,j)=>list.reduce((sum,r)=>sum+r-(j===2?0:1),0);
+// Existing free active ranks stay playable. New skills and passives cost SP from rank one.
+const floorRank=(j,i)=>j===2||j<2&&i<4||rankId(j,i)>=54?0:1;
+const spentRanks=(list,j)=>list.reduce((sum,r,i)=>sum+r-floorRank(j,i),0);
 export function ranksFor(page,j,budget){
   const list=Array.from({length:rankCount(j)},(_,i)=>{
     const id=rankId(j,i),v=page?.levels?.[rankKey(id)];
-    return Number.isSafeInteger(v)&&v>=1&&v<=maxRanks[id]?v:(j===2?0:1);
+    return Number.isSafeInteger(v)&&v>=1&&v<=maxRanks[id]?v:floorRank(j,i);
   });
+  // Before v2 the first rank of these passives was free, including on serialized pages.
+  if(j<2&&!page?.passiveV2){
+    for(let i=0;i<(j===0?4:2);i++)list[i]=Math.max(0,list[i]-1);
+  }
   // Old allocator serialized all eight free first ranks together.
   if(j===2&&!page?.paidRanks && list.slice(0,8).every(Boolean)) {
     for(let i=0;i<8;i++) list[i]--;
   }
 
-  return spentRanks(list,j)<=budget?list:Array(rankCount(j)).fill(j===2?0:1);
+  return spentRanks(list,j)<=budget?list:list.map((_,i)=>floorRank(j,i));
 }
 export function allocate(page,j,budget,i,delta){
   if(!Number.isSafeInteger(budget)||budget<1||!Number.isInteger(j)||j<0||j>5||![1,-1].includes(delta)||!Number.isInteger(i)||i<0||i>=rankCount(j))return null;
   const ranks=ranksFor(page,j,budget),k=rankId(j,i);
   if(delta===1&&spentRanks(ranks,j)>=budget)return null;
-  if(ranks[i]+delta<(j===2?0:1)||ranks[i]+delta>maxRanks[k])return null;
+  if(ranks[i]+delta<floorRank(j,i)||ranks[i]+delta>maxRanks[k])return null;
   ranks[i]+=delta;
-  return {...page,paidRanks:true,levels:{...page.levels,...Object.fromEntries(ranks.map((r,l)=>[rankKey(rankId(j,l)),r]))}};
+  return {...page,passiveV2:true,paidRanks:true,levels:{...page.levels,...Object.fromEntries(ranks.map((r,l)=>[rankKey(rankId(j,l)),r]))}};
 }
-const mpCurve={28:[15,65],29:[25,100],0:[15,65],1:[3,23],2:[15,65],3:[15,80],4:[15,65],5:[15,65],6:[20,80],7:[15,65],8:[20,80],9:[15,65],11:[10,80],25:[25,100]};
-const costAt=(n,l)=>mpCurve[n]?interpolate(...mpCurve[n],l):n===27?15+5*l:mana[n]+(n===0?5:n===1?2:0)*Math.floor(l/2);
-const amountAt=(n,l)=>n===28?55+5*(l-1):n===29?40+3*(l-1):spellCurve[n]?spellCurve[n][2]:n===11?interpolate(5,80,l):n===3?interpolate(15,100,l):n===27?0:n>=24?amountAt(n===25?8:10,l):[110,70,110,10,60,80,100,110,150,75,160,80,4,120,55,95,105,120,65,3,38,65,85,8][n]+(l-1)*[10,5,5,1,5,5,8,5,12,6,14,0,.5,10,5,7,9,10,5,.5,3,7,7,1][n];
+const mpCurve={30:[15,65],31:[15,80],28:[15,65],29:[25,100],0:[15,65],1:[3,23],2:[15,65],3:[15,80],4:[15,65],5:[15,65],6:[20,80],7:[15,65],8:[20,80],9:[15,65],11:[10,80],25:[25,100]};
+const costAt=(n,l)=>n===32?Math.round(15+53*(l-1)/4):mpCurve[n]?interpolate(...mpCurve[n],l):n===27?15+5*l:mana[n]+(n===0?5:n===1?2:0)*Math.floor(l/2);
+const amountAt=(n,l)=>n===30?105+10*(l-1):n===31?10+2*(l-1):n===32?4*l:n===28?55+5*(l-1):n===29?40+3*(l-1):spellCurve[n]?spellCurve[n][2]:n===11?interpolate(5,80,l):n===3?interpolate(15,100,l):n===27?0:n>=24?amountAt(n===25?8:10,l):[110,70,110,10,60,80,100,110,150,75,160,80,4,120,55,95,105,120,65,3,38,65,85,8][n]+(l-1)*[10,5,5,1,5,5,8,5,12,6,14,0,.5,10,5,7,9,10,5,.5,3,7,7,1][n];
 export function description(j,i,l){
+  if(fifth(j,i))return ["物防 +"+defFlat(l)+"、+"+Math.floor(l/4)+"%","迴避 +"+l+" 百分點","適用元素異常機率 +"+l+" 百分點"][j];
   if(i<4)return [
-    "基礎 HP +"+5*l,"物防 +"+3*l+" · 元素抗性 +"+Math.floor(l/2),"每秒回復 "+10*l+" HP","物攻 +"+2*l,
-    "遠攻 +"+2*l,"普攻速度 +"+l+"%","移速 +"+l+"%","新射擊射程 +"+l/10+" 格",
-    "魔攻 +"+2*l,"MP 上限 +"+30*l+"、+"+Math.floor(l/2)+"%","每秒回復 "+(l*.15).toFixed(2)+"% 最大 MP","詠唱速度 +"+l+"%",
+    "HP +"+hpFlat(l)+"、+"+Math.floor(l/2)+"%","避免暈眩 "+2*l+"%","每秒回復 "+2*l+" HP","物攻 +"+2*l,
+    "物攻 +"+2*l,"攻速 +"+l+"%","額外命中 +"+l+" 百分點","暴擊 +"+l/2+" 百分點",
+    "魔攻 +"+2*l,"MP 上限 +"+30*l+"、+"+Math.floor(l/2)+"%","每秒回復 "+(l*.15).toFixed(2)+"% 最大 MP","詠唱時間 −"+l+"%",
     "物攻 +"+2*l,"暴擊 +"+l/2+" 百分點","迴避 +"+l/2+" 百分點","潛行移速 +"+3*l+"%",
     "魔攻 +"+2*l,"治療效果 +"+l+"%","每秒回復 "+l+" MP","MP 上限 +"+6*l,
     "物攻 +"+2*l,"基礎 HP +"+8*l,"普攻速度 +"+l*1.5+"%","每秒回復 "+6*l+" HP"
   ][j*4+i];
   const n=activeId(j,i-4),v=amountAt(n,l);
   if(spellCurve[n])return ({8:"火",9:"冰",25:"雷"})[n]+"傷 "+(spellCurve[n][0]+(l-1)*spellCurve[n][1])+" + 魔攻 × "+v+"%"+(n===8?" · 10% 點燃，持續 3 秒":"");
+  if(n===30)return "需盾牌 · 前方 145°、半徑 2.5 格 · (物攻 + 盾防 × 10%) × "+v+"%";
+  if(n===31)return "每秒回復 "+v+" HP，共 5 秒";
+  if(n===32)return "迴避 +"+2*l+" 百分點、移速 +"+v+"，持續 20 秒";
   if(n===28)return "投擲 6 格 · 半徑 2.5 格 · 每秒 "+v+"%，共 3 次，區內減速 10%";
   if(n===29)return "射程 8 格 · 半徑 3 格 · 3 秒內 4 次命中，每次 "+v+"%";
   if(n===24||n===26)return (n===24?"冰":"雷")+"傷 "+v+"% · 半徑 2.5 格 · 3 秒"+(n===24?"冰地減速 10%":"雷地承傷 +5%");
   if(n===27)return "方向輸入或點地瞬移 "+(3+l)+" 格內 · 不穿牆、不打斷詠唱";
   if(n>=24)return (n===24?"冰": "雷")+"屬性 "+v+"% · "+(n===25?"9 格":"半徑 2.5 格");
-  return ["近戰重擊 "+v+"%","周身每段 "+v+"% · 範圍 "+Math.round(100+40*(l-1)/19)+"% · 移速 80%，再按停轉","突進 2–4 格 · 物防 +"+(4+l)+" 持續 2 秒 · "+v+"%","物防 +"+v+" · 5 秒",
+  return ["近戰重擊 "+v+"%","周身每段 "+v+"% · 範圍 "+Math.round(100+40*(l-1)/19)+"% · 移速 80%，再按停轉","突進最多 4 格 · 物防 +"+(4+l)+" 持續 2 秒 · "+v+"%","物防 +"+v+" · 5 秒",
     "雙箭各 "+v+"%","射擊 "+v+"% · 流血每秒 50%，持續 5 秒，移動中 ×1.5","前方扇形 "+v+"%","射擊 "+v+"% · 後撤 4 格",
     "火屬性 "+v+"% · 9 格","冰屬性 "+v+"% · 8 格","半徑 2.5 格 · 火 "+v+"% · 地面每半秒 30% 共 6 跳，初擊與每跳各 10% 點燃",interpolate(20,180,l)+" 秒內吸收 "+v+"%，每抵 1 點扣 1 MP",
     "潛行 "+v+" 秒，攻擊或受傷現形","斬擊 "+v+"% · 潛行 "+v*1.5+"%","雙擊各 "+v+"%","周身 2 格 · "+v+"%",
@@ -2158,7 +2229,7 @@ const marks=[
 ];
 function icon(j,i){
  const n=activeId(j,i-4),color=n>=28?"#70edb2":n===27?"#94eaff":n>=24?runeStyle(school[n],n).tint:n===8?"#ff743d":n===9?"#53e7ff":n===10?"#ffb044":colors[j];
- const path=i<4?["M24 41L7 23Q2 6 19 10L24 16L29 10Q46 6 41 23Z","M24 5L40 15L24 43L8 15ZM8 15H40M24 5V43","M24 5V42M6 24H42M11 11L37 37M37 11L11 37","M5 34L23 8L21 24L41 14L24 40L25 26Z"][i]:n===24?"M22 3H26V45H22ZM5 14L7 10L43 34L41 38ZM5 34L41 10L43 14L7 38Z":n===25?"M28 3L9 28H21L17 45L40 17H27Z":n===26?"M16 6L4 26H13L10 41L26 20H17ZM36 6L22 27H31L27 43L44 21H35Z":n===27?"M6 9H16L26 24L16 39H6L16 24ZM23 9H33L43 24L33 39H23L33 24Z":n===28?"M5 12L16 22L24 11L32 22L43 12L37 34H11ZM9 39H39V43H9Z":n===29?"M8 5H12V25H17L10 35L3 25H8ZM22 12H26V33H31L24 44L17 33H22ZM36 5H40V25H45L38 35L31 25H36Z":marks[n];
+ const path=fifth(j,i)?"M24 3L44 12L39 34L24 45L9 34L4 12ZM22 12H26V22H35V26H26V36H22V26H13V22H22Z":i<4?["M24 41L7 23Q2 6 19 10L24 16L29 10Q46 6 41 23Z","M24 5L40 15L24 43L8 15ZM8 15H40M24 5V43","M24 5V42M6 24H42M11 11L37 37M37 11L11 37","M5 34L23 8L21 24L41 14L24 40L25 26Z"][i]:n===24?"M22 3H26V45H22ZM5 14L7 10L43 34L41 38ZM5 34L41 10L43 14L7 38Z":n===25?"M28 3L9 28H21L17 45L40 17H27Z":n===26?"M16 6L4 26H13L10 41L26 20H17ZM36 6L22 27H31L27 43L44 21H35Z":n===27?"M6 9H16L26 24L16 39H6L16 24ZM23 9H33L43 24L33 39H23L33 24Z":n===28?"M5 12L16 22L24 11L32 22L43 12L37 34H11ZM9 39H39V43H9Z":n===29?"M8 5H12V25H17L10 35L3 25H8ZM22 12H26V33H31L24 44L17 33H22ZM36 5H40V25H45L38 35L31 25H36Z":n===30?"M24 4L43 10L39 30L24 45L9 30L5 10ZM22 12H26V34H22ZM13 19H35V23H13Z":n===31?"M18 4H30V18H44V30H30V44H18V30H4V18H18Z":n===32?"M4 8L22 24L4 40H15L33 24L15 8ZM22 8L40 24L22 40H29L47 24L29 8Z":marks[n];
  const img=document.createElement("img");img.alt="";img.className="noah-glyph";
  img.src="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><radialGradient id="a"><stop stop-color="'+color+'"/><stop offset="1" stop-color="#14254b"/></radialGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="'+color+'"/></linearGradient></defs><rect width="48" height="48" rx="9" fill="url(#a)"/><path d="'+path+'" fill="url(#b)" fill-rule="evenodd" stroke="#102147" stroke-width="3" stroke-linejoin="round"/><path d="'+path+'" fill="none" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>');
  return img;
