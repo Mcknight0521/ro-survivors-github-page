@@ -1,5 +1,5 @@
 import {paintSkillEffect,paintSkillStatus,paintSkillChannel,paintSkillCast} from "./noah-skill-vfx.js";
-import {createWhirlwindPainter} from "./noah-whirlwind-fx.js";
+import {createParticleFX} from "./noah-particlefx.js";
 import {effect as newPixelEffect} from "./noah-pixelfx.js";
 // Noah meadow: separate map policy, input and loadout. The host owns all stats,
 // damage, cast/cooldown, loot, experience and settlement.
@@ -1482,7 +1482,7 @@ export class FieldKit{
           if(n===10)this.fields.push({...point(ground),r:this.areaRadius(n),raw:this.strikePower()*v/100*.3,next:g.time+.5,left:6});
           this.area(ground,this.areaRadius(n),m=>hit(m,v),runeStyle(school[n],n).tint);
           if(n!==10)this.placeZone(n,ground,v);break;
-        case 11:this.ward=now+interpolate(20,180,this.rank(11));this.fx(p,p,"#88deff",u);break;
+        case 11:this.wardStart=now;this.ward=now+interpolate(20,180,this.rank(11));this.fx(p,p,"#88deff",u);break;
         case 12:this.hide=now+v;g.hiddenUntil=Math.max(g.hiddenUntil||0,this.hide);c.repeatBasic=false;c.queue.clear();this.fx(p,p,"#ce86ff",u);break;
         case 13:hit(t,hidden?v*1.5:v);break;
         case 14:hit(t,v,2);break;
@@ -1825,15 +1825,14 @@ function mountFieldSkills(root,controller,pageOf){
   cv.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4";
   cv.className="noah-field-layer";document.body.append(cv);const ctx=cv.getContext("2d");
   const pixel=pixelLayer(ctx);
-  const whirlwind=kit.j===0?createWhirlwindPainter():null;
-  let whirlwindMode="original";
+  const sprites=createParticleFX(kit.j);
   let frame;
   function draw(){
     frame=requestAnimationFrame(draw);
     if(cv.width!==innerWidth||cv.height!==innerHeight){cv.width=innerWidth;cv.height=innerHeight}
     ctx.clearRect(0,0,cv.width,cv.height);
     const now=g.time;
-    kit.effects=kit.effects.filter(e=>now-e.start<.56);
+    kit.effects=kit.effects.filter(e=>now-e.start<sprites.duration(e));
     if(g.state!=="playing"||root.querySelector(".noah-loot:not([hidden]),.noah-tools:not([hidden])"))return;
     if(controller.aimMove==null&&!kit.zones.length&&!kit.fields.length&&!kit.dots.size&&!kit.burns.size&&!kit.shocks.size&&!kit.effects.length&&!kit.casts.length&&!kit.spin&&kit.guard<=now&&kit.ward<=now&&kit.hide<=now&&kit.rush<=now&&kit.bless<=now)return;
     const project=(v,height=16)=>{const q=g.screenPos(v.x,v.y,height);return {x:q.x*cv.width/g.app.screen.width,y:q.y*cv.height/g.app.screen.height}};
@@ -1866,17 +1865,22 @@ function mountFieldSkills(root,controller,pageOf){
     if(kit.spin){
       const worldRadius=kit.areaRadius(1),shape=projectSkillArea(groundProject,g.player,worldRadius);
       const radius=shape.radiusX;
-      paintSkillAreaOutline(ctx,shape,whirlwindMode==="official"?"#ffce76":"#a5e8ff",.48);
-      if(whirlwindMode==="official"&&radius>0){
-        if(!whirlwind?.draw(ctx,player,radius,now,kit.spinStart,kit.spinVisualInterval,"official"))
-          bladeTrail(ctx,player,radius,now-kit.spinStart);
+      if(!sprites.draw(ctx,1,now-kit.spinStart,shape.center,2*radius)){
+        paintSkillAreaOutline(ctx,shape,"#a5e8ff",.48);
+        paintSkillChannel(ctx,shape,now,{style:"original",start:kit.spinStart,interval:kit.spinVisualInterval});
       }
-      paintSkillChannel(ctx,shape,now,{style:whirlwindMode,start:kit.spinStart,interval:kit.spinVisualInterval});
     }
     for(const e of kit.effects){
       const a=project(e.a),b=project(e.b),n=e.n,k=clamp((now-e.start)/.56,0,1);
       const stateEnd=({3:kit.guard,11:kit.ward,12:kit.hide,19:kit.bless,23:kit.rush})[n];
       if(stateEnd!==undefined&&stateEnd<=now)continue;
+      if(n===11&&sprites.has(11))continue;
+      if(n===0&&sprites.draw(ctx,0,now-e.start,b,scale*2.5))continue;
+      if(n===2&&sprites.has(2)){
+        if(!e.travel)continue;
+        const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+        if(sprites.draw(ctx,2,now-e.start,mid,Math.max(scale,distance(a,b)),Math.atan2(b.y-a.y,b.x-a.x)))continue;
+      }
       const fanAngle=e.fan?Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x):null;
       const areaRadius=e.fan||([10,15,16,22,24,26].includes(n)?e.r:0);
       const shape=areaRadius?projectSkillArea(groundProject,e.a,areaRadius,fanAngle):null;
@@ -1895,6 +1899,7 @@ function mountFieldSkills(root,controller,pageOf){
       else paintSkillEffect(ctx,e,{a,b,player,scale,phase:k,shape,fanEnds,pixel});
     }
     for(const [n,end] of [[3,kit.guard],[11,kit.ward],[12,kit.hide],[19,kit.bless],[23,kit.rush]]){
+      if(n===11&&end>now&&sprites.draw(ctx,11,now-kit.wardStart,player,scale*2.6,0,kit.mp<=0?.3:1))continue;
       if(end>now)paintSkillStatus(ctx,n,player,scale,now,{opacity:n===11&&kit.mp<=0?.3:1});
     }
     kit.casts.forEach((q,i)=>{
