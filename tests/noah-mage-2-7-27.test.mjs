@@ -8,7 +8,7 @@ function setup(indices,matk=100){
   const saved=noahOnlyConfig(JSON.parse(JSON.stringify(config)),skills);
   const enemy=x=>({x,y:0,hp:10000,def:{radius:0}});
   const enemies=[enemy(40),enemy(61),enemy(67),enemy(30)],hits=[];
-  const game={time:1,state:"playing",hp:100,stats:{maxHp:100,matk,castHaste:0,speedMult:1,damageReduction:0},weapons:[],hitElem:new Map(),
+  const game={noahRandom:()=>1,time:1,state:"playing",hp:100,stats:{maxHp:100,matk,castHaste:0,speedMult:1,damageReduction:0},weapons:[],hitElem:new Map(),
     player:{x:0,y:0,cast(){}},walk:{lineClear:(x,y,a)=>a!==30},inView:()=>true,
     loadout:{noahSP:indices.length},damageEnemy(m,d,info){hits.push({m,d,...info});m.hp-=d}};
   const controller={game,target:enemies[0],size:10,candidates:()=>[...enemies,enemies[1]],config:saved};
@@ -38,20 +38,20 @@ for(const [i,s] of skills.entries())test(s.name,()=>{
  assert.equal(kit.cast(skills[(i+1)%8].n,true),false);
  const mp=kit.mp;
  assert.equal(kit.cast(n,false,n===27?{x:20,y:0}:null),true);
- assert.equal(kit.mp,mp-[20,12,32,24,32,20,32,20][i]);
+ assert.equal(kit.mp,mp-[20,15,32,10,32,25,32,20][i]);
  assert.equal(kit.cast(n),false);
  const saved=kit.save();
  const other=setup([i]).kit;other.restore(saved);
  assert.equal(other.left(n),kit.left(n));assert.equal(other.mp,kit.mp);
  game.time+=2.1;kit.tick();
  if(n===27){assert.equal(hits.length,0);assert.equal(game.player.x,20);return}
- if(n===11){assert.equal(hits.length,0);assert.equal(kit.splitWardDamage(10),2);return}
+ if(n===11){assert.equal(hits.length,0);assert.equal(kit.splitWardDamage(10),9.5);return}
  const area=[10,24,26].includes(n);
  assert.equal(hits.length,area?2:1);
  for(const h of hits){
    assert.equal(h.noahElement,["fire","ice","fire",null,"ice","lightning","lightning"][i]);
    assert.equal(h.src,s.id);assert.equal(h.part,s.name);
-   assert.equal(h.d,[150,75,160,0,160,150,160][i]);
+   assert.equal(h.d,[180,135,160,0,160,210,160][i]);
  }
  if(area)assert.equal(skillAreaRadius(n,10,1,4),50);
 });
@@ -60,7 +60,7 @@ test("Independent casts, resource and distance checks",()=>{
  controller.target.x=150;assert.equal(kit.cast(24),false);
  controller.target.x=40;kit.mp=0;assert.equal(kit.cast(24),false);kit.mp=300;
  for(const n of [24,25,26])assert.ok(kit.cast(n));
- game.time+=1.1;kit.tick();assert.equal(hits.length,1);assert.equal(hits[0].d,300);
+ game.time+=1.51;kit.tick();assert.equal(hits.length,1);assert.equal(hits[0].d,410);
  game.time+=1;kit.tick();assert.equal(hits.length,5);
 });
 test("New visual effects draw finite paths",()=>{
@@ -79,5 +79,51 @@ test("Unlocked auto skill, obstacle and zero MP",()=>{
  controller.auto=true;controller.enabled=id=>id==="noah_lv1_25";
  game.walk.lineClear=()=>false;game.time+=.1;kit.tick();assert.equal(kit.casts.length,0);
  game.walk.lineClear=()=>true;game.time+=.1;kit.tick();assert.equal(kit.casts.length,1);
- game.time+=1.1;kit.tick();assert.equal(hits.length,1);
+ game.time+=1.51;kit.tick();assert.equal(hits.length,1);
+});
+import {damageParts,paintNoahStatuses,arcLayout} from "../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js";
+test("Card increases and independent more multiplier",()=>{
+ const stats={damageMult:1.03,dotDmg:.03,noahModifiers:[{tag:"spell",kind:"more",rate:.5}]};
+ for(const [part,val] of [["hit",154.5],["ground",159],["ignite",106],["bleed",106]]){
+   const r=damageParts(10,1,0,0,stats,part,100);
+   assert.ok(Math.abs(r.host*1.03-val)<1e-8);
+ }
+});
+test("Fire arrow, strongest ignite, expiry and independent bleed",()=>{
+ const {kit,controller,game,hits}=setup([0]),m=controller.target;
+ game.noahRandom=()=>.0999;kit.hit(8,m,150);kit.rollIgnite(m,10,10,1);
+ kit.applyDot(m,5,"bleed",100,1);
+ for(let i=0;i<5;i++){game.time++;if(i===1)m.x++;kit.tick()}
+ assert.deepEqual(hits.filter(x=>x.part==="點燃").map(x=>x.d),[108,108,108]);
+ assert.deepEqual(hits.filter(x=>x.part==="流血").map(x=>x.d),[50,75,50,50,50]);
+ assert.equal(kit.burns.size+kit.dots.size,0);
+ game.noahRandom=()=>.1;kit.rollIgnite(m,8,100,6);assert.equal(kit.burns.size,0);
+});
+test("Ground rolls each half second, deterministic catch-up, no duplicate targets",()=>{
+ const {kit,controller,game,hits}=setup([2]),m=controller.target;
+ controller.candidates=()=>[m,m];let rolls=0;
+ game.noahRandom=()=>++rolls===2?0:1;
+ kit.cast(10);game.time+=2;kit.tick();game.time+=4;kit.tick();
+ assert.equal(rolls,7);
+ assert.deepEqual(hits.filter(x=>x.part==="落焰地面").map(x=>x.d),Array(6).fill(48));
+ assert.equal(hits.filter(x=>x.part==="點燃"&&Math.abs(x.d-28.8)<1e-8).length,3);
+ assert.equal(kit.fields.length,0);
+});
+test("Combat clock VFX paths, death cleanup",()=>{
+ const {kit,controller,game}=setup([2]),m=controller.target;
+ kit.cast(10);game.time+=2;kit.tick();
+ for(const k of ["bleed","ignite"])kit.applyDot(m,10,k,100,game.time);
+ let draws=0;
+ const ctx=new Proxy({},{get:()=> (...args)=>{draws++;assert.ok(args.every(Number.isFinite))}});
+ for(let i=0;i<60;i++)paintNoahStatuses(ctx,kit,m=>m,m=>m,28,game.time+i/30);
+ assert.ok(draws>1000);m.dead=true;game.time+=1/60;kit.tick();assert.equal(kit.burns.size+kit.dots.size,0);
+});
+test("Touch controls do not overlap",()=>{
+ for(const [w,h] of [[320,568],[390,844],[844,390],[568,320]]){
+   const {skills,tools,attack}=arcLayout(w,h),a=[...skills,...tools,attack];
+   for(const [i,p] of a.entries()){
+     assert.ok(p.x+p.size/2<w&&p.y+p.size/2<h);
+     for(const q of a.slice(i+1))assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>=(p.size+q.size)/2);
+   }
+ }
 });
