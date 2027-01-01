@@ -28,7 +28,7 @@ const readBar=(bar,i)=>({id:typeof bar?.id==="string"?bar.id:"bar"+i,vertical:ba
 const movementIds=new Set(["noah_lv1_2","noah_lv1_7","noah_lv1_27"]);
 export function autoOptions(raw={}){
   const pct=(n,fallback)=>Number.isInteger(n)&&n>=1&&n<=99?n:fallback;
-  return {moveRed:raw?.moveRed===true,moveNear:raw?.moveNear===true,movement:movementIds.has(raw?.movement)?raw.movement:null,evade:raw?.evade!==false,hp:raw?.hp===true,mp:raw?.mp===true,
+  return {moveOff:raw?.moveOff===true,moveRed:raw?.moveRed===true,moveNear:raw?.moveNear===true,movement:movementIds.has(raw?.movement)?raw.movement:null,evade:raw?.evade!==false,hp:raw?.hp===true,mp:raw?.mp===true,
     hpAt:pct(raw?.hpAt,50),mpAt:pct(raw?.mpAt,30)};
 }
 export function normalizeSkills(saved){
@@ -176,7 +176,10 @@ export class Meadow {
   timers(){return (this.kit?.save()??[]).concat(this.game.weapons.filter(w=>this.controlled.has(w.id)||w.id===this.game.basicAttack).map(w=>({id:w.id,timer:Math.max(0,w.timer||0),cdTotal:w.cdTotal||0})));}
   restoreTimers(saved){
     const skills=this.game.loadout.noahMeadowCatalog?.filter(s=>s.fieldAction)??[];
-    if(skills.length>0&&!this.kit){this.kit=new FieldKit(this,skills);this.kit.restore(Array.isArray(saved)?saved:[])}
+    if(skills.length>0&&!this.kit){this.kit=new FieldKit(this,skills);this.kit.restore(Array.isArray(saved)?saved:[]);
+      const o=this.config.pages[this.config.active].automation;
+      const move=this.movementChoices?.()[0];
+      if(move&&o&&!o.moveOff&&!o.movement&&!this.game.noahManual)Object.assign(o,{movement:move.id,moveRed:true,moveNear:true})}
     for(const row of Array.isArray(saved)?saved:[]){const w=this.game.weapons.find(w=>w.id===row.id);if(w&&Number.isFinite(row.timer)&&row.timer>=0){w.timer=row.timer;if(Number.isFinite(row.cdTotal))w.cdTotal=row.cdTotal;}}}
   checkpoint(){
     this.respawn();
@@ -280,6 +283,12 @@ export class Meadow {
   cycle(){const list=this.candidates().filter(e=>this.game.inView(e.x,e.y));return this.select(list[(list.indexOf(this.target)+1)%list.length]);}
   stop(){this.aimMove=null;this.manualMove=false;this.kitePath=null;if(this.kit){this.kit.spin=false;this.kit.sync()}this.auto=false;this.select(null);this.game.movePath=null;}
   request(id){this.cancelMelee();const s=this.kit?.skills.find(x=>x.id===id);const cancel=this.aimMove===s?.n;this.aimMove=null;
+    if(s&&this.auto&&!this.game.noahManual&&movementIds.has(id)){
+      if(this.manualMove)return;
+      if(s.n!==27&&alive(this.target))return this.kit.cast(s.n);
+      if(!this.tryMovement(null,null,s))this.kit.notice("位移未就緒或無安全落點");
+      return;
+    }
     if(s&&(s.n===27||(!alive(this.target)&&movementIds.has(id)))){
       if(cancel)return this.kit.notice("已取消位移");
       if(this.game.canUseRunWeapon?.(s)===false||!this.kit.rank(s.n)||this.kit.left(s.n)||this.kit.mp<this.kit.cost(s.n)||this.kit.spin||this.kit.needsBow()||this.game.loadout.missingWeapon)return this.kit.cast(s.n);
@@ -437,10 +446,10 @@ export class Meadow {
     return (this.kit?.skills??[]).filter(s=>movementIds.has(s.id)&&bound.includes(s.id)&&this.kit.rank(s.n)>0);
   }
 
-  tryMovement(key,away){
+  tryMovement(key,away,pressed){
     const options=this.config.pages[this.config.active].automation;
-    if(!options?.[key])return false;
-    const skill=this.readyMovement();
+    if(!pressed&&!options?.[key])return false;
+    const skill=pressed??this.readyMovement();
     if(!skill)return false;
     const g=this.game,p=g.player,u=this.size,n=skill.n,r=this.kit.moveRange(n);
     const angle=away?Math.atan2(away.y-p.y,away.x-p.x):0;
@@ -460,7 +469,7 @@ export class Meadow {
           if(!w.inside(p.x,p.y))for(let j=1;j<radius*4/u;j++)
             if(w.inside(p.x+j*u/4*Math.cos(a),p.y+j*u/4*Math.sin(a)))safe=false;
         }
-        if(safe)return this.kit.cast(n,true,dest);
+        if(safe)return this.kit.cast(n,!pressed,dest);
       }
       if(n!==27)break;
     }
@@ -594,11 +603,14 @@ function uiStyle(){
  #hud #skillbar.noah-touch .skill-slot>span:first-of-type{display:none}
  #hud #skillbar.noah-touch .skill-slot:not(.ready) img{filter:grayscale(.95)}
  #hud #skillbar.noah-touch [data-flask]{color:white!important}
- #hud #skillbar.noah-touch [data-flask] b{font-size:0}
- #hud #skillbar.noah-touch [data-flask]::after{content:attr(data-count);position:absolute;right:4px;bottom:2px;background:#132036;border-radius:10px;padding:1px 4px}
+ #hud #skillbar.noah-touch [data-flask]>span:nth-child(2){display:none!important}
+ #hud #skillbar.noah-touch #noah-meadow-combat [data-flask]{display:grid!important;place-items:center;gap:0!important}
+ #hud #skillbar.noah-touch [data-flask]>span:first-child{margin:0;transform:translate(-1px,-1px) scale(.93)}
+ #hud #skillbar.noah-touch [data-flask]::after{content:attr(data-count);position:absolute;right:5px;bottom:4px;background:#132036;border-radius:10px;padding:1px 4px;font:bold 12px/14px sans-serif}
   #hud #skillbar.noah-touch #noah-meadow-combat .pad-key:is(.primary,[aria-expanded=true]){background:#20559c;color:white}
  #hud .noah-touch .noah-note{pointer-events:none;font-size:11px;line-height:1.3}
  #hud .noah-touch .pad-meter{grid-area:1/1/2/3;align-self:center;color:white;text-shadow:0 1px 3px #001129;background:#102647aa;border-radius:6px;max-height:42px;overflow:hidden}
+ body:has(.noah-loot:not([hidden]),.noah-tools:not([hidden]),#skillbar.show-native) .noah-field-layer{visibility:hidden!important}
  #hud .noah-touch .noah-tools,#hud .noah-touch .noah-loot{
    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);bottom:auto;
    width:min(320px,86vw);max-width:none;max-height:74dvh;overflow:auto;overscroll-behavior:contain;
@@ -755,7 +767,7 @@ export function mountCombat(game,controller,labels,saveConfig){
   for(const type of ["click","pointerdown","pointerup","wheel"])root.addEventListener(type,e=>e.stopPropagation());
   const status=line(root,"");status.className="noah-note";
   const actions=line(root,"");actions.className="noah-actions";
-  const mode=combatButton(actions,"手動",()=>{controller.auto=!controller.auto;if(!controller.auto)controller.stop()});
+  const mode=combatButton(actions,"手動",()=>{controller.auto=!controller.auto;controller.aimMove=null;if(!controller.auto)controller.stop()});
   mode.disabled=!!game.noahManual;mode.title=game.noahManual?"限手動戰鬥":"手動／自動戰鬥";
   const targetKey=combatButton(actions,"選敵",()=>controller.cycle());targetKey.title=keyName(controls.target);
   const attackKey=combatButton(actions,"普攻",()=>controller.request(game.basicAttack));attackKey.title=keyName(controls.attack);
@@ -867,7 +879,7 @@ export function mountCombat(game,controller,labels,saveConfig){
           unavailable.disabled=true;select.add(unavailable);
         }
         select.value=opts.movement??"";
-        select.onchange=()=>change(page.autoSkills,{...opts,movement:select.value||null});
+        select.onchange=()=>change(page.autoSkills,{...opts,movement:select.value||null,moveOff:!select.value,moveRed:!!select.value,moveNear:!!select.value});
         label.append("自動位移 ",select);chooser.append(label);
         if(opts.movement){
           for(const [key,name] of [["moveRed","身在紅色預警內"],["moveNear","閃避小怪時"]]){
@@ -937,7 +949,7 @@ export function mountCombat(game,controller,labels,saveConfig){
     const panels=new MutationObserver(syncPanels);
     for(const panel of [chooser,pending])panels.observe(panel,{attributes:true,attributeFilter:["hidden"]});
     const slots=root.querySelector(".noah-slots");
-    const order=controller.kit?.j===2?[27,11,8,9,10,24,25,26]:controller.kit?.j===0?[2,3,0,1]:controller.kit?.j===1?[7,4,5,6]:[];
+    const order=controller.kit?.j===2?[27,11,8,9,10,24,25,26]:controller.kit?.j===0?[2,3,0,1]:controller.kit?.j===1?[7,4,5,6,28,29]:[];
     const skillKeys=Array.from(slots?.children??[]).map((el,i)=>({el,n:controller.kit.skills[i].n})).filter(x=>!x.el.disabled);
     const priority=n=>order.includes(n)?order.indexOf(n):100+n;
     skillKeys.sort((a,b)=>priority(a.n)-priority(b.n));
@@ -994,17 +1006,17 @@ const mana=[15,3,12,15,14,16,22,12,20,12,32,24,18,20,13,19,12,18,36,20,14,9,18,1
 const cooldown=[2,0,5,20,2,5,3,5,3,2,7,40,18,6,2,5,2,2,8,5,2,4,4,14];
 // Keep 0–23 and existing rank keys stable for all six families.
 const extraMage=["冰霜新星","雷矢","雷暴","瞬間移動"];
-const rankCount=j=>j===2?12:8;
-const rankId=(j,i)=>j===2&&i>=8?48+i-8:j*8+i;
-const activeId=(j,i)=>j===2&&i>=4?24+i-4:j*4+i;
-const skillSlot=n=>n>=24?n-20:n%4;
+const rankCount=j=>j===2?12:j===1?10:8;
+const rankId=(j,i)=>j===2&&i>=8?48+i-8:j===1&&i>=8?52+i-8:j*8+i;
+const activeId=(j,i)=>j===2&&i>=4?24+i-4:j===1&&i>=4?28+i-4:j*4+i;
+const skillSlot=n=>n>=28?n-24:n>=24?n-20:n%4;
 const school={8:"fire",9:"ice",10:"fire",16:"holy",24:"ice",25:"lightning",26:"lightning"};
 const groundSpells=new Set([10,24,26]);
 export function kitFor(job){
   const index=id=>families.findIndex(list=>list.includes(id?.replace?.(/_peco$/,"")));
   const j=index(job?.id)>=0?index(job.id):index(job?.base);
   if(j<0)return [];
-  return skillNames.slice(j*8+4,j*8+8).concat(j===2?extraMage:[]).map((name,i)=>({
+  return skillNames.slice(j*8+4,j*8+8).concat(j===2?extraMage:j===1?["陷阱投擲","箭雨"]:[]).map((name,i)=>({
     id:"noah_lv1_"+activeId(j,i),name,rank:1,maxLevel:1,usable:true,fieldAction:true,n:activeId(j,i)
   }));
 }
@@ -1012,7 +1024,7 @@ const point=v=>({x:v.x,y:v.y});
 // Radius is derived from the existing area multiplier (area, not linear radius).
 // All six implemented damaging AoEs read this same geometry. No balance changes.
 export function skillAreaRadius(n,unit,rank,areaMult){
-  const factor=({1:2.3,6:6,10:2.5,24:2.5,26:2.5,15:2,16:1.5,22:2})[n];
+  const factor=({1:2.3,6:6,10:2.5,24:2.5,26:2.5,28:2.5,29:3,15:2,16:1.5,22:2})[n];
   if(factor===undefined)return 0;
   const base=factor*unit*(n===1?Math.sqrt(1+.4*(rank-1)/19):1);
   return base*Math.sqrt(Math.max(.01,areaMult||1));
@@ -1069,9 +1081,10 @@ export function damageParts(n,l,power,pct,stats={},part="hit",rawOverride){
   if(ailment){tags.add("ailment");tags.add(part)}
   else{
     tags.add(school[n]?"spell":"attack");
-    if([1,2,6,10,15,16,22,24,26,28,30].includes(n))tags.add("area");
+    if([1,2,6,10,15,16,22,24,26,28,29,30].includes(n))tags.add("area");
     if([4,5,6,7].includes(n))tags.add("projectile");
-    if([0,1,2,13,14,20,21,28].includes(n))tags.add("melee");
+    if([0,1,2,13,14,20,21].includes(n))tags.add("melee");
+    if([28,29].includes(n))tags.add("duration");
     if(part==="ground")tags.add("ground");
   }
   const base=spellCurve[n],raw=rawOverride??((base?base[0]+(l-1)*base[1]:0)+power*pct/100);
@@ -1096,7 +1109,19 @@ export class FieldKit{
     this.skills=skills;this.j=skills[0].n>>2;
     this.ranks=ranksFor(controller.config.pages[controller.config.active],this.j,g.loadout.noahSP??jobPoints(g.charExp??{}));
     this.flasks={hp:30,mp:30};this.paidKills=new WeakSet();
-    this.ready=new Map();this.effects=[];this.casts=[];this.dots=new Map();this.burns=new Map();this.fields=[];this.shocks=new Map();
+    this.ready=new Map();this.effects=[];this.casts=[];this.dots=new Map();this.burns=new Map();this.zones=[];this.slowed=new Map();
+    // Shared with basic attacks. Use only the strongest shock.
+    if(typeof g.damageEnemy==="function"){
+      const original=g.damageEnemy,kit=this;
+      const wrapped=function(m,amount,...args){
+        const shock=kit.shocks.get(m);
+        const bonus=Math.max(shock&&shock.until>g.time?shock.value:0,kit.onStorm(m)?.05:0);
+        return original.call(this,m,amount*(1+bonus),...args);
+      };
+      g.damageEnemy=wrapped;
+      this.detachDamage=()=>{if(g.damageEnemy===wrapped)g.damageEnemy=original};
+    }
+    this.fields=[];this.shocks=new Map();
     this.last=g.time;this.guard=this.ward=this.bless=this.rush=this.hide=0;
     this.message="";this.until=0;this.spin=false;
     const hurt=g.hurtPlayer;
@@ -1242,8 +1267,7 @@ export class FieldKit{
   deal(m,n,part,raw){
     const g=this.g,skill=this.skills[skillSlot(n)],before=m.hp;
     const result=damageParts(n,1,0,0,g.stats,part,raw);
-    const amp=this.shocks.get(m);
-    const amount=result.host*(amp&&amp.until>g.time?1+amp.value:1);
+    const amount=result.host;
     if(!(amount>0))return false;
     const label={ground:"落焰地面",ignite:"點燃",bleed:"流血"}[part];
     g.damageEnemy(m,amount,{noahElement:result.element,src:skill.id,part:label??skill.name,
@@ -1251,7 +1275,43 @@ export class FieldKit{
       fromX:g.player.x,fromY:g.player.y});
     return m.hp<before||m.dead;
   }
+  inside(z,m){
+    return alive(m)&&m.hp>0&&distance(z,m)<=z.r+(m.def.radius||0)&&this.g.walk.lineClear(z.x,z.y,m.x,m.y);
+  }
+  onStorm(m){return this.zones.some(z=>z.n===26&&z.end>this.g.time&&this.inside(z,m))}
+  placeZone(n,at,v){
+    const start=this.g.time;
+    this.zones.push({...point(at),n,r:this.areaRadius(n),start,end:start+3,
+      next:start+(n===29?.75:1),left:n===29?4:n===28?3:0,raw:this.strikePower()*v/100});
+    this.updateZones(start);
+  }
+  updateZones(now){
+    if(!this.zones.length&&!this.slowed.size)return;
+    const slowed=new Set(),targets=new Set(this.g.enemies??this.c.candidates());
+    for(const z of this.zones){
+      const pulses=z.left&&now+1e-8>=z.next;
+      if(!pulses&&z.n!==28&&z.n!==24)continue;
+      const inside=[];
+      for(const m of targets)if(this.inside(z,m)){
+        if(z.end>now&&(z.n===28||z.n===24))slowed.add(m);
+        if(pulses)inside.push(m);
+      }
+      while(z.left&&now+1e-8>=z.next){
+        for(const m of inside)if(alive(m)&&m.hp>0)this.deal(m,z.n,"hit",z.raw);
+        z.next+=z.n===29?.75:1;z.left--;
+      }
+    }
+    for(const [m,d] of this.slowed)if(!slowed.has(m)||!alive(m)||m.speedMult!==d.applied){
+      if(m.speedMult===d.applied)m.speedMult=d.before;
+      this.slowed.delete(m);
+    }
+    for(const m of slowed)if(alive(m)&&!this.slowed.has(m)&&Number.isFinite(m.speedMult)){
+      const before=m.speedMult;m.speedMult=before*.9;this.slowed.set(m,{before,applied:m.speedMult});
+    }
+    this.zones=this.zones.filter(z=>z.end>now);
+  }
   updateStatuses(now){
+    this.updateZones(now);
     const g=this.g;
     // Process missed ground pulses in order, advancing existing dots first.
     while(this.fields.length){
@@ -1372,7 +1432,7 @@ export class FieldKit{
       this.notice(this.skills[skillSlot(n)].name);this.sync();return true;
     }
     const reach=this.reach();
-    const range=[reach,0,u*4,0,reach+.1*u*this.ranks[3],reach+.1*u*this.ranks[3],6*u,reach+.1*u*this.ranks[3],9*u,8*u,8*u,0,0,reach,reach,0,8*u,0,0,0,reach,4*u,0,0,8*u,9*u,8*u][n];
+    const range=[reach,0,u*4,0,reach+.1*u*this.ranks[3],reach+.1*u*this.ranks[3],6*u,reach+.1*u*this.ranks[3],9*u,8*u,8*u,0,0,reach,reach,0,8*u,0,0,0,reach,4*u,0,0,8*u,9*u,8*u,0,6*u,8*u][n];
     if(range&&!alive(c.target))c.cycle();
     const t=c.target;
     if(range){
@@ -1417,9 +1477,11 @@ export class FieldKit{
         case 7:hit(t,v);this.step(p.x+4*u*(p.x-t.x)/d,p.y+4*u*(p.y-t.y)/d);break;
         case 25:case 8:if(alive(t))hit(t,v);break;
         case 9:hit(t,v);break;
+        case 28:case 29:this.placeZone(n,ground,v);break;
         case 24:case 26:case 10:
           if(n===10)this.fields.push({...point(ground),r:this.areaRadius(n),raw:this.strikePower()*v/100*.3,next:g.time+.5,left:6});
-          this.area(ground,this.areaRadius(n),m=>hit(m,v),runeStyle(school[n],n).tint);break;
+          this.area(ground,this.areaRadius(n),m=>hit(m,v),runeStyle(school[n],n).tint);
+          if(n!==10)this.placeZone(n,ground,v);break;
         case 11:this.ward=now+interpolate(20,180,this.rank(11));this.fx(p,p,"#88deff",u);break;
         case 12:this.hide=now+v;g.hiddenUntil=Math.max(g.hiddenUntil||0,this.hide);c.repeatBasic=false;c.queue.clear();this.fx(p,p,"#ce86ff",u);break;
         case 13:hit(t,hidden?v*1.5:v);break;
@@ -1445,7 +1507,8 @@ export class FieldKit{
 
   tick(){
     const g=this.g,c=this.c,now=g.time,p=g.player,u=c.size;
-    if(now<=this.last||g.state!=="playing"||p.dead)return;
+    if(p.dead){this.zones=[];this.updateZones(now);return}
+    if(now<=this.last||g.state!=="playing")return;
     const dt=Math.min(.25,now-this.last);this.last=now;
     this.autoDrink();
     this.mp=Math.min(this.max,this.mp+(this.spin?0:dt)*this.mpPerSec);
@@ -1472,7 +1535,7 @@ export class FieldKit{
     this.sync();
     if(!c.auto||c.aimMove!=null||c.manualMove||c.dodging||this.spin||!alive(c.target)||this.needsBow())return;
     const close=distance(p,c.target)<2.2*u;
-    for(const i of [[2,3,0,1],[1,2,0,3],[2,4,6,0,1,5,3],[0,1,2,3],[3,1,2,0],[3,1,0,2]][this.j]){
+    for(const i of [[2,3,0,1],[4,5,1,2,0,3],[2,4,6,0,1,5,3],[0,1,2,3],[3,1,2,0],[3,1,0,2]][this.j]){
       if(!this.skills[i])continue;
       const n=this.skills[i].n;
       if(!this.rank(n)||!c.enabled(this.skills[i].id))continue;
@@ -1629,6 +1692,36 @@ export function paintNoahStatuses(ctx,kit,project,groundProject,scale,now){
     ctx.bezierCurveTo(x+r*.7,y-r,x+r*.55,y,x,y);
     ctx.fill();
   }
+  for(const z of kit.zones){
+    const shape=projectSkillArea(groundProject,z,z.r);
+    const tint=({24:"#85edff",26:"#c49aff",28:"#60f99e",29:"#ffe788"})[z.n];
+    const t=now-z.start;
+    ctx.save();paintSkillAreaOutline(ctx,shape,tint,.84);
+    ctx.clip();ctx.fillStyle=tint+"36";ctx.fill();ctx.strokeStyle=tint;ctx.lineWidth=1.6;
+    const pt=(x,y)=>groundProject({x:z.x+x*z.r,y:z.y+y*z.r});
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,dx=Math.cos(a),dy=Math.sin(a);
+      const at=(r,b=0)=>pt(r*dx-b*dy,r*dy+b*dx);
+      const path=(...points)=>{ctx.beginPath();for(const q of points)ctx.lineTo(q.x,q.y);ctx.stroke()};
+      ctx.globalAlpha=.74+.22*Math.cos(t*7+i);
+      if(z.n===24){
+        path(at(.06),at(.94));path(at(.47,-.14),at(.68),at(.47,.14));
+      }else if(z.n===26){
+        if(i%2)continue;
+        const b=Math.sin(Math.floor(t*13)+i)*.19;
+        path(at(.08),at(.32,b),at(.47,-b),at(.63,b),at(.94));
+      }else if(z.n===28){
+        path(at(.87,-.18),at(.58+.14*Math.cos(t*6)),at(.87,.18));
+        path(at(.41),pt(.41*Math.cos(a+.524),.41*Math.sin(a+.524)));
+      }else{
+        const q=at(.25+(i*7%11)*.06),h=scale*Math.max(0,1-(t%.75)/.61);
+        const x=q.x+h*.4,y=q.y-h;
+        path({x,y},{x:x+scale*.2,y:y-scale*.5});
+        path({x:x-3,y:y-6},{x,y},{x:x+6,y:y-3});
+      }
+    }
+    ctx.restore();
+  }
   for(const f of kit.fields){
     const shape=projectSkillArea(groundProject,f,f.r);
     paintSkillAreaOutline(ctx,shape,"#ffb545",.78);
@@ -1730,19 +1823,10 @@ function mountFieldSkills(root,controller,pageOf){
   });
   const cv=document.createElement("canvas");
   cv.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4";
-  document.body.append(cv);const ctx=cv.getContext("2d");
+  cv.className="noah-field-layer";document.body.append(cv);const ctx=cv.getContext("2d");
   const pixel=pixelLayer(ctx);
   const whirlwind=kit.j===0?createWhirlwindPainter():null;
   let whirlwindMode="original";
-  if(kit.j===0){
-    const fxButton=combatButton(root,"旋風斬：原創",()=>{
-      whirlwindMode=whirlwindMode==="official"?"original":"official";
-      fxButton.textContent=whirlwindMode==="official"?"旋風斬：官方":"旋風斬：原創";
-      fxButton.setAttribute("aria-pressed",String(whirlwindMode==="original"));
-    });
-    fxButton.title="切換旋風斬視覺，不影響傷害、MP 或技能";
-    fxButton.setAttribute("aria-pressed","true");
-  }
   let frame;
   function draw(){
     frame=requestAnimationFrame(draw);
@@ -1750,8 +1834,8 @@ function mountFieldSkills(root,controller,pageOf){
     ctx.clearRect(0,0,cv.width,cv.height);
     const now=g.time;
     kit.effects=kit.effects.filter(e=>now-e.start<.56);
-    if(g.state!=="playing")return;
-    if(controller.aimMove==null&&!kit.fields.length&&!kit.dots.size&&!kit.burns.size&&!kit.shocks.size&&!kit.effects.length&&!kit.casts.length&&!kit.spin&&kit.guard<=now&&kit.ward<=now&&kit.hide<=now&&kit.rush<=now&&kit.bless<=now)return;
+    if(g.state!=="playing"||root.querySelector(".noah-loot:not([hidden]),.noah-tools:not([hidden])"))return;
+    if(controller.aimMove==null&&!kit.zones.length&&!kit.fields.length&&!kit.dots.size&&!kit.burns.size&&!kit.shocks.size&&!kit.effects.length&&!kit.casts.length&&!kit.spin&&kit.guard<=now&&kit.ward<=now&&kit.hide<=now&&kit.rush<=now&&kit.bless<=now)return;
     const project=(v,height=16)=>{const q=g.screenPos(v.x,v.y,height);return {x:q.x*cv.width/g.app.screen.width,y:q.y*cv.height/g.app.screen.height}};
     const groundProject=v=>project(v,0);
     const arc=(a,r,start,end,col,width=3,flat=.62)=>{
@@ -1879,7 +1963,7 @@ function mountFieldSkills(root,controller,pageOf){
     });
   }
   refresh();const timer=setInterval(refresh,100);
-  return ()=>{clearInterval(timer);cancelAnimationFrame(frame);track.remove();cv.remove()};
+  return ()=>{clearInterval(timer);cancelAnimationFrame(frame);kit.detachDamage?.();kit.zones=[];kit.updateZones(g.time);track.remove();cv.remove()};
 }
 
 export function manaStats(j,r,int){
@@ -1918,9 +2002,9 @@ export function jobPoints(ch){
 }
 const maxRanks=[10,10,5,20,20,20,10,10,20,10,5,10,20,20,20,10,20,10,5,10,20,20,20,10,20,10,10,5,10,20,20,20,20,10,5,10,20,20,20,10,20,10,10,5,20,10,20,10];
 Object.assign(maxRanks,{6:20,7:20,14:20,15:20,18:10,19:15,23:20});
-maxRanks.push(20,20,20,5);
+maxRanks.push(20,20,20,5,20,20);
 mana.push(mana[10],mana[8],mana[10],20);
-cooldown.push(cooldown[10],4,cooldown[10],15);
+cooldown.push(cooldown[10],4,cooldown[10],15,4,8);
 const rankKey=i=>"noah_rank_"+i;
 const spentRanks=(list,j)=>list.reduce((sum,r)=>sum+r-(j===2?0:1),0);
 export function ranksFor(page,j,budget){
@@ -1943,9 +2027,9 @@ export function allocate(page,j,budget,i,delta){
   ranks[i]+=delta;
   return {...page,paidRanks:true,levels:{...page.levels,...Object.fromEntries(ranks.map((r,l)=>[rankKey(rankId(j,l)),r]))}};
 }
-const mpCurve={0:[15,65],1:[3,23],2:[15,65],3:[15,80],4:[15,65],5:[15,65],6:[20,80],7:[15,65],8:[20,80],9:[15,65],11:[10,80],25:[25,100]};
+const mpCurve={28:[15,65],29:[25,100],0:[15,65],1:[3,23],2:[15,65],3:[15,80],4:[15,65],5:[15,65],6:[20,80],7:[15,65],8:[20,80],9:[15,65],11:[10,80],25:[25,100]};
 const costAt=(n,l)=>mpCurve[n]?interpolate(...mpCurve[n],l):n===27?15+5*l:mana[n]+(n===0?5:n===1?2:0)*Math.floor(l/2);
-const amountAt=(n,l)=>spellCurve[n]?spellCurve[n][2]:n===11?interpolate(5,80,l):n===3?interpolate(15,100,l):n===27?0:n>=24?amountAt(n===25?8:10,l):[110,70,110,10,60,80,100,110,150,75,160,80,4,120,55,95,105,120,65,3,38,65,85,8][n]+(l-1)*[10,5,5,1,5,5,8,5,12,6,14,0,.5,10,5,7,9,10,5,.5,3,7,7,1][n];
+const amountAt=(n,l)=>n===28?55+5*(l-1):n===29?40+3*(l-1):spellCurve[n]?spellCurve[n][2]:n===11?interpolate(5,80,l):n===3?interpolate(15,100,l):n===27?0:n>=24?amountAt(n===25?8:10,l):[110,70,110,10,60,80,100,110,150,75,160,80,4,120,55,95,105,120,65,3,38,65,85,8][n]+(l-1)*[10,5,5,1,5,5,8,5,12,6,14,0,.5,10,5,7,9,10,5,.5,3,7,7,1][n];
 export function description(j,i,l){
   if(i<4)return [
     "基礎 HP +"+5*l,"物防 +"+3*l+" · 元素抗性 +"+Math.floor(l/2),"每秒回復 "+10*l+" HP","物攻 +"+2*l,
@@ -1957,6 +2041,9 @@ export function description(j,i,l){
   ][j*4+i];
   const n=activeId(j,i-4),v=amountAt(n,l);
   if(spellCurve[n])return ({8:"火",9:"冰",25:"雷"})[n]+"傷 "+(spellCurve[n][0]+(l-1)*spellCurve[n][1])+" + 魔攻 × "+v+"%"+(n===8?" · 10% 點燃，持續 3 秒":"");
+  if(n===28)return "投擲 6 格 · 半徑 2.5 格 · 每秒 "+v+"%，共 3 次，區內減速 10%";
+  if(n===29)return "射程 8 格 · 半徑 3 格 · 3 秒內 4 次命中，每次 "+v+"%";
+  if(n===24||n===26)return (n===24?"冰":"雷")+"傷 "+v+"% · 半徑 2.5 格 · 3 秒"+(n===24?"冰地減速 10%":"雷地承傷 +5%");
   if(n===27)return "點選地面瞬移 "+(3+l)+" 格內 · 不穿牆、不打斷詠唱";
   if(n>=24)return (n===24?"冰": "雷")+"屬性 "+v+"% · "+(n===25?"9 格":"半徑 2.5 格");
   return ["近戰重擊 "+v+"%","周身每段 "+v+"% · 範圍 "+Math.round(100+40*(l-1)/19)+"% · 移速 80%，再按停轉","突進 2–4 格 · 物防 +"+(4+l)+" 持續 2 秒 · "+v+"%","物防 +"+v+" · 5 秒",
@@ -1994,8 +2081,8 @@ const marks=[
 "M24 4L10 25H22L15 44L40 17H27L35 4ZM4 14H12M34 33H44"
 ];
 function icon(j,i){
- const n=activeId(j,i-4),color=n===27?"#94eaff":n>=24?runeStyle(school[n],n).tint:n===8?"#ff743d":n===9?"#53e7ff":n===10?"#ffb044":colors[j];
- const path=i<4?["M24 41L7 23Q2 6 19 10L24 16L29 10Q46 6 41 23Z","M24 5L40 15L24 43L8 15ZM8 15H40M24 5V43","M24 5V42M6 24H42M11 11L37 37M37 11L11 37","M5 34L23 8L21 24L41 14L24 40L25 26Z"][i]:n===24?"M22 3H26V45H22ZM5 14L7 10L43 34L41 38ZM5 34L41 10L43 14L7 38Z":n===25?"M28 3L9 28H21L17 45L40 17H27Z":n===26?"M16 6L4 26H13L10 41L26 20H17ZM36 6L22 27H31L27 43L44 21H35Z":n===27?"M6 9H16L26 24L16 39H6L16 24ZM23 9H33L43 24L33 39H23L33 24Z":marks[n];
+ const n=activeId(j,i-4),color=n>=28?"#70edb2":n===27?"#94eaff":n>=24?runeStyle(school[n],n).tint:n===8?"#ff743d":n===9?"#53e7ff":n===10?"#ffb044":colors[j];
+ const path=i<4?["M24 41L7 23Q2 6 19 10L24 16L29 10Q46 6 41 23Z","M24 5L40 15L24 43L8 15ZM8 15H40M24 5V43","M24 5V42M6 24H42M11 11L37 37M37 11L11 37","M5 34L23 8L21 24L41 14L24 40L25 26Z"][i]:n===24?"M22 3H26V45H22ZM5 14L7 10L43 34L41 38ZM5 34L41 10L43 14L7 38Z":n===25?"M28 3L9 28H21L17 45L40 17H27Z":n===26?"M16 6L4 26H13L10 41L26 20H17ZM36 6L22 27H31L27 43L44 21H35Z":n===27?"M6 9H16L26 24L16 39H6L16 24ZM23 9H33L43 24L33 39H23L33 24Z":n===28?"M5 12L16 22L24 11L32 22L43 12L37 34H11ZM9 39H39V43H9Z":n===29?"M8 5H12V25H17L10 35L3 25H8ZM22 12H26V33H31L24 44L17 33H22ZM36 5H40V25H45L38 35L31 25H36Z":marks[n];
  const img=document.createElement("img");img.alt="";img.className="noah-glyph";
  img.src="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><radialGradient id="a"><stop stop-color="'+color+'"/><stop offset="1" stop-color="#14254b"/></radialGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="'+color+'"/></linearGradient></defs><rect width="48" height="48" rx="9" fill="url(#a)"/><path d="'+path+'" fill="url(#b)" fill-rule="evenodd" stroke="#102147" stroke-width="3" stroke-linejoin="round"/><path d="'+path+'" fill="none" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>');
  return img;
