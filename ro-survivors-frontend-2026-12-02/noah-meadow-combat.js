@@ -283,6 +283,18 @@ export class Meadow {
   cycle(){const list=this.candidates().filter(e=>this.game.inView(e.x,e.y));return this.select(list[(list.indexOf(this.target)+1)%list.length]);}
   stop(){this.aimMove=null;this.manualMove=false;this.kitePath=null;if(this.kit){this.kit.spin=false;this.kit.sync()}this.auto=false;this.select(null);this.game.movePath=null;}
   request(id){this.cancelMelee();const s=this.kit?.skills.find(x=>x.id===id);const cancel=this.aimMove===s?.n;this.aimMove=null;
+    if(s&&movementIds.has(id)){
+      const {keys,touchMove,player:p}=this.game;
+      const down=k=>keys&&(held(keys,k)||keys.has("arrow"+k)||keys.has("Arrow"+k[0].toUpperCase()+k.slice(1)))?1:0;
+      let x=down("right")-down("left"),y=down("down")-down("up");
+      if(!x&&!y){x=touchMove?.x||0;y=touchMove?.y||0}
+      const len=Math.hypot(x,y);
+      if(len>0){
+        const [dx,dy]=this.moveAxes?.(x/len,y/len)??[x/len,y/len];
+        const factor=this.kit.moveRange(s.n)/Math.hypot(dx,dy);
+        return this.kit.cast(s.n,false,{x:p.x+dx*factor,y:p.y+dy*factor});
+      }
+    }
     if(s&&this.auto&&!this.game.noahManual&&movementIds.has(id)){
       if(this.manualMove)return;
       if(s.n!==27&&alive(this.target))return this.kit.cast(s.n);
@@ -915,7 +927,7 @@ export function mountCombat(game,controller,labels,saveConfig){
   const loot=button(actions,"掉落",()=>{chooser.hidden=true;pending.hidden=!pending.hidden;refreshLoot()});
   const pending=line(root,"");pending.hidden=true;pending.className="ro-window noah-loot";
   const lootBody=line(pending,"");
-  let db;import("./build/soul_linker-JI7_ZzFw.js").then(m=>{db=m;controller.castBar=m.noahCastBar;controller.hitAudio=id=>m.cU.play(id,.30,3)}).catch(()=>{});
+  let db;import("./build/soul_linker-JI7_ZzFw.js").then(m=>{db=m;controller.moveAxes=m.f6;controller.castBar=m.noahCastBar;controller.hitAudio=id=>m.cU.play(id,.30,3)}).catch(()=>{});
   if(touch){
     dock.classList.add("noah-touch");
     actions.classList.add("noah-tools");actions.hidden=true;actions.prepend(status);
@@ -1426,6 +1438,7 @@ export class FieldKit{
       p.facingX=dir*(dest.x-p.x);p.facingY=dir*(dest.y-p.y);
       this.mp-=this.cost(n);this.ready.set(n,now+cooldown[n]*Math.max(.2,1/(1+Math.max(0,g.stats.haste||0))));
       c.cancelMelee?.();c.manualMove=false;c.approach=c.escape=c.kitePath=g.movePath=null;
+      if(n===7&&!automatic&&alive(c.target)&&distance(p,c.target)<=this.reach()+.1*u*this.ranks[3]+(c.target.def.radius||0)&&g.inView(c.target.x,c.target.y)&&g.walk.lineClear(p.x,p.y,c.target.x,c.target.y))this.hit(n,c.target,this.value(n));
       p.x=dest.x;p.y=dest.y;
       if(n===2)this.charge(from,p);
       this.fx(from,p,n===27?"#9af5ff":"#fff5a2",0,n);this.effects.at(-1).travel=true;
@@ -1878,7 +1891,7 @@ function mountFieldSkills(root,controller,pageOf){
       const stateEnd=({3:kit.guard,11:kit.ward,12:kit.hide,19:kit.bless,23:kit.rush})[n];
       if(stateEnd!==undefined&&stateEnd<=now)continue;
       if(n===11&&sprites.has(11))continue;
-      if(n===0&&sprites.draw(ctx,0,now-e.start,b,scale*2.5))continue;
+      if(n===0&&sprites.draw(ctx,0,now-e.start,b,scale*3.75))continue;
       if(n===2&&sprites.has(2)){
         if(!e.travel)continue;
         const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
@@ -2056,7 +2069,7 @@ export function description(j,i,l){
   if(n===28)return "投擲 6 格 · 半徑 2.5 格 · 每秒 "+v+"%，共 3 次，區內減速 10%";
   if(n===29)return "射程 8 格 · 半徑 3 格 · 3 秒內 4 次命中，每次 "+v+"%";
   if(n===24||n===26)return (n===24?"冰":"雷")+"傷 "+v+"% · 半徑 2.5 格 · 3 秒"+(n===24?"冰地減速 10%":"雷地承傷 +5%");
-  if(n===27)return "點選地面瞬移 "+(3+l)+" 格內 · 不穿牆、不打斷詠唱";
+  if(n===27)return "方向輸入或點地瞬移 "+(3+l)+" 格內 · 不穿牆、不打斷詠唱";
   if(n>=24)return (n===24?"冰": "雷")+"屬性 "+v+"% · "+(n===25?"9 格":"半徑 2.5 格");
   return ["近戰重擊 "+v+"%","周身每段 "+v+"% · 範圍 "+Math.round(100+40*(l-1)/19)+"% · 移速 80%，再按停轉","突進 2–4 格 · 物防 +"+(4+l)+" 持續 2 秒 · "+v+"%","物防 +"+v+" · 5 秒",
     "雙箭各 "+v+"%","射擊 "+v+"% · 流血每秒 50%，持續 5 秒，移動中 ×1.5","前方扇形 "+v+"%","射擊 "+v+"% · 後撤 4 格",

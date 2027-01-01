@@ -355,7 +355,7 @@ test('Phone combat mount, two-thumb movement, utilities and cleanup using a simu
    t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]});
  }
  const {g,c,k}=moving();g.app={screen:{width:390,height:844}};g.world3d={pickGround:(x,y)=>({x,y})};
- g.touchMove={x:1,y:0};k.ranks.fill(1);
+ g.touchMove={x:0,y:0};k.ranks.fill(1);
  const dispose=mountCombat(g,c,id=>id,async()=>true);
  const find=cls=>dock.all().find(n=>n.classList.contains(cls));
  assert.ok(dock.classList.contains('noah-touch'));
@@ -369,6 +369,7 @@ test('Phone combat mount, two-thumb movement, utilities and cleanup using a simu
  more.listeners.touchstart(tap());assert.ok(!dock.classList.contains('show-native'));
  c.auto=false;const press=tap();buttons[7].listeners.touchstart(press);
  assert.ok(press.blocked&&press.stopped);assert.equal(c.aimMove,27);
+ g.touchMove.x=1;
  const finger={clientX:130,clientY:100},canvas=new Canvas(),before=k.mp;
  win.listeners.pointerdown({...tap(),target:canvas,pointerType:'touch',button:0,...finger});
  assert.equal(k.mp,before);
@@ -401,4 +402,21 @@ test('Default learned movement handles a warning with no tap',()=>{
  c.trackWarning((x,y)=>Math.hypot(x-100,y-100)<12,()=>true);
  c.prepare();assert.ok(k.left(2)>0);assert.ok(c.aimMove==null);
  assert.ok(autoOptions({moveOff:true}).moveOff);
+});
+test('Directional activation with or without target and while overriding auto',()=>{
+ for(const job of ['mage','archer','swordsman'])for(const auto of [true,false]){
+  const {c,k,g,options,n}=moving(job);c.auto=auto;c.manualMove=true;
+  if(auto)c.target={x:900,y:900,hp:100,def:{radius:1}};
+  g.touchMove={x:.3,y:.4};c.moveAxes=(x,y)=>[-y,x];
+  const before=k.mp;assert.ok(c.request(options.movement));
+  assert.equal(c.aimMove,null);assert.equal(g.player.x,68);assert.equal(g.player.y,124);
+  assert.equal(k.mp,before-k.cost(n));assert.ok(k.left(n)>0);
+  if(n===2)assert.ok(k.effects.some(e=>e.n===2&&e.travel));
+ }
+});
+test('Arrow key direction respects walls and does not spend on failure',()=>{
+ const {c,g,k,options}=moving();c.auto=false;g.keys=new Set(['arrowup']);
+ const before=k.mp;g.walk.lineClear=()=>false;assert.equal(c.request(options.movement),false);
+ assert.equal(k.mp,before);assert.equal(k.left(27),0);
+ g.walk.lineClear=()=>true;assert.ok(c.request(options.movement));assert.equal(g.player.y,60);
 });
