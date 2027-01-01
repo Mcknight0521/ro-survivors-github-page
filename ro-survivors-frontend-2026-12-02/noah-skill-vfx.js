@@ -60,20 +60,23 @@ export function paintSkillStatus(c,n,p,s,now,{pulse=0,opacity=1}={}){
    path(c,v,color(t[1],.93),1.6,metallic);line(c,top,pt,color(t[0],.87),1.25);
    path(c,[v[1],v[2],v[3]],color(t[0],.51),1);diamond(c,{x:top.x,y:top.y+s*.2},Math.PI/2,s*.12,s*.043,color(t[0],.92))}
   if(pulse>0)flash(c,body,s*.8,1-pulse,t,0,6);
- }else if(n===11){ // crystalline, refractive dome with flowing runes
-  const rx=s*1.06,ry=s*1.36,center={x:p.x,y:p.y-s*.23};
-  const g=c.createRadialGradient(center.x,center.y,ry*.25,center.x,center.y,ry);
-  g.addColorStop(0,color(t[1],0));g.addColorStop(.73,color(t[1],.025));g.addColorStop(1,color(t[1],.19+pulse*.18));
-  ellipse(c,center,rx,ry,color(t[1],.68+pulse*.29),Math.max(1.5,s*.055),g);
-  ellipse(c,center,rx*1.045,ry*1.035,color(t[2],.42),Math.max(1,s*.035));
-  band(c,center,rx,ry/rx,z*.38,1.32,.10,t,.72);
-  band(c,center,rx,ry/rx,z*.38+Math.PI,1.18,.08,t,.61);
-  c.save();c.beginPath();c.ellipse(center.x,center.y,rx,ry,0,0,TAU);c.clip();
-  for(let i=0;i<7;i++){const a=z*.46+i*TAU/7,q=polar(center,rx*.95,a,ry/rx);diamond(c,q,a,s*.12,s*.04,color(t[0],.66));if(i%2===0){const q2=polar(center,rx*.91,a+.42,ry/rx);line(c,q,q2,color(t[1],.32),1)}}
-  for(let j=0;j<3;j++){const y=center.y+(j-1)*ry*.44;
-   const px={x:center.x-rx*.63,y},mx={x:center.x-rx*.05,y:y-ry*.14},qx={x:center.x+rx*.52,y};
-   path(c,[px,mx,qx],color(t[1],.17),1)}
-  const gleam=polar(center,rx*.88,-1.95,ry/rx);line(c,gleam,polar(center,rx*.9,-2.38,ry/rx),color(t[0],.78),Math.max(1,s*.047));c.restore();
+ }else if(n===11){
+  const rx=s*1.03,ry=1.28*s,center={x:p.x,y:p.y-.24*s};
+  const hex=(x,y,r,h)=>{
+   c.beginPath();
+   for(let i=0;i<6;i++)c.lineTo(x+r*Math.sin(i*TAU/6),y+h*Math.cos(i*TAU/6));
+   c.closePath();
+  };
+  c.save();hex(center.x,center.y,rx,ry);c.fillStyle=color(t[1],.08+.16*pulse);c.fill();
+  c.strokeStyle=color(t[0],.88);c.lineWidth=Math.max(1,s*.064);c.stroke();c.clip();
+  const u=s*.25;
+  for(let j=-3;j<=3;j++)for(let i=-2;i<=2;i++){
+    const x=center.x+(i+.5*(j&1))*1.732*u,y=center.y+j*u*1.5;
+    hex(x,y,u*.97,u*.97);
+    c.strokeStyle=color(t[1],.25+.12*Math.sin(z*3+j));c.lineWidth=1;c.stroke();
+    c.fillStyle=color(t[0],pulse*.35+.15*Math.max(0,Math.cos(3*z+j*.7+i*.36))**6);c.fill();
+  }
+  c.restore();
   if(pulse>0){const r=rx*(.35+.58*(1-pulse));ellipse(c,center,r,Math.min(ry,r*1.23),color(t[0],pulse*.85),2)}
  }else if(n===12){ // discrete shadow ribbons and motes; not invisibility claim
   ellipse(c,feet,s*.82,s*.32,color(t[2],.55),1.5,color(t[2],.16));
@@ -98,7 +101,14 @@ export function paintSkillCast(c,n,p,s,progress,now,tint){const t=themes[n];if(!
 export function paintSkillChannel(c,shape,now,{style="original",start=0,interval=1}={}){
  const a=footprint(shape);if(!a)return;const {p,r,flat}=a,t=themes[1];c.save();c.globalCompositeOperation="source-over";const angle=(now-start)*TAU/Math.max(.12,interval); 
  // Full blades ride the world-projected footprint; the old official atlas remains selectable.
- if(style==="original"){band(c,p,r,flat,angle,2.75,.48,t,.92);band(c,p,r*.88,flat,angle+Math.PI,2.5,.35,t,.76);
+ if(style==="original"){
+  for(let i=0;i<3;i++){
+    const a=angle+i*TAU/3;
+    band(c,p,r*(1-.08*i),flat,a,1.85,.17,t,.83);
+    const q=polar(p,r*.88,a,flat);
+    diamond(c,q,a+Math.PI/2,r*.25,r*.038,color(t[0],.96));
+  }
+  band(c,p,r,flat,angle,2.75,.48,t,.92);band(c,p,r*.88,flat,angle+Math.PI,2.5,.35,t,.76);
   for(let i=0;i<3;i++)band(c,p,r*(.74+i*.075),flat,angle-i*.48,.94,.13,t,.33);
   for(let i=0;i<7;i++){const theta=angle-i*.45,q=polar(p,r*(.86+.1*Math.sin(i)),theta,flat);diamond(c,q,theta+Math.PI/2,r*.058,r*.014,color(t[0],.86-i*.095))}
  }else{ // no second competing blade; add restrained outer air wake
@@ -115,6 +125,14 @@ export function paintSkillEffect(c,e,{a,b,player,scale,phase,shape=null,fanEnds=
  c.save();c.globalCompositeOperation="source-over";c.lineCap="round";c.lineJoin="round";
  if(e.react){paintSkillStatus(c,n,player,s,e.start+k*.56,{pulse:1-k,opacity:.85*alpha});c.restore();return}
  if(e.travel){ // actual swept start→end snapshots, no implied extra attack range
+  if(n===2){
+    for(let j=-2;j<=2;j++){
+      const offset=j*s*.105;
+      const q=lerp(a,b,Math.min(1,k*4)),h=lerp(a,b,Math.max(0,k*1.45-.45));
+      line(c,{x:h.x-offset*Math.sin(d),y:h.y+offset*Math.cos(d)},{x:q.x-offset*Math.sin(d),y:q.y+offset*Math.cos(d)},color(t[j?1:0],alpha),j?1.5:s*.15);
+    }
+    slash(c,b,s*1.28,k,t,d+.5);
+  }
   const col=n===7?themes[7]:n===21?themes[21]:themes[2];for(let i=0;i<5;i++){const q=lerp(a,b,i/5),q2=lerp(a,b,Math.min(1,i/5+.23));line(c,{x:q.x,y:q.y+s*.2*(i%2?1:-1)},q2,color(col[1],alpha*(.16+i*.1)),Math.max(1,s*.07*alpha));diamond(c,q,d,s*.3*alpha,s*.03,color(col[0],alpha*.5))}
   particles(c,n===7?a:b,s*.62,k,col,6,.38,d);if(n===7)pixel?.("smoke",a,k,.43*s/32,false,"violet",.65*alpha);c.restore();return
  }
@@ -134,7 +152,15 @@ export function paintSkillEffect(c,e,{a,b,player,scale,phase,shape=null,fanEnds=
   if(active.has(n)){paintSkillStatus(c,n,player,s,e.start+k*.56,{opacity:alpha,pulse:n===3||n===11?alpha*.6:0});particles(c,hero,s*.83,k,t,8,.6);c.restore();return}
   if(n===17||n===18){const radius=s*(n===17?.69:1.05);pixel?.("heal",hero,k,n===17?.49*s/32:s/32);ellipse(c,hero,radius*.85,radius*.34,color(t[1],alpha*.7),1.5);for(let i=0;i<(n===17?5:9);i++){const f=(k+i*.12)%1,q=polar(hero,radius*(.35+.35*f),i*TAU/(n===17?5:9),.48);q.y-=s*1.75*f;diamond(c,q,-Math.PI/2,s*.125,s*.038,color(t[0],alpha*Math.sin(f*Math.PI)));if(n===18)glow(c,q,s*.21,t,alpha*.36)}if(n===18)rings(c,hero,radius,.42,k,t,2);c.restore();return}
  }
- if(n===0){slash(c,b,s*1.13,k,t,d);flash(c,feet,s*1.1,k,t,d,10)}
+ if(n===0){
+  for(let i=0;i<18;i++){
+    const a=i*2.4,r=s*(.27+ease(k)*(.52+.25*(i%4)));
+    const q=polar(b,r,a,.8),tail=polar(b,r*(.58+.34*k),a,.8);
+    q.y+=s*k*k*.5;tail.y+=s*k*k*.5;
+    line(c,tail,q,color(i%2?"#ffb038":"#fff5bd",alpha),Math.max(1,s*.064*alpha));
+  }
+  slash(c,b,s*.98,k,t,d+1.7,true);
+  slash(c,b,s*1.13,k,t,d);flash(c,feet,s*1.1,k,t,d,10)}
  else if(n===2){band(c,b,s*.97,.62,d-1.05,2.1,.36,t,alpha);flash(c,feet,s*1.07,k,t,d,7)}
  else if(n===4){arrow(c,a,b,k,t,s,s*.3);arrow(c,a,b,Math.max(0,k-.1),t,s,-s*.3);if(k>.28)flash(c,feet,s*.68,(k-.28)/.72,t,d,5)}
  else if(n===5){if(!e.dot){arrow(c,a,b,k,t,s);if(k>.25)slash(c,feet,s*.61,(k-.25)/.75,t,d)}else{for(let i=0;i<4;i++)diamond(c,polar(feet,s*.25*ease(k),i*TAU/4,.6),Math.PI/2,s*.11,s*.05,color(t[1],alpha));flash(c,feet,s*.35,k,t,d,4)}}
