@@ -580,13 +580,23 @@ function uiStyle(){
  #hud .noah-touch .noah-key,#hud .noah-touch .skill-slot .lvl,#hud .noah-touch [data-flask] small{display:none}
  #hud .noah-touch [data-flask]>span:first-child{transform:scale(.79);margin:-3px}
  #hud .noah-touch [data-flask] b{font-size:10px;white-space:nowrap}
- #hud .noah-touch [data-flask=hp]{grid-area:3/1}
- #hud .noah-touch [data-flask=mp]{grid-area:3/2}
- #hud #skillbar.noah-touch #noah-meadow-combat .pad-attack{grid-area:3/3;border-radius:50%;background:linear-gradient(#ffe6a5,#efac49);color:#552d0d}
- #hud .noah-touch .pad-more{grid-area:3/4}
- #hud .noah-touch .pad-target{grid-area:1/3}
- #hud .noah-touch .pad-mode{grid-area:1/4}
- #hud #skillbar.noah-touch #noah-meadow-combat .pad-key:is(.primary,[aria-expanded=true]){background:#20559c;color:white}
+ #hud #skillbar.noah-touch #noah-meadow-combat{display:block;width:var(--arc-width);height:var(--arc-height)}
+ #hud #skillbar.noah-touch #noah-meadow-combat .noah-slots{display:contents}
+ #hud #skillbar.noah-touch #noah-meadow-combat :is(.skill-slot,.pad-key,[data-flask]){
+   position:absolute;grid-area:auto;left:auto;right:var(--rx);bottom:var(--by);
+   width:var(--diameter)!important;height:var(--diameter)!important;border-radius:50%;overflow:hidden;
+   border:2px solid #d7b970;color:#fff6d6;background:radial-gradient(circle at 40% 25%,#365774,#10213c 78%);
+   box-shadow:0 2px 4px #0009,inset 0 0 0 2px #10243c;clip-path:circle(50%);text-shadow:0 1px 2px #000;
+ }
+ #hud #skillbar.noah-touch #noah-meadow-combat .pad-attack{font-size:17px;letter-spacing:1px;background:radial-gradient(circle at 40% 30%,#287e91,#102944 78%);border:3px solid #ffdc8a;box-shadow:inset 0 0 0 3px #10243c,inset 0 0 14px #7be7ec}
+ #hud #skillbar.noah-touch #noah-meadow-combat .skill-slot img{width:74%;height:auto;grid-area:1/1}
+ #hud #skillbar.noah-touch #noah-meadow-combat .skill-slot{grid-template-columns:100%;grid-template-rows:100%}
+ #hud #skillbar.noah-touch .skill-slot>span:first-of-type{display:none}
+ #hud #skillbar.noah-touch .skill-slot:not(.ready) img{filter:grayscale(.95)}
+ #hud #skillbar.noah-touch [data-flask]{color:white!important}
+ #hud #skillbar.noah-touch [data-flask] b{font-size:0}
+ #hud #skillbar.noah-touch [data-flask]::after{content:attr(data-count);position:absolute;right:4px;bottom:2px;background:#132036;border-radius:10px;padding:1px 4px}
+  #hud #skillbar.noah-touch #noah-meadow-combat .pad-key:is(.primary,[aria-expanded=true]){background:#20559c;color:white}
  #hud .noah-touch .noah-note{pointer-events:none;font-size:11px;line-height:1.3}
  #hud .noah-touch .pad-meter{grid-area:1/1/2/3;align-self:center;color:white;text-shadow:0 1px 3px #001129;background:#102647aa;border-radius:6px;max-height:42px;overflow:hidden}
  #hud .noah-touch .noah-tools,#hud .noah-touch .noah-loot{
@@ -607,12 +617,16 @@ function uiStyle(){
  #hud:has(#skillbar.noah-touch.show-native) #battle-controls{right:auto;left:var(--ph-left,10px);bottom:calc(max(8px,env(safe-area-inset-bottom)) + 122px);max-height:calc(100dvh - 175px);overflow-y:auto}
  #hud:has(#skillbar.noah-touch.show-native) #runitems{bottom:calc(max(8px,env(safe-area-inset-bottom)) + var(--pad,54px) + 6px)}
  #hud #skillbar.noah-touch .pad-key:active,#hud #skillbar.noah-touch .skill-slot:active{filter:brightness(1.2)}
- @media (orientation:landscape) and (min-width:480px){
-   #hud #skillbar.noah-touch #noah-meadow-combat .pad-mode,#hud #skillbar.noah-touch #noah-meadow-combat .pad-target{position:absolute;left:calc(-1 * (var(--pad) + 4px));bottom:0;grid-area:auto}
-   #hud #skillbar.noah-touch #noah-meadow-combat .pad-target{bottom:calc(var(--pad) + 4px)}
-   #hud .noah-touch .pad-meter{position:absolute;right:calc(100% + var(--pad) + 10px);bottom:0;width:min(24vw,170px);grid-area:auto}
+ #hud #skillbar.noah-touch .pad-meter{position:fixed;bottom:auto;top:calc(var(--ph-top,12px) + 108px);left:50%;transform:translateX(-50%);width:max-content;max-width:52vw;pointer-events:none}
+ .phone-ui #hud:has(.noah-touch) #minimap:not(.phone-expanded){left:var(--ph-left);right:auto}
+ .phone-ui #hud:has(.noah-touch) :is(#basic-info,#timer-box,#buffs){left:auto;right:var(--ph-right);transform:none}
+ .phone-ui body:has(#skillbar.noah-touch) #touch-ui .tc-pause{left:calc(var(--ph-left) + var(--ph-map) + 6px);right:auto}
+ .phone-ui #hud:has(.noah-touch) #timer-box{top:calc(var(--ph-top) + 82px)}
+ .phone-ui #hud:has(.noah-touch) #buffs{top:calc(var(--ph-top) + 107px)}
+ @media(max-height:400px){
+   .phone-ui #hud:has(.noah-touch) :is(#basic-info,#timer-box,#buffs){right:calc(var(--ph-right) + 104px);max-width:calc(100vw - 350px)}
+   #hud #skillbar.noah-touch .pad-meter{top:50%;max-width:34vw}
  }
-
  `;
  document.head.append(style);return style;
 }
@@ -681,7 +695,7 @@ export function mountSkillPanel(read,save){
         });refund.disabled=locked||free===budget;
         const grid=line(body,"");grid.className="noah-grid";
         for(const i of [...field.map((_,i)=>4+i),0,1,2,3]){
-          const s=field[i-4],k=rankId(j,i),l=ranks[i],max=k===23?1:maxRanks[k],name=s?.name??skillNames[k];
+          const s=field[i-4],k=rankId(j,i),l=ranks[i],max=maxRanks[k],name=s?.name??skillNames[k];
           const card=line(grid,"");card.className="noah-card";card.append(icon(j,i));
           const content=line(card,""),title=document.createElement("b");content.append(title);
           title.textContent=name+"　Lv "+l+" / "+max+(s?"":"　被動");
@@ -722,6 +736,19 @@ export function touchPadSize(width,height,ui=1){
   const room=Math.floor((width-128-(side?16:12))/(side?5:4));
   return Math.max(44,Math.min(room,height<=375?46:54,Math.round(50*ui)));
 }
+export function arcLayout(w,h,ui=1){
+  const wide=w>h;
+  const d=Math.min(touchPadSize(w,h,ui),h<365?44:54),step=d+4;
+  const cx=d*1.1,cy=d*2.08;
+  const circle=(x,y,size=d)=>({x,y,size});
+  const skills=(wide?[-9,26,61,96,4,25,46,67]:[-6,28,62,96,8,30,52,74]).map((deg,i)=>{
+    const a=deg*Math.PI/180,r=d*(i<4?1.86:3.07);
+    return circle(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
+  });
+  const width=Math.max(step*5-4,d*4.8);
+  const tools=Array.from({length:5},(_,i)=>circle(d/2+step*i,d/2));
+  return {skills,tools,attack:circle(cx,cy,d*1.68),width,height:Math.ceil(cy+3.6*d)};
+}
 export function mountCombat(game,controller,labels,saveConfig){
   const style=uiStyle(),dock=document.getElementById("skillbar");
   const root=document.createElement("div");root.id="noah-meadow-combat";dock.replaceChildren(root);
@@ -761,10 +788,12 @@ export function mountCombat(game,controller,labels,saveConfig){
   const revealBars=button(actions,"展開",async()=>{if(await update({...page,bars:page.bars.map(b=>({...b,hidden:false}))}))renderBars();});
   const touch=document.documentElement.matches(".phone-ui,.touch")||matchMedia("(pointer:coarse)").matches;
   const padButtons=[mode,targetKey,attackKey];
+  let arrange;
   if(touch)barsRoot.className="noah-touch-bars";
   const reposition=()=>{
     if(touch){
       const ui=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui"))||1;
+      arrange?.(arcLayout(innerWidth,innerHeight,ui));
       dock.style.setProperty("--pad",touchPadSize(innerWidth,innerHeight,ui)+"px");
     }
     if(!activeDrag)layoutBars(groups.map(({el,id})=>({el,bar:page.bars.find(x=>x.id===id)})).filter(g=>g.bar),[root.getBoundingClientRect(),...(touch?[...padButtons.map(b=>b.getBoundingClientRect()),{left:0,top:innerHeight-148,right:116,bottom:innerHeight}]:[])],innerWidth,innerHeight,touch);
@@ -908,8 +937,24 @@ export function mountCombat(game,controller,labels,saveConfig){
     const panels=new MutationObserver(syncPanels);
     for(const panel of [chooser,pending])panels.observe(panel,{attributes:true,attributeFilter:["hidden"]});
     const slots=root.querySelector(".noah-slots");
-    const learned=slots?.querySelectorAll(".skill-slot:enabled");
-    if(learned?.length&&learned.length<4)learned[0].style.gridColumnStart=String(5-learned.length);
+    const order=controller.kit?.j===2?[27,11,8,9,10,24,25,26]:controller.kit?.j===0?[2,3,0,1]:controller.kit?.j===1?[7,4,5,6]:[];
+    const skillKeys=Array.from(slots?.children??[]).map((el,i)=>({el,n:controller.kit.skills[i].n})).filter(x=>!x.el.disabled);
+    const priority=n=>order.includes(n)?order.indexOf(n):100+n;
+    skillKeys.sort((a,b)=>priority(a.n)-priority(b.n));
+    const potions=root.querySelector(".noah-pots")?.children??[];
+    const place=(el,p)=>{
+      if(!el||!p)return;
+      el.style.setProperty("--rx",(p.x-p.size/2)+"px");
+      el.style.setProperty("--by",(p.y-p.size/2)+"px");
+      el.style.setProperty("--diameter",p.size+"px");
+    };
+    arrange=layout=>{
+      root.style.setProperty("--arc-width",layout.width+"px");
+      root.style.setProperty("--arc-height",layout.height+"px");
+      place(attackKey,layout.attack);
+      skillKeys.forEach(({el},i)=>place(el,layout.skills[i]));
+      [more,mode,targetKey,potions[1],potions[0]].forEach((el,i)=>place(el,layout.tools[i]));
+    };
     root.disposeTouch=()=>{panels.disconnect();dock.classList.remove("noah-touch","show-native");dock.style.removeProperty("--pad")};
     reposition();
   }
@@ -946,7 +991,7 @@ const families=[
 const familyNames=["劍士","弓箭手","法師","盜賊","牧師","格鬥家"];
 const skillNames=["強健體魄","鋼鐵之軀","自我修補","武器大師","重擊","旋風斬","衝鋒","防禦姿態","弓術基礎","穩定放弦","追風步","遠望","雙發矢","留傷箭","扇形散射","撤步射擊","魔力研習","魔力容器","調息","咒文熟讀","火矢","冰針","落焰","魔力衣","短刃精通","察隙","輕身","夜行步","潛行","破隱斬","雙刃","迴身刃","祈禱研習","慈心","靜心","信念","曙光彈","治療術","晨光","祝禱","拳法基礎","壯骨","快拳","吐納","三連拳","踏步拳","掃堂腿","疾拳"];
 const mana=[15,3,12,15,14,16,22,12,20,12,32,24,18,20,13,19,12,18,36,20,14,9,18,18];
-const cooldown=[2,0,7,15,2,6,5,9,3,4,7,18,18,6,2,5,2,2,8,5,2,4,4,14];
+const cooldown=[2,0,5,20,2,5,3,5,3,2,7,40,18,6,2,5,2,2,8,5,2,4,4,14];
 // Keep 0–23 and existing rank keys stable for all six families.
 const extraMage=["冰霜新星","雷矢","雷暴","瞬間移動"];
 const rankCount=j=>j===2?12:8;
@@ -978,7 +1023,7 @@ export function skillAreaRadius(n,unit,rank,areaMult){
 export function projectSkillArea(project,origin,radius,angle=null){
   const center=project(origin),fan=angle!==null,steps=fan?16:40,points=[];
   for(let i=0;i<=steps;i++){
-    const a=fan?angle-Math.PI/6+i*Math.PI/3/steps:i*Math.PI*2/steps;
+    const a=fan?angle-Math.PI/3+i*2*Math.PI/3/steps:i*Math.PI*2/steps;
     points.push(project({x:origin.x+radius*Math.cos(a),y:origin.y+radius*Math.sin(a)}));
   }
   const radiusX=Math.max(...points.map(p=>Math.abs(p.x-center.x)));
@@ -993,6 +1038,7 @@ export function paintSkillAreaOutline(ctx,shape,color,alpha=1){
 }
 function applyNoahPassives(s,j,ranks){
     const [a,b,c,d]=ranks;
+    if(s.ext)s.ext.noahVIT=0;
     s.healingPower=1.5*(s.int??0);s.healBonus=j===4?b/100:0;
     const bonus=j===0?5*a:j===5?8*b:0;s.maxHp+=bonus;
     if(j===0){s.def+=3*b;s.regen+=10*c}
@@ -1012,13 +1058,45 @@ export function panelStats(s,hero){
  Object.assign(s,manaStats(j,ranks,s.int));
  return s;
 }
+// Percentages in the host's damageMult and dotDmg are already fractions.
+// Only the host applies damageMult, crit, mitigation and damage taken.
+const spellCurve={8:[30,12,150],9:[15,8,120],25:[10,8,200]};
+const interpolate=(lo,hi,l)=>Math.round(lo+(hi-lo)*(l-1)/19);
+export function damageParts(n,l,power,pct,stats={},part="hit",rawOverride){
+  const ailment=["ignite","bleed","poison"].includes(part),dot=ailment||part==="ground";
+  const element=part==="poison"?"poison":part==="bleed"?"physical":part==="ignite"?"fire":school[n]??"physical";
+  const tags=new Set(["damage",element,dot?"dot":"hit"]);
+  if(ailment){tags.add("ailment");tags.add(part)}
+  else{
+    tags.add(school[n]?"spell":"attack");
+    if([1,2,6,10,15,16,22,24,26,28,30].includes(n))tags.add("area");
+    if([4,5,6,7].includes(n))tags.add("projectile");
+    if([0,1,2,13,14,20,21,28].includes(n))tags.add("melee");
+    if(part==="ground")tags.add("ground");
+  }
+  const base=spellCurve[n],raw=rawOverride??((base?base[0]+(l-1)*base[1]:0)+power*pct/100);
+  const global=stats.damageMult??1;
+  let factor=global+(dot?(stats.dotDmg??0):0),more=1;
+  for(const mod of stats.noahModifiers??[]){
+    if(!tags.has(mod.tag)||!Number.isFinite(mod.rate))continue;
+    if(mod.kind==="more")more*=1+mod.rate;
+    else if(mod.kind==="increased")factor+=mod.rate;
+  }
+  const value=raw*Math.max(0,factor)*more;
+  return {raw,value,host:global>0?value/global:0,element};
+}
+export function shockEffect(damage,threshold,bonus=0){
+  if(!(threshold>0&&damage>0))return 0;
+  const amp=.5*(damage/threshold)**.4*(1+bonus);
+  return amp<.05?0:Math.min(.5,amp);
+}
 export class FieldKit{
   constructor(controller,skills){
     this.c=controller;const g=this.g=controller.game;
     this.skills=skills;this.j=skills[0].n>>2;
     this.ranks=ranksFor(controller.config.pages[controller.config.active],this.j,g.loadout.noahSP??jobPoints(g.charExp??{}));
     this.flasks={hp:30,mp:30};this.paidKills=new WeakSet();
-    this.ready=new Map();this.effects=[];this.casts=[];this.dots=new Map();
+    this.ready=new Map();this.effects=[];this.casts=[];this.dots=new Map();this.burns=new Map();this.fields=[];this.shocks=new Map();
     this.last=g.time;this.guard=this.ward=this.bless=this.rush=this.hide=0;
     this.message="";this.until=0;this.spin=false;
     const hurt=g.hurtPlayer;
@@ -1045,7 +1123,7 @@ export class FieldKit{
   }
   splitWardDamage(damage){
     if(this.j!==2||this.ward<=this.g.time||!(damage>0)||!(this.mp>0))return damage;
-    const spent=Math.min(this.mp,damage*0.8);
+    const spent=Math.min(this.mp,damage*this.value(11)/100);
     this.mp-=spent;
     if(spent>0){this.fx(this.g.player,this.g.player,"#88deff",0,11);this.effects.at(-1).react=true}
     this.notice("魔力衣 −"+Number(spent.toFixed(2))+" MP");
@@ -1057,7 +1135,7 @@ export class FieldKit{
     const mana=manaStats(j,this.ranks,s.int);
     this.max=mana.maxMp;this.mpPerSec=mana.mpPerSec;
     this.mp=Math.min(this.mp??this.max,this.max);
-    this.baseSpeed=s.speedMult;this.baseReduction=s.damageReduction;
+    this.baseDef=s.def??0;this.baseSpeed=s.speedMult;this.baseReduction=s.damageReduction;
     this.sync();
   }
   rank(n){return this.ranks[4+skillSlot(n)]}
@@ -1066,7 +1144,7 @@ export class FieldKit{
   sync(){
     const g=this.g;
     g.stats.speedMult=this.baseSpeed*(this.spin?.8:this.hide>g.time?1+.03*this.ranks[3]:1);
-    g.stats.damageReduction=this.guard>g.time?Math.max(this.baseReduction,Math.min(.6,this.baseReduction+this.value(3)/100)):this.baseReduction;
+    if(this.j===0)g.stats.def=this.baseDef+(this.guard>g.time?this.value(3):0)+(this.chargeUntil>g.time?4+this.rank(2):0);
   }
   reveal(){
     if(this.hide&&this.g.hiddenUntil===this.hide)this.g.hiddenUntil=this.g.time;
@@ -1148,16 +1226,87 @@ export class FieldKit{
   strikePower(){
     return this.panelAttack()*(this.bless>this.g.time?1+this.value(19)/100:1);
   }
+  // Each FieldKit belongs to a single character. Never attach a shared DoT timer to the monster.
+  applyDot(m,n,kind,raw,at){
+    const bleed=kind==="bleed",duration=bleed?5:3;
+    const rate=raw*(bleed?.5:.6);
+    const map=bleed?this.dots:this.burns,old=map.get(m);
+    if(old&&old.until>at&&old.rate>rate)return;
+    // Reapplying must not reset a pending tick indefinitely.
+    const next=old&&old.until>at?old.next:at+1;
+    map.set(m,{n,rate,next,until:at+duration,from:old?.from??at,x:m.x,y:m.y,moving:false});
+  }
+  rollIgnite(m,n,raw,at){
+    if((this.g.noahRandom??Math.random)()<Math.min(1,.1+(this.g.stats.igniteChance??0)))this.applyDot(m,n,"ignite",raw,at);
+  }
+  deal(m,n,part,raw){
+    const g=this.g,skill=this.skills[skillSlot(n)],before=m.hp;
+    const result=damageParts(n,1,0,0,g.stats,part,raw);
+    const amp=this.shocks.get(m);
+    const amount=result.host*(amp&&amp.until>g.time?1+amp.value:1);
+    if(!(amount>0))return false;
+    const label={ground:"落焰地面",ignite:"點燃",bleed:"流血"}[part];
+    g.damageEnemy(m,amount,{noahElement:result.element,src:skill.id,part:label??skill.name,
+      critBonus:label&&!g.stats.noahDotCrit?-Number.MAX_VALUE:0,burnNoChain:!!label,
+      fromX:g.player.x,fromY:g.player.y});
+    return m.hp<before||m.dead;
+  }
+  updateStatuses(now){
+    const g=this.g;
+    // Process missed ground pulses in order, advancing existing dots first.
+    while(this.fields.length){
+      let due=Infinity;
+      for(const f of this.fields)if(f.left)due=Math.min(due,f.next);
+      if(due>now+1e-8)break;
+      this.advanceDots(due);
+      this.pulseFields(due);
+    }
+    this.advanceDots(now);
+  }
+  advanceDots(now){
+    for(const [m,s] of this.shocks)if(!alive(m)||s.until<=now)this.shocks.delete(m);
+    for(const [kind,map] of [["bleed",this.dots],["ignite",this.burns]]){
+      for(const [m,d] of map){
+        if(!alive(m)||m.hp<=0){map.delete(m);continue}
+        if(kind==="bleed"){
+          d.moving=distance(d,m)>.001;d.x=m.x;d.y=m.y;
+        }
+        while(d.next<=now+1e-8&&d.next<=d.until+1e-8&&alive(m)&&m.hp>0){
+          this.deal(m,d.n,kind,d.rate*(d.moving?1.5:1));d.next++;
+        }
+        if(now>=d.until||!alive(m)||m.hp<=0)map.delete(m);
+      }
+    }
+  }
+  pulseFields(now){
+    const g=this.g;
+    for(const f of this.fields){
+      while(f.left&&f.next<=now+1e-8){
+        for(const m of new Set(this.c.candidates())){
+          if(!alive(m)||m.hp<=0||distance(f,m)>f.r+(m.def.radius||0)||!g.walk.lineClear(f.x,f.y,m.x,m.y))continue;
+          if(this.deal(m,10,"ground",f.raw)&&alive(m)&&m.hp>0)this.rollIgnite(m,10,f.raw,f.next);
+        }
+        f.next+=.5;f.left--;
+      }
+    }
+    this.fields=this.fields.filter(f=>f.left);
+  }
   hit(n,m,pct,count=1){
     const g=this.g;
     if(!alive(m))return;
     this.fxSkill=n;const strike=()=>this.fx(g.player,m,({8:"#ff9346",9:"#80e8ff",10:"#ff6638",24:"#80e8ff",25:"#b6baff",26:"#b6baff",16:"#fff4ae"})[n]??["#ffd082","#a5ffba","#68dcff","#de96ff","#fff7ac","#ffbd84"][this.j]);
-    const hpBefore=m.hp;
-    for(let i=0;i<count&&alive(m);i++)
-      g.damageEnemy(m,this.strikePower(n)*pct/100,{noahElement:school[n]??"physical",src:this.skills[skillSlot(n)].id,part:this.skills[skillSlot(n)].name,fromX:g.player.x,fromY:g.player.y});
+    const hpBefore=m.hp,raw=damageParts(n,this.rank(n),this.strikePower(),pct).raw;
+    for(let i=0;i<count&&alive(m);i++)this.deal(m,n,"hit",raw);
     if(!(m.hp<hpBefore||m.dead))return;
+    if(alive(m)&&m.hp>0){
+      if(n===5)this.applyDot(m,n,"bleed",raw,g.time);
+      if(n===8||n===10)this.rollIgnite(m,n,raw,g.time);
+      if(n===25&&(g.noahRandom??Math.random)()<.1){
+        const value=shockEffect(hpBefore-m.hp,m.def.boss?m.def.shockThreshold:m.maxHp);
+        if(value&&value>=(this.shocks.get(m)?.value??0))this.shocks.set(m,{value,until:g.time+2});
+      }
+    }
     strike();
-    if(n===5&&this.dotTick)this.effects.at(-1).dot=true;
     const sound=n===0?"ef_bash":n>=4&&n<=7?"hit_arrow":n===8||n===10?"ef_firehit":n===9||n===24?"ef_icearrow1":n>=25?"ef_hit2":n>=20?"hit_fist4":n===16?"ef_hit2":"hit_sword";
     if(g.time>=(this.audioAt??-1)+.08||this.lastSound!==sound){
       this.audioAt=g.time;this.lastSound=sound;this.c.hitAudio?.(sound);
@@ -1177,7 +1326,17 @@ export class FieldKit{
   }
   moveRange(n){
     // Directional charge uses the new four-cell reach. Preserve live retreat distance.
-    return this.c.size*(n===27?3+this.rank(n):n===2?4:n===7?3:0);
+    return this.c.size*(n===27?3+this.rank(n):n===2?4:n===7?4:0);
+  }
+  charge(from,to){
+    const g=this.g,d=distance(from,to);
+    if(!d)return;
+    const dx=(to.x-from.x)/d,dy=(to.y-from.y)/d;
+    this.chargeUntil=g.time+2;
+    for(const m of new Set(this.c.candidates())){
+      const x=m.x-from.x,y=m.y-from.y,r=m.def.radius||0,a=x*dx+y*dy;
+      if(a>=-r&&a<=d+r&&Math.abs(x*dy-y*dx)<=.75*this.c.size+r&&g.walk.lineClear(from.x,from.y,m.x,m.y))this.hit(2,m,this.value(2));
+    }
   }
   clearMove(n,dest){
     const {player:p,bounds:b,walk:w}=this.g;
@@ -1208,11 +1367,12 @@ export class FieldKit{
       this.mp-=this.cost(n);this.ready.set(n,now+cooldown[n]*Math.max(.2,1/(1+Math.max(0,g.stats.haste||0))));
       c.cancelMelee?.();c.manualMove=false;c.approach=c.escape=c.kitePath=g.movePath=null;
       p.x=dest.x;p.y=dest.y;
+      if(n===2)this.charge(from,p);
       this.fx(from,p,n===27?"#9af5ff":"#fff5a2",0,n);this.effects.at(-1).travel=true;
       this.notice(this.skills[skillSlot(n)].name);this.sync();return true;
     }
     const reach=this.reach();
-    const range=[reach,0,u*7,0,reach+.1*u*this.ranks[3],reach+.1*u*this.ranks[3],6*u,reach+.1*u*this.ranks[3],9*u,8*u,8*u,0,0,reach,reach,0,8*u,0,0,0,reach,4*u,0,0,8*u,9*u,8*u][n];
+    const range=[reach,0,u*4,0,reach+.1*u*this.ranks[3],reach+.1*u*this.ranks[3],6*u,reach+.1*u*this.ranks[3],9*u,8*u,8*u,0,0,reach,reach,0,8*u,0,0,0,reach,4*u,0,0,8*u,9*u,8*u][n];
     if(range&&!alive(c.target))c.cycle();
     const t=c.target;
     if(range){
@@ -1237,27 +1397,30 @@ export class FieldKit{
         case 0:hit(t,v);break;
         case 1:this.spinStart=now;this.spinVisualInterval=1;this.autoSpin=automatic;this.spin=true;this.paid=now+1;this.next=now;c.repeatBasic=false;c.queue.clear();break;
         case 2:case 21:{
+          const from=point(p);
           const f=Math.max(0,1-u/d);this.step(p.x+(t.x-p.x)*f,p.y+(t.y-p.y)*f);
-          if(distance(p,t)<=reach+t.def.radius)hit(t,v);break;
+          if(n===2)this.charge(from,t);else if(distance(p,t)<=reach+t.def.radius)hit(t,v);break;
         }
-        case 3:this.guard=now+3;this.fx(p,p,"#a3d9ff",u);break;
+        case 3:this.guard=now+5;this.fx(p,p,"#a3d9ff",u);break;
         case 4:hit(t,v,2);break;
-        case 5:hit(t,v);if(alive(t))this.dots.set(t,{next:this.dots.get(t)?.next??now+2,left:4});break;
+        case 5:hit(t,v);break;
         case 6:{
-          // Test a monster's entire collision disk against the 60-degree cone.
+          // Test a monster's entire collision disk against the 120-degree cone.
           const dx=(t.x-p.x)/d,dy=(t.y-p.y)/d;
           const r=this.areaRadius(n);
           this.fx(p,t,"#59ffc1");this.effects.at(-1).fan=r;
           this.area(p,r,m=>{
             const x=m.x-p.x,y=m.y-p.y,forward=x*dx+y*dy,side=Math.abs(x*dy-y*dx);
-            if(m===t||forward>=0&&side*Math.sqrt(.75)-forward*.5<=(m.def.radius||0))hit(m,v);
+            if(m===t||forward>=0&&side*.5-forward*Math.sqrt(.75)<=(m.def.radius||0))hit(m,v);
           },"#a5ffba");break;
         }
-        case 7:hit(t,v);this.step(p.x+3*u*(p.x-t.x)/d,p.y+3*u*(p.y-t.y)/d);break;
+        case 7:hit(t,v);this.step(p.x+4*u*(p.x-t.x)/d,p.y+4*u*(p.y-t.y)/d);break;
         case 25:case 8:if(alive(t))hit(t,v);break;
         case 9:hit(t,v);break;
-        case 24:case 26:case 10:this.area(ground,this.areaRadius(n),m=>hit(m,v),runeStyle(school[n],n).tint);break;
-        case 11:this.ward=now+4;this.fx(p,p,"#88deff",u);break;
+        case 24:case 26:case 10:
+          if(n===10)this.fields.push({...point(ground),r:this.areaRadius(n),raw:this.strikePower()*v/100*.3,next:g.time+.5,left:6});
+          this.area(ground,this.areaRadius(n),m=>hit(m,v),runeStyle(school[n],n).tint);break;
+        case 11:this.ward=now+interpolate(20,180,this.rank(11));this.fx(p,p,"#88deff",u);break;
         case 12:this.hide=now+v;g.hiddenUntil=Math.max(g.hiddenUntil||0,this.hide);c.repeatBasic=false;c.queue.clear();this.fx(p,p,"#ce86ff",u);break;
         case 13:hit(t,hidden?v*1.5:v);break;
         case 14:hit(t,v,2);break;
@@ -1286,6 +1449,7 @@ export class FieldKit{
     const dt=Math.min(.25,now-this.last);this.last=now;
     this.autoDrink();
     this.mp=Math.min(this.max,this.mp+(this.spin?0:dt)*this.mpPerSec);
+    this.updateStatuses(now);
     this.casts=this.casts.filter(q=>{
       q.progress=clamp((now-q.start)/(q.end-q.start),0,1);
       if(groundSpells.has(q.n)&&alive(q.target)&&distance(p,q.target)<=8*u+(q.target.def.radius||0)&&g.walk.lineClear(p.x,p.y,q.target.x,q.target.y))Object.assign(q.ground,point(q.target));
@@ -1294,10 +1458,6 @@ export class FieldKit{
       if(q.native){const at=g.casts.indexOf(q);if(at>=0)g.casts.splice(at,1)}
       q.fire();return false
     });
-    for(const [m,d] of this.dots){
-      if(!alive(m)){this.dots.delete(m);continue}
-      if(now>=d.next){this.dotTick=true;this.hit(5,m,18+2*this.rank(5));this.dotTick=false;d.next+=2;if(!--d.left)this.dots.delete(m)}
-    }
     if(this.spin&&this.autoSpin&&!c.enabled(this.skills[1].id))this.spin=false;
     if(this.spin){
       if(c.auto&&(!alive(c.target)||distance(p,c.target)>3*u))this.spin=false;
@@ -1459,6 +1619,70 @@ function pixelLayer(ctx){
  };
 }
 
+// VFX clocks use combat time. Draw once per live status, never one timer per particle.
+export function paintNoahStatuses(ctx,kit,project,groundProject,scale,now){
+  ctx.save();ctx.lineCap="round";
+  function flame(x,y,r,phase){
+    const sway=Math.sin(phase)*r*.38;
+    ctx.beginPath();ctx.moveTo(x,y);
+    ctx.bezierCurveTo(x-r,y-r*.35,x+sway,y-r,x+sway,y-1.8*r);
+    ctx.bezierCurveTo(x+r*.7,y-r,x+r*.55,y,x,y);
+    ctx.fill();
+  }
+  for(const f of kit.fields){
+    const shape=projectSkillArea(groundProject,f,f.r);
+    paintSkillAreaOutline(ctx,shape,"#ffb545",.78);
+    ctx.save();ctx.clip();
+    ctx.fillStyle="rgba(255,90,10,.15)";ctx.fill();
+    for(let i=0;i<18;i++){
+      const a=i*2.4,r=f.r*Math.sqrt((i+.3)/18);
+      const q=groundProject({x:f.x+r*Math.cos(a),y:f.y+r*Math.sin(a)});
+      const z=(now*1.6+i*.317)%1;
+      ctx.fillStyle=i%3?"#ff7622":"#ffe483";ctx.globalAlpha=.75*Math.sin(z*Math.PI);
+      flame(q.x,q.y-z*scale*.2,scale*(.17+.17*z),now*7+i);
+    }
+    ctx.restore();
+  }
+  for(const [kind,map] of [["bleed",kit.dots],["ignite",kit.burns],["shock",kit.shocks]]){
+    for(const [m,d] of map){
+      if(!alive(m)||m.hp<=0||d.until<=now||m.hiddenUntil>now||!kit.g.inView(m.x,m.y))continue;
+      const q=project(m),s=scale;
+      ctx.save();ctx.translate(q.x,q.y);
+      if(kind==="bleed"){
+        const t=((now-d.from)/1.2)%1,beat=Math.exp(-80*(t-.12)**2)+.55*Math.exp(-140*(t-.34)**2);
+        const foot=groundProject(m);
+        ctx.scale(s,s);
+        const y=(foot.y-q.y)/s;
+        ctx.fillStyle="#a30a2360";ctx.beginPath();ctx.ellipse(0,y,.28+.17*t,.09,0,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle="#da103d77";ctx.lineWidth=.035+.045*beat;
+        ctx.beginPath();ctx.ellipse(0,0,.36+.08*beat,.6+.14*beat,0,0,Math.PI*2);ctx.stroke();
+        for(let i=0;i<8;i++){
+          const u=(t-i*.029)*1.65;
+          if(u<0||u>1)continue;
+          const x=(i%2?1:-1)*(.12+(.3+i*.046)*u);
+          ctx.fillStyle=i%3?"#d61232":"#ff4850";
+          ctx.beginPath();ctx.ellipse(x,-.14+(y+.14)*u-(1+i*.09)*u*(1-u),.042,.075,x,0,Math.PI*2);ctx.fill();
+        }
+        ctx.translate(0,-.95);ctx.scale(1+.22*beat,1+.22*beat);
+        ctx.fillStyle="#fa2140";ctx.strokeStyle="#680921";ctx.lineWidth=.04;
+        ctx.beginPath();ctx.moveTo(0,-.26);ctx.bezierCurveTo(.55,.35,-.55,.35,0,-.26);ctx.fill();ctx.stroke();
+        ctx.fillStyle="#ffded1";ctx.beginPath();ctx.arc(-.065,.035,.04,0,Math.PI*2);ctx.fill();
+      }else if(kind==="ignite"){
+        for(let i=0;i<6;i++){
+          const t=(now*1.75+i*.31)%1;
+          ctx.globalAlpha=Math.sin(Math.PI*t);ctx.fillStyle=i%2?"#ff7821":"#ffdc50";
+          flame(s*(.22+.27*Math.sin(i*3.7)),s*(.34-t*.6),s*(.19+.17*t),now*8+i);
+        }
+      }else{
+        ctx.strokeStyle="#a9e9ff";ctx.lineWidth=2;ctx.beginPath();
+        for(let i=0;i<8;i++)ctx.lineTo((i-4)*s*.14,-s*(.56+.18*Math.sin(i*4+now*29)));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 function mountFieldSkills(root,controller,pageOf){
   const kit=controller.kit,g=controller.game;
   if(!kit)return ()=>{};
@@ -1484,7 +1708,7 @@ function mountFieldSkills(root,controller,pageOf){
       const mask="conic-gradient(#000 "+progress*10+"%,transparent 0)";
       for(const el of [lit,ring]){el.style.webkitMaskImage=mask;el.style.maskImage=mask}
       if(last>=0&&count>Math.floor(last/10))vial.animate?.([{filter:"brightness(2.4)"},{filter:"brightness(1)"}],{duration:430});
-      last=n;label.textContent=name+" ×"+count;counter.textContent=n===30?"已充滿":progress+" / 10";
+      last=n;b.dataset.count=String(count);label.textContent=name+" ×"+count;counter.textContent=n===30?"已充滿":progress+" / 10";
       b.title="回復上限 30% · 10 點一次 · 擊殺及 MVP 血線充能";b.setAttribute("aria-label",name+" 剩 "+count+" 次，"+counter.textContent);
     };
   });
@@ -1527,7 +1751,7 @@ function mountFieldSkills(root,controller,pageOf){
     const now=g.time;
     kit.effects=kit.effects.filter(e=>now-e.start<.56);
     if(g.state!=="playing")return;
-    if(controller.aimMove==null&&!kit.effects.length&&!kit.casts.length&&!kit.spin&&kit.guard<=now&&kit.ward<=now&&kit.hide<=now&&kit.rush<=now&&kit.bless<=now)return;
+    if(controller.aimMove==null&&!kit.fields.length&&!kit.dots.size&&!kit.burns.size&&!kit.shocks.size&&!kit.effects.length&&!kit.casts.length&&!kit.spin&&kit.guard<=now&&kit.ward<=now&&kit.hide<=now&&kit.rush<=now&&kit.bless<=now)return;
     const project=(v,height=16)=>{const q=g.screenPos(v.x,v.y,height);return {x:q.x*cv.width/g.app.screen.width,y:q.y*cv.height/g.app.screen.height}};
     const groundProject=v=>project(v,0);
     const arc=(a,r,start,end,col,width=3,flat=.62)=>{
@@ -1550,6 +1774,7 @@ function mountFieldSkills(root,controller,pageOf){
     ctx.save();ctx.globalCompositeOperation="lighter";ctx.lineCap="round";
     const player=project(g.player);
     const scale=clamp(distance(player,project({x:g.player.x+controller.size,y:g.player.y})),13,50);
+    paintNoahStatuses(ctx,kit,project,groundProject,scale,now);
     if(controller.aimMove!=null){
       const aim=projectSkillArea(groundProject,g.player,kit.moveRange(controller.aimMove));
       if(aim)paintSkillAreaOutline(ctx,aim,"#9af5ff",.7);
@@ -1573,7 +1798,7 @@ function mountFieldSkills(root,controller,pageOf){
       const shape=areaRadius?projectSkillArea(groundProject,e.a,areaRadius,fanAngle):null;
       if(shape)paintSkillAreaOutline(ctx,shape,e.color,.55*(1-k));
       const fanEnds=e.fan?Array.from({length:5},(_,i)=>{
-        const a=fanAngle+(i-2)*Math.PI/12;
+        const a=fanAngle+(i-2)*Math.PI/6;
         return project({x:e.a.x+e.fan*Math.cos(a),y:e.a.y+e.fan*Math.sin(a)});
       }):[];
       if(n===27){
@@ -1659,10 +1884,14 @@ function mountFieldSkills(root,controller,pageOf){
 
 export function manaStats(j,r,int){
   const effective=Number.isFinite(int)?Math.max(0,int):0;
+  if(j===2){
+    const maxMp=Math.floor((300+15*effective+30*r[1])*(1+Math.floor(r[1]/2)/100));
+    return {maxMp,mpPerSec:6+.5*effective+maxMp*.0015*r[2]};
+  }
   return {maxMp:Math.floor(300+15*effective+(j===2?8*r[1]:j===4?6*r[3]:0)),
     mpPerSec:6+.5*effective+([2,4].includes(j)?r[2]:0)};
 }
-const castBase={24:2,25:1,26:2,8:1,10:2,16:.8,17:1,18:1.5};
+const castBase={24:2,25:1.5,9:.8,26:2,8:1,10:2,16:.8,17:1,18:1.5};
 function translate(db,name){
   if(!name)return "未命名";
   try{return db?.t?.(name)||String(name)}catch{return String(name)}
@@ -1688,9 +1917,10 @@ export function jobPoints(ch){
   return Number(families[2].includes(ch.job))+earned(ch.jobLevel)+earned(ch.standalonePromotion?.baseJobLevel);
 }
 const maxRanks=[10,10,5,20,20,20,10,10,20,10,5,10,20,20,20,10,20,10,5,10,20,20,20,10,20,10,10,5,10,20,20,20,20,10,5,10,20,20,20,10,20,10,10,5,20,10,20,10];
+Object.assign(maxRanks,{6:20,7:20,14:20,15:20,18:10,19:15,23:20});
 maxRanks.push(20,20,20,5);
 mana.push(mana[10],mana[8],mana[10],20);
-cooldown.push(cooldown[10],cooldown[8],cooldown[10],15);
+cooldown.push(cooldown[10],4,cooldown[10],15);
 const rankKey=i=>"noah_rank_"+i;
 const spentRanks=(list,j)=>list.reduce((sum,r)=>sum+r-(j===2?0:1),0);
 export function ranksFor(page,j,budget){
@@ -1702,34 +1932,36 @@ export function ranksFor(page,j,budget){
   if(j===2&&!page?.paidRanks && list.slice(0,8).every(Boolean)) {
     for(let i=0;i<8;i++) list[i]--;
   }
-  if(j===2) list[7]=Math.min(1,list[7]);
+
   return spentRanks(list,j)<=budget?list:Array(rankCount(j)).fill(j===2?0:1);
 }
 export function allocate(page,j,budget,i,delta){
   if(!Number.isSafeInteger(budget)||budget<1||!Number.isInteger(j)||j<0||j>5||![1,-1].includes(delta)||!Number.isInteger(i)||i<0||i>=rankCount(j))return null;
   const ranks=ranksFor(page,j,budget),k=rankId(j,i);
   if(delta===1&&spentRanks(ranks,j)>=budget)return null;
-  if((k===23&&ranks[i]+delta>1)||ranks[i]+delta<(j===2?0:1)||ranks[i]+delta>maxRanks[k])return null;
+  if(ranks[i]+delta<(j===2?0:1)||ranks[i]+delta>maxRanks[k])return null;
   ranks[i]+=delta;
   return {...page,paidRanks:true,levels:{...page.levels,...Object.fromEntries(ranks.map((r,l)=>[rankKey(rankId(j,l)),r]))}};
 }
-const costAt=(n,l)=>n===27?15+5*l:mana[n]+(n===0?5:n===1?2:0)*Math.floor(l/2);
-const amountAt=(n,l)=>n===27?0:n>=24?amountAt(n===25?8:10,l):[110,70,80,10,60,55,90,60,150,75,160,80,4,120,55,95,105,120,65,3,38,65,85,8][n]+(l-1)*[10,5,8,1,5,5,7,8,12,6,14,0,.5,10,5,7,9,10,5,.5,3,7,7,1][n];
+const mpCurve={0:[15,65],1:[3,23],2:[15,65],3:[15,80],4:[15,65],5:[15,65],6:[20,80],7:[15,65],8:[20,80],9:[15,65],11:[10,80],25:[25,100]};
+const costAt=(n,l)=>mpCurve[n]?interpolate(...mpCurve[n],l):n===27?15+5*l:mana[n]+(n===0?5:n===1?2:0)*Math.floor(l/2);
+const amountAt=(n,l)=>spellCurve[n]?spellCurve[n][2]:n===11?interpolate(5,80,l):n===3?interpolate(15,100,l):n===27?0:n>=24?amountAt(n===25?8:10,l):[110,70,110,10,60,80,100,110,150,75,160,80,4,120,55,95,105,120,65,3,38,65,85,8][n]+(l-1)*[10,5,5,1,5,5,8,5,12,6,14,0,.5,10,5,7,9,10,5,.5,3,7,7,1][n];
 export function description(j,i,l){
   if(i<4)return [
     "基礎 HP +"+5*l,"物防 +"+3*l+" · 元素抗性 +"+Math.floor(l/2),"每秒回復 "+10*l+" HP","物攻 +"+2*l,
     "遠攻 +"+2*l,"普攻速度 +"+l+"%","移速 +"+l+"%","新射擊射程 +"+l/10+" 格",
-    "魔攻 +"+2*l,"MP 上限 +"+8*l,"每秒回復 "+l+" MP","詠唱速度 +"+l+"%",
+    "魔攻 +"+2*l,"MP 上限 +"+30*l+"、+"+Math.floor(l/2)+"%","每秒回復 "+(l*.15).toFixed(2)+"% 最大 MP","詠唱速度 +"+l+"%",
     "物攻 +"+2*l,"暴擊 +"+l/2+" 百分點","迴避 +"+l/2+" 百分點","潛行移速 +"+3*l+"%",
     "魔攻 +"+2*l,"治療效果 +"+l+"%","每秒回復 "+l+" MP","MP 上限 +"+6*l,
     "物攻 +"+2*l,"基礎 HP +"+8*l,"普攻速度 +"+l*1.5+"%","每秒回復 "+6*l+" HP"
   ][j*4+i];
   const n=activeId(j,i-4),v=amountAt(n,l);
+  if(spellCurve[n])return ({8:"火",9:"冰",25:"雷"})[n]+"傷 "+(spellCurve[n][0]+(l-1)*spellCurve[n][1])+" + 魔攻 × "+v+"%"+(n===8?" · 10% 點燃，持續 3 秒":"");
   if(n===27)return "點選地面瞬移 "+(3+l)+" 格內 · 不穿牆、不打斷詠唱";
   if(n>=24)return (n===24?"冰": "雷")+"屬性 "+v+"% · "+(n===25?"9 格":"半徑 2.5 格");
-  return ["近戰重擊 "+v+"%","周身每段 "+v+"% · 範圍 "+Math.round(100+40*(l-1)/19)+"% · 移速 80%，再按停轉","突進 2–7 格 · "+v+"%","減傷 +"+v+" 百分點 · 3 秒",
-    "雙箭各 "+v+"%","射擊 "+v+"% · 每 2 秒 "+(18+2*l)+"%，共四次","前方扇形 "+v+"%","射擊 "+v+"% · 後撤 3 格",
-    "火屬性 "+v+"% · 9 格","冰屬性 "+v+"% · 8 格","半徑 2.5 格 · 火 "+v+"%","4 秒內吸收 80% 傷害，每抵 1 點扣 1 MP，魔力不足由 HP 承受。各級相同，可退點",
+  return ["近戰重擊 "+v+"%","周身每段 "+v+"% · 範圍 "+Math.round(100+40*(l-1)/19)+"% · 移速 80%，再按停轉","突進 2–4 格 · 物防 +"+(4+l)+" 持續 2 秒 · "+v+"%","物防 +"+v+" · 5 秒",
+    "雙箭各 "+v+"%","射擊 "+v+"% · 流血每秒 50%，持續 5 秒，移動中 ×1.5","前方扇形 "+v+"%","射擊 "+v+"% · 後撤 4 格",
+    "火屬性 "+v+"% · 9 格","冰屬性 "+v+"% · 8 格","半徑 2.5 格 · 火 "+v+"% · 地面每半秒 30% 共 6 跳，初擊與每跳各 10% 點燃",interpolate(20,180,l)+" 秒內吸收 "+v+"%，每抵 1 點扣 1 MP",
     "潛行 "+v+" 秒，攻擊或受傷現形","斬擊 "+v+"% · 潛行 "+v*1.5+"%","雙擊各 "+v+"%","周身 2 格 · "+v+"%",
     "光 "+v+"% · 周圍減半","自身治療 "+v+"%（依治療力）","自身治療 "+v+"%（依治療力） · 隊友待接入","新技能攻擊與治療 +"+v+"% · 20 秒",
     "三拳各 "+v+"%","突進 4 格 · "+v+"%","周身 2 格 · "+v+"%","普攻速度 +"+v+"% · 5 秒"][n];
