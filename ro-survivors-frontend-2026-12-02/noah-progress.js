@@ -1,9 +1,13 @@
 // V1.0 trial curve. Caps come from the character's actual class and rules.
+const table=[];
 export function curve(level){
   if(!Number.isSafeInteger(level)||level<1)throw RangeError("Missing level");
+  if(table[level])return table[level];
   const x=level-1,base=Math.round(15+6*x+.55*x*x),job=Math.round(base*.65);
   const k=Math.round(12+1.5*x+.12*x*x+.0015*x*x*x);
-  return {base,job,baseNext:base*k,jobNext:job*Math.max(1,Math.round(k*.85))};
+  const row=Object.freeze({base,job,baseNext:base*k,jobNext:job*Math.max(1,Math.round(k*.85))});
+  if(level<=100)table[level]=row;
+  return row;
 }
 export const baseNext=l=>curve(l).baseNext, jobNext=l=>curve(l).jobNext;
 export function reward(m,script){
@@ -23,19 +27,20 @@ export function migrate(c,oldBase,oldJob,maxBase,maxJob){
   c.jobExp=convert(c.jobLevel,c.jobExp,maxJob,oldJob,jobNext);
   c.noahCurve=1;return c;
 }
-export function award(c,amount,maxBase,maxJob){
-  const gain={base:0,job:0};
-  for(const [key,l,x,cap,next] of [["base","level","exp",maxBase,baseNext],["job","jobLevel","jobExp",maxJob,jobNext]]){
-    let left=amount[key];
-    if(!Number.isSafeInteger(left)||left<=0)continue;
-    while(left>0&&c[l]<cap){
-      const need=next(c[l]),give=Math.min(need-c[x],left);
-      if(!(give>0))break;
-      c[x]+=give;left-=give;gain[key]+=give;
-      if(c[x]===need){c[l]++;c[x]=0}
-    }
+function add(c,l,x,cap,next,left){
+  if(!Number.isSafeInteger(left)||left<=0)return 0;
+  const initial=left;
+  while(left>0&&c[l]<cap){
+    const need=next(c[l]),give=Math.min(need-c[x],left);
+    if(!(give>0))break;
+    c[x]+=give;left-=give;
+    if(c[x]===need){c[l]++;c[x]=0}
   }
-  return gain;
+  return initial-left;
+}
+export function award(c,amount,maxBase,maxJob){
+  return {base:add(c,"level","exp",maxBase,baseNext,amount.base),
+          job:add(c,"jobLevel","jobExp",maxJob,jobNext,amount.job)};
 }
 // Only authoritative death sequence numbers can debit a character.
 export function confirmedLoss(c,event,maxBase){

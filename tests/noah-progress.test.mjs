@@ -72,3 +72,32 @@ test('no local growth or host level overwrite in shared game',()=>{
  assert.doesNotMatch(src,/this\.level\+\+|this\.level\+=|this\.level=e\.level|this\.pendingLevelUps\+\+|lg\*r,t.maxHp|wk-hit-runlv/);
  assert.equal(src.split('kill39(this,e)').length,3);
 });
+test('host level cannot replace local progress or trigger a draft, shared loot sync stays intact',()=>{
+ const f=Function('return ({'+section('netEcon(e,t,s,n,o,i,r){','dropHostedWorld(){')+'}).netEcon')();
+ const g={level:35,exp:22,expNext:200,zeny:0,chestsOpened:0,pendingLevelUps:0};
+ f.call(g,1,0,10,90,4);
+ assert.deepEqual([g.level,g.exp,g.expNext,g.zeny,g.chestsOpened,g.pendingLevelUps],[35,22,200,90,4,0]);
+});
+test('shared kill replay guarded by netPaid, new spawn can pay',()=>{
+ const h=harness(),g=h.W;
+ g.killsBy=new Map();g.kills=0;
+ const pay=Function('kill39','return ({'+section('payKill(e){var t;e.netPaid','replicaDeath(e){')+'}).payKill')((_,m)=>h.kill(m));
+ const m=poring();
+ pay.call(g,m);pay.call(g,m);pay.call(g,poring());
+ assert.deepEqual([g.kills,h.hero.exp,h.hero.jobExp],[2,30,20]);
+});
+test('HUD shows actual Base and Job and ignores the party level',()=>{
+ const g={level:35,exp:0,expNext:p.baseNext(35),charExp:{jobLevel:20,jobExp:0,jobMax:50},jobLabel:'劍士'};
+ const hud=Function('e','s','Te','kh','xh',section('const o=e.level>=kh?1000','const i=e.lootUntil'));
+ const label={},lv={},fill={style:{}},bar={},nodes={'hud-name':{querySelector:()=>label},lv,'exp-fill':fill,'exp-text':bar};
+ hud(g,{},id=>nodes[id],99,p.jobNext);
+ assert.equal(lv.textContent,'35');assert.equal(label.textContent,'劍士 · Job 20');assert.equal(fill.style.width,'0%');
+});
+test('each of six classes retains its levels at entry, large groups can level more than once',()=>{
+ for(const job of ['swordsman','mage','archer','thief','acolyte','fighter']){
+  const h=harness({...character(),job,level:35,jobLevel:20});
+  assert.deepEqual([h.W.charExp.level,h.W.charExp.jobLevel],[35,20]);
+  h.kill({def:{id:'boss',level:56,boss:'mvp',exp:1}});
+  assert.ok(h.hero.jobLevel>21);assert.equal(h.hero.level,35);
+ }
+});
