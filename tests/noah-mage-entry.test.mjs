@@ -20,16 +20,27 @@ test('Battle entry reaches the mage kit for eight skills, preserves mode boundar
  meadow.Meadow.prototype.restoreTimers.call(ctrl,[]);
  assert.equal(ctrl.kit.skills.length,8);
 });
-test('Lv2 cannot queue the original choices for mage PvE',()=>{
- const level=Function('checkpointImportantRun','H','return ({'+section('leveledUp(e){if(this.noah','openLevelUp(){')+'}).leveledUp')(()=>{},{play(){}});
- const g={noahMeadow:route('mage')[0],pendingLevelUps:1,stats:{maxHp:100,levelUpHeal:0},player:{},recomputeStats(){},healPlayer(){},angelWings(){},schedule(){assert.fail('queued old picks')}};
- level.call(g,1);assert.equal(g.pendingLevelUps,0);
+test('Mage cannot gain run levels or queue picks from gems',()=>{
+ const gain=Function('return ({'+section('gainExp(){}','openLevelUp(){')+'}).gainExp')();
+ const g={noahMeadow:route('mage')[0],pendingLevelUps:0,level:35,exp:80};
+ gain.call(g,999999);assert.deepEqual([g.level,g.exp,g.pendingLevelUps],[35,80,0]);
 });
-test('Story level keeps its reward callback and excludes old picks only in Noah',()=>{
+test('Story level keeps its reward callback and excludes old picks in all modes',()=>{
  const story=Function('ay','H','return ({'+section('storyLevels(e,t,s){','get banking(){')+'}).storyLevels')(()=>1,{play(){}});
  const levelsDone=Function('return ({'+section('levelsDone(){if(this.afterLevels','skillDeitySkills(){')+'}).levelsDone')();
  let ended=0,picks=0;
  const g={level:1,noahMeadow:true,pendingLevelUps:0,stats:{maxHp:100},player:{},recomputeStats(){},healPlayer(){},angelWings(){},deityLearned(){},levelsDone,rollChoices(){return []},events:{onLevelUp(){picks++},onRoulette(items,done){done()}}};
  story.call(g,1,[],()=>ended++);assert.equal(ended,1);assert.equal(picks,0);assert.equal(g.pendingLevelUps,0);
- g.noahMeadow=false;story.call(g,1,[]);assert.equal(picks,1);
+ g.noahMeadow=false;story.call(g,1,[],()=>ended++);assert.equal(ended,2);assert.equal(picks,0);assert.equal(g.level,1);
+});
+test('Field HUD reads character Base, follows kills, ignores gem XP and stale run fields',()=>{
+ const view=Function('Zr','return new class {'+section('get level(){return this.charExp.level}','openLevelUp(){')+'}')(n=>n*100);
+ view.charExp={level:32,exp:99};
+ view.gainExp(1e8);
+ assert.deepEqual([view.level,view.exp,view.expNext],[32,99,3200]);
+ Object.assign(view.charExp,{level:33,exp:12});
+ assert.deepEqual([view.level,view.exp,view.expNext],[33,12,3300]);
+ for(const stale of ['this.level=e.level,this.exp=e.exp,this.expNext=e.expNext','this.pendingLevelUps=e.pendingLevelUps','t.damageMult*=1+lg*r','this.expNext=ay(this.level)','this.level=e,this.exp=t'])assert.ok(!src.includes(stale));
+ assert.ok(src.includes('W.charExp=new Iw(a,'));
+ assert.ok(src.includes('baseExp:W.charExp.base'));
 });
