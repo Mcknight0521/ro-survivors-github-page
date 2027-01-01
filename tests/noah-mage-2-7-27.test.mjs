@@ -26,7 +26,7 @@ test('First rank, old save and job separation',()=>{
  const old={levels:Object.fromEntries(Array.from({length:8},(_,i)=>['noah_rank_'+(16+i),i===5?3:1]))};
  assert.deepEqual(ranksFor(old,2,3),[0,0,0,0,0,2,0,0,0,0,0,0]);
  for(const j of [0,1,3,4,5]){
-   assert.deepEqual(ranksFor({},j,0),Array(8).fill(1));
+   assert.deepEqual(ranksFor({},j,0),Array(j===1?10:8).fill(1));
    const page=allocate({},j,1,4,1);
    assert.equal(ranksFor(page,j,1)[4],2);
    assert.equal(allocate(page,j,1,5,1),null);
@@ -125,5 +125,51 @@ test("Touch controls do not overlap",()=>{
      assert.ok(p.x+p.size/2<w&&p.y+p.size/2<h);
      for(const q of a.slice(i+1))assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>=(p.size+q.size)/2);
    }
+ }
+});
+import {paintSkillChannel,paintSkillEffect,paintSkillStatus} from "../ro-survivors-frontend-2026-12-02/noah-skill-vfx.js";
+function bow(){
+ const {game,controller,hits,kit:previous}=setup([]);
+ previous.detachDamage();
+ controller.config=normalizeSkills();game.player.attack=()=>{};game.loadout.weapon={wtype:"활"};
+ game.stats.atkRanged=98;controller.target.speedMult=2;
+ const kit=new FieldKit(controller,kitFor({id:'archer'}));
+ return {game,controller,hits,kit,m:controller.target};
+}
+for(const [n,d,count,mp,cd,r] of [[28,55,3,15,4,25],[29,40,4,25,8,30]])test('Archer area '+n,()=>{
+ const {game,controller,hits,kit,m}=bow(),before=kit.mp;
+ game.loadout.weapon=null;assert.equal(kit.cast(n),false);assert.equal(kit.mp,before);
+ game.loadout.weapon={wtype:"활"};assert.ok(kit.cast(n));assert.equal(kit.mp,before-mp);
+ assert.equal(kit.left(n),cd);assert.equal(kit.zones[0].r,r);
+ assert.equal(m.speedMult,n===28?1.8:2);
+ game.time+=3;kit.tick();assert.equal(m.speedMult,2);
+ assert.deepEqual(hits.filter(h=>h.m===m).map(h=>h.d),Array(count).fill(d));
+ assert.equal(kit.zones.length,0);
+ game.stats.areaMult=4;assert.equal(kit.areaRadius(n),r*2);
+});
+test('Trap stops immediately on leaving, returns on reentry',()=>{
+ const {kit,m,game,hits}=bow();kit.cast(28);m.x=110;game.time++;kit.tick();
+ assert.equal(m.speedMult,2);assert.equal(hits.filter(h=>h.m===m).length,0);
+ m.x=40;game.time++;kit.tick();assert.equal(m.speedMult,1.8);assert.equal(hits.filter(h=>h.m===m).length,1);
+});
+test('Ice and storm ground, basic attack and stronger shock',()=>{
+ const {game,controller,kit,hits}=setup([4,6]),m=controller.target;m.speedMult=1;
+ kit.cast(24);kit.cast(26);game.time+=2;kit.tick();
+ assert.equal(m.speedMult,.9);const hit=()=>{game.damageEnemy(m,100,{});return hits.at(-1).d};
+ assert.equal(hit(),105);kit.shocks.set(m,{value:.25,until:4});assert.equal(hit(),125);
+ game.time+=1;m.x=99;kit.tick();assert.equal(hit(),100);assert.equal(m.speedMult,1);
+ m.x=40;game.time++;kit.tick();assert.equal(hit(),105);game.time++;kit.tick();
+ assert.equal(hit(),100);assert.equal(m.speedMult,1);assert.equal(kit.zones.length,0);
+});
+test('Blade, shield, ice, storm, trap and rain finite drawing commands',()=>{
+ const {kit}=bow(),a={x:5,y:5},b={x:40,y:10};
+ const ctx=new Proxy({},{get:()=> (...args)=>{for(const x of args)if(typeof x==='number')assert.ok(Number.isFinite(x));return {addColorStop(){}}}});
+ for(const n of [24,26,28,29])kit.placeZone(n,b,100);
+ for(let i=0;i<24;i++){
+  const k=i/24;
+  for(const n of [0,2])paintSkillEffect(ctx,{n,travel:n===2},{a,b,player:a,scale:28,phase:k});
+  paintSkillStatus(ctx,11,a,28,k);
+  paintSkillChannel(ctx,{center:a,radiusX:35,points:[a,b,{x:30,y:30}]},k);
+  paintNoahStatuses(ctx,kit,m=>m,m=>m,28,1+k);
  }
 });
