@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createParticleFX,frameRect} from '../ro-survivors-frontend-2026-12-02/noah-particlefx.js';
+const grid={cols:6,rows:12,src:"fixture.png"},image={naturalWidth:600,naturalHeight:960};
+for(const [n,count,loop] of [[0,30,false],[1,24,true],[2,29,false],[11,72,true]])test("Sheet timing "+n,()=>{
+  for(let i=0;i<count;i++)assert.deepEqual(frameRect(n,image,grid,i/30),{x:i%6*100,y:Math.floor(i/6)*80,w:100,h:80});
+  assert.deepEqual(frameRect(n,image,grid,count/30),loop?frameRect(n,image,grid,0):null);
+  assert.equal(frameRect(n,image,{cols:1,rows:1},0),null);
+});
+test("No missing requests, job isolation, delayed load and draw recovery",()=>{
+ const files=[],make=()=>{const f={...image};files.push(f);return f};
+ const empty=createParticleFX(0,{},make);assert.equal(files.length,0);assert.equal(empty.has(1),false);
+ const fx=createParticleFX(0,{1:grid,11:grid},make);
+ assert.equal(files.length,1);assert.equal(fx.has(1),false);files[0].onload();
+ let depth=0,calls=0;
+ const c={save(){depth++},restore(){depth--},translate(){},rotate(){},drawImage(){calls++}};
+ assert.ok(fx.draw(c,1,.8,{x:5,y:8},32));assert.equal(calls,1);
+ c.drawImage=()=>{throw Error()};assert.equal(fx.draw(c,1,.1,{x:0,y:0},32),false);
+ assert.equal(depth,0);assert.equal(fx.has(1),false);
+});
