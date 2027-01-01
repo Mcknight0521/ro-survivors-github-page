@@ -16,7 +16,7 @@ function setup(indices,matk=100){
 }
 test('First rank, old save and job separation',()=>{
  assert.deepEqual(skills.map(s=>s.n),[8,9,10,11,24,25,26,27]);
- assert.equal(jobPoints({job:"mage",jobLevel:1}),1);
+ assert.equal(jobPoints({job:"mage",jobLevel:1}),3);
  for(let i=0;i<12;i++){
   const page=allocate({},2,1,i,1);
   assert.equal(ranksFor(page,2,1)[i],1);
@@ -172,4 +172,25 @@ test('Blade, shield, ice, storm, trap and rain finite drawing commands',()=>{
   paintSkillChannel(ctx,{center:a,radiusX:35,points:[a,b,{x:30,y:30}]},k);
   paintNoahStatuses(ctx,kit,m=>m,m=>m,28,1+k);
  }
+});
+test('All six jobs earn three SP from Job 1, independent of Base and reloads',()=>{
+ for(const [j,job] of ['swordsman','archer','mage','thief','acolyte','fighter'].entries()){
+  const ch={job,level:70,jobLevel:35};
+  const old=allocate({},j,34,0,1);
+  assert.equal(jobPoints(ch),105);
+  assert.equal(jobPoints(JSON.parse(JSON.stringify(ch))),105);
+  assert.deepEqual(ranksFor(old,j,105),ranksFor(old,j,34));
+  ch.jobLevel=1;
+  assert.equal(jobPoints(ch),3);
+  let page={};
+  for(let n=0;n<3;n++) page=allocate(page,j,3,0,1);
+  assert.ok(page);
+  assert.equal(allocate(page,j,3,1,1),null);
+  assert.ok(allocate(page,j,3,0,-1));
+  ch.standalonePromotion={baseJobLevel:35};
+  assert.equal(jobPoints(ch),105);
+  ch.jobLevel++;
+  assert.equal(jobPoints(ch),108);
+ }
+ for(const jobLevel of [-1,0,1.5,NaN,Number.MAX_SAFE_INTEGER])assert.equal(jobPoints({jobLevel}),0);
 });

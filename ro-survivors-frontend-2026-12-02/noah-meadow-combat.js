@@ -717,7 +717,7 @@ export function mountSkillPanel(read,save){
       const b=button(nav,label,()=>{capture=null;tab=n;body.scrollTop=0;render()});b.classList.toggle("active",tab===n);
     }
     const info=document.createElement("strong");info.textContent="配置 "+(config.active+1)+"　可用 SP "+free+" / "+budget;nav.append(info);
-    if(j===2&&!locked&&free===budget)line(body,"法師首級有 1 SP。先點選一招，再進入戰鬥。");
+    if(j===2&&!locked&&free===budget)line(body,"法師首級有 3 SP。先點選一招，再進入戰鬥。");
     if(locked)line(body,"請先完成遠征，才能調整技能。");
     if(tab===0){
       line(body,"技能配置 · 每頁各自分配同一份 SP");
@@ -733,7 +733,7 @@ export function mountSkillPanel(read,save){
       if(tab===1&&j>=0){
         const header=line(body,"");header.style.cssText="display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-top:6px";
         const mp=manaStats(j,ranks,model.effectiveInt);
-        line(header,familyNames[j]+" · MP "+mp.maxMp+" · 每秒 +"+Number(mp.mpPerSec.toFixed(2))+"　每升 1 JOB 獲得 1 SP");
+        line(header,familyNames[j]+" · MP "+mp.maxMp+" · 每秒 +"+Number(mp.mpPerSec.toFixed(2))+"　每升 1 JOB 獲得 3 SP");
         const refund=button(header,"免費重配",()=>{
           const levels={...page.levels};for(let i=0;i<rankCount(j);i++)delete levels[rankKey(rankId(j,i))];modify({...page,levels});
         });refund.disabled=locked||free===budget;
@@ -2071,8 +2071,10 @@ export function bagRows(ch,db){
 
 // SP belongs to one character and configuration. Never infer points from Base Lv.
 export function jobPoints(ch){
-  const earned=v=>Number.isSafeInteger(v)&&v>1?v-1:0;
-  return Number(families[2].includes(ch.job))+earned(ch.jobLevel)+earned(ch.standalonePromotion?.baseJobLevel);
+  const level=v=>Number.isSafeInteger(v)&&v>0?v:0;
+  // Promotion restarts at Job 1. Count that starting level only once.
+  const total=level(ch.jobLevel)+Math.max(0,level(ch.standalonePromotion?.baseJobLevel)-1);
+  return Number.isSafeInteger(total*3)?total*3:0;
 }
 const maxRanks=[10,10,5,20,20,20,10,10,20,10,5,10,20,20,20,10,20,10,5,10,20,20,20,10,20,10,10,5,10,20,20,20,20,10,5,10,20,20,20,10,20,10,10,5,20,10,20,10];
 Object.assign(maxRanks,{6:20,7:20,14:20,15:20,18:10,19:15,23:20});
