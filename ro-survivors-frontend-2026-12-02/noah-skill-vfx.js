@@ -51,15 +51,25 @@ export function paintSkillStatus(c,n,p,s,now,{pulse=0,opacity=1}={}){
  if(!active.has(n)||!(s>0))return;const t=themes[n],z=now*2.2;
  c.save();c.globalCompositeOperation="source-over";c.globalAlpha=clamp(opacity);c.lineCap="round";
  const feet={x:p.x,y:p.y+s*.47},body={x:p.x,y:p.y-s*.12};
- if(n===3){ // steel plates and grounded gold guard, not a blue magic bubble
-  ellipse(c,feet,s*1.08,s*.38,color(t[2],.75),2,color(t[1],.065));
-  for(let i=0;i<4;i++){const a=z*.23+i*TAU/4,pt=polar(feet,s*1.06,a,.42),h=s*(1.1+.17*Math.sin(a));const top={x:pt.x,y:pt.y-h};const w=s*.33;
-   const v=[{x:top.x,y:top.y},{x:top.x+w,y:top.y+s*.14},{x:pt.x+w*.7,y:pt.y-s*.08},pt,{x:pt.x-w*.7,y:pt.y-s*.08},{x:top.x-w,y:top.y+s*.14}];
-   const metallic=c.createLinearGradient(top.x-w,top.y,pt.x+w,pt.y);
-   metallic.addColorStop(0,color(t[0],.68));metallic.addColorStop(.20,color(t[1],.39));metallic.addColorStop(.48,color(t[2],.66));metallic.addColorStop(.82,color(t[1],.48));metallic.addColorStop(1,color(t[2],.28));
-   path(c,v,color(t[1],.93),1.6,metallic);line(c,top,pt,color(t[0],.87),1.25);
-   path(c,[v[1],v[2],v[3]],color(t[0],.51),1);diamond(c,{x:top.x,y:top.y+s*.2},Math.PI/2,s*.12,s*.043,color(t[0],.92))}
-  if(pulse>0)flash(c,body,s*.8,1-pulse,t,0,6);
+ if(n===3){
+  // Draw the far pair first. Fade across the torso to keep the weapon visible.
+  for(const side of [-1,1])for(let i=0;i<4;i++){
+   const a=now*1.65+i*TAU/4,d=Math.sin(a),u=Math.cos(a);
+   if((d<0?-1:1)!==side)continue;
+   const x=p.x+s*1.16*u,y=p.y+s*(.28*d+.055*Math.sin(now*3+i));
+   const h=s*(.38+.045*d),w=h*(.56+.22*Math.abs(d));
+   const q=(dx,dy)=>({x:x+w*dx,y:y+h*dy});
+   c.globalAlpha=opacity*(side<0?.62:.96)*(.36+.64*Math.min(1,Math.abs(u)*2.2));
+   const v=[q(0,-1),q(1,-.68),q(.88,.28),q(.53,.7),q(0,1),q(-.53,.7),q(-.88,.28),q(-1,-.68)];
+   const fill=c.createLinearGradient(x-w,y-h,x+w,y+h);
+   fill.addColorStop(0,"#b7f1ff99");fill.addColorStop(.45,"#427dad77");fill.addColorStop(1,"#17396699");
+   const rim=Math.max(1,h*.085);
+   path(c,v,"#48301c",rim*2.2,fill);
+   path(c,[...v,v[0]],pulse>.4?"#fffef8":"#ffdb80",rim*(1+pulse));
+   line(c,q(0,-.75),q(0,.65),"#fff5c8",rim);
+   line(c,q(-.61,-.2),q(.61,-.2),"#fff5c8",rim);
+   diamond(c,q(0,-.2),Math.PI/2,h*.23,w*.21,"#ffffff");
+  }
  }else if(n===11){
   const rx=s*1.03,ry=1.28*s,center={x:p.x,y:p.y-.24*s};
   const hex=(x,y,r,h)=>{

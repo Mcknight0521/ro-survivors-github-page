@@ -1870,7 +1870,7 @@ function mountFieldSkills(root,controller,pageOf){
     }
     ctx.save();ctx.globalCompositeOperation="lighter";ctx.lineCap="round";
     const player=project(g.player);
-    const pose=kit.spin||kit.ward>now?bodyPose(g.player,project):null;
+    const pose=kit.spin||kit.guard>now||kit.ward>now?bodyPose(g.player,project):null;
     const scale=clamp(distance(player,project({x:g.player.x+controller.size,y:g.player.y})),13,50);
     paintNoahStatuses(ctx,kit,project,groundProject,scale,now);
     if(controller.aimMove!=null){
@@ -1886,10 +1886,12 @@ function mountFieldSkills(root,controller,pageOf){
         paintSkillChannel(ctx,shifted,now,{style:"original",start:kit.spinStart,interval:kit.spinVisualInterval});
       }
     }
+    let guardPulse=0;
     for(const e of kit.effects){
       const a=project(e.a),b=project(e.b),n=e.n,k=clamp((now-e.start)/.56,0,1);
       const stateEnd=({3:kit.guard,11:kit.ward,12:kit.hide,19:kit.bless,23:kit.rush})[n];
       if(stateEnd!==undefined&&stateEnd<=now)continue;
+      if(n===3){guardPulse=Math.max(guardPulse,(1-k)*(e.react?1:.6));continue}
       if(n===11&&sprites.has(11))continue;
       if(n===0&&sprites.draw(ctx,0,now-e.start,b,scale*3.75))continue;
       if(n===2&&(e.travel||sprites.has(2))){
@@ -1914,6 +1916,7 @@ function mountFieldSkills(root,controller,pageOf){
       else paintSkillEffect(ctx,e,{a,b,player,scale,phase:k,shape,fanEnds,pixel});
     }
     for(const [n,end] of [[3,kit.guard],[11,kit.ward],[12,kit.hide],[19,kit.bless],[23,kit.rush]]){
+      if(n===3&&end>now){paintSkillStatus(ctx,3,pose.center,pose.height*.5,now,{pulse:guardPulse});continue}
       if(n===11&&end>now&&sprites.draw(ctx,11,now-kit.wardStart,pose.center,pose.diameter,0,kit.mp<=0?.3:1))continue;
       if(end>now){
         const size=n===11?pose.height*.49:scale;

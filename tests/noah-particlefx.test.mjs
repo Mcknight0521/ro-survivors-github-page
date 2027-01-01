@@ -74,3 +74,14 @@ test('Charge leaves an immediate trail and places the atlas slash at the endpoin
   assert.equal(strokes,39);assert.equal(depth,0);
  }
 });
+import {paintSkillStatus} from '../ro-survivors-frontend-2026-12-02/noah-skill-vfx.js';
+test('Guard keeps four floating shields while moving and reacting',()=>{
+ let depth=0,points=[];
+ const ctx={save(){depth++},restore(){depth--},createLinearGradient(x,y){points.push([x,y]);return {addColorStop(){}}},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){}};
+ for(let i=0;i<150;i++){
+  points=[];
+  paintSkillStatus(ctx,3,{x:100+i,y:100},50,i/30,{pulse:i%2});
+  assert.equal(points.length,4);assert.equal(depth,0);
+  assert.ok(points.every(([x,y])=>Math.abs(x-100-i)<80&&Math.abs(y-100)<42));
+ }
+});

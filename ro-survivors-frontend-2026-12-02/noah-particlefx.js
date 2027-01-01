@@ -40,6 +40,33 @@ export function frameRect(n,image,grid,time){
   const frame=i%frames,w=image.naturalWidth/cols,h=image.naturalHeight/rows;
   return {x:frame%cols*w,y:Math.floor(frame/cols)*h,w,h};
 }
+// Mask the source once so the terrain and player under the spin stay intact.
+const softened=new WeakMap();
+function softSpin(image,grid){
+  if(typeof document==="undefined")return image;
+  if(softened.has(image))return softened.get(image);
+  const sheet=document.createElement("canvas");
+  sheet.width=image.naturalWidth;sheet.height=image.naturalHeight;
+  const c=sheet.getContext("2d");
+  if(!c)return image;
+  c.drawImage(image,0,0);
+  c.drawImage(image,0,0);c.globalCompositeOperation="lighter";
+  c.globalAlpha=.85;c.drawImage(image,0,0);c.globalAlpha=1;
+  c.globalCompositeOperation="destination-out";
+  const w=sheet.width/grid.cols,h=sheet.height/grid.rows;
+  for(let i=0;i<presets[1].frames;i++){
+    const x=(i%grid.cols+.5)*w,y=(Math.floor(i/grid.cols)+.53)*h;
+    const r=Math.min(w*.22,h*.46);
+    const g=c.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,"rgba(0,0,0,.65)");
+    g.addColorStop(.4,"rgba(0,0,0,.58)");
+    g.addColorStop(1,"transparent");
+    c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
+  }
+  softened.set(image,sheet);
+  if(typeof createImageBitmap==="function")createImageBitmap(sheet).then(bitmap=>softened.set(image,bitmap)).catch(()=>{});
+  return sheet;
+}
 export function createParticleFX(job,assets=sheets,make=()=>new Image()){
   const ready=new Map();
   for(const n of job===0?[0,1,2]:job===2?[11]:[]){
@@ -57,6 +84,7 @@ export function createParticleFX(job,assets=sheets,make=()=>new Image()){
       if(!item||!(width>0)||![point.x,point.y,width,angle,opacity].every(Number.isFinite))return false;
       const {image,grid}=item,rect=frameRect(n,image,grid,time);
       if(!rect)return false;
+      const source=n===1&&assets===sheets?softSpin(image,grid):image;
       const {x,y,w,h}=rect,dw=width*(grid.scale??1),dh=dw*h/w;
       ctx.save();
       try{
@@ -64,15 +92,15 @@ export function createParticleFX(job,assets=sheets,make=()=>new Image()){
         ctx.globalCompositeOperation=grid.blend??"source-over";
         ctx.globalAlpha=opacity;
         const left=-dw*(grid.ax??.5),top=-dh*(grid.ay??.5);
-        ctx.drawImage(image,x,y,w,h,left,top,dw,dh);
+        ctx.drawImage(source,x,y,w,h,left,top,dw,dh);
         // Reuse the same frame to reinforce translucent pixels without a second timer.
-        if(assets===sheets){
+        if(assets===sheets&&source===image){
           ctx.globalAlpha=opacity*(n===11?.78:1);
-          ctx.drawImage(image,x,y,w,h,left,top,dw,dh);
+          ctx.drawImage(source,x,y,w,h,left,top,dw,dh);
           if(n!==11){
             ctx.globalCompositeOperation="lighter";
             ctx.globalAlpha=opacity*(n===0?.42:.85);
-            ctx.drawImage(image,x,y,w,h,left,top,dw,dh);
+            ctx.drawImage(source,x,y,w,h,left,top,dw,dh);
           }
         }
         return true;
