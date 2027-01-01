@@ -8,9 +8,27 @@ export const presets={
 const sheets={
   2:{src:"./dash-strike-sheet.png",cols:6,rows:5,scale:1.12,ay:64/172},
   0:{src:"./sword-clash-sparks.webp",cols:6,rows:5,scale:1.32},
-  1:{src:"./whirlwind-orange.webp",cols:5,rows:5,scale:1.57,ay:.49},
-  11:{src:"./hex-shield.webp",cols:9,rows:8,scale:1.18,ay:.56}
+  1:{src:"./whirlwind-orange.webp",cols:5,rows:5,scale:1.57,ay:.5},
+  11:{src:"./hex-shield.webp",cols:9,rows:8,scale:1,ay:.5}
 };
+// Project only the character, excluding weapon swings, familiars and wings.
+export function bodyPose(player,project){
+  const layers=player.sprite?.sprites;
+  let top=0,bottom=0;
+  for(const role of ["body","head","hg0","hg1","hg2"]){
+    const layer=layers?.get?.(role);
+    if(!layer?.visible||!(layer.height>0)||!Number.isFinite(layer.anchor?.y))continue;
+    const y=(layer.y??0)-layer.height*layer.anchor.y;
+    top=Math.min(top,y);
+    if(role==="body")bottom=Math.max(0,y+layer.height);
+  }
+  if(bottom-top<32){top=-88;bottom=0}
+  const foot=project(player,-bottom),head=project(player,-top);
+  const point=f=>({x:foot.x+(head.x-foot.x)*f,y:foot.y+(head.y-foot.y)*f});
+  const height=Math.hypot(head.x-foot.x,head.y-foot.y);
+  // Shield rim spans about 71% of the sprite width.
+  return {waist:point(.43),center:point(.5),diameter:height*1.76,height};
+}
 export function frameRect(n,image,grid,time){
   const preset=presets[n];
   if(!preset||!Number.isFinite(time)||time<0)return null;
@@ -45,7 +63,18 @@ export function createParticleFX(job,assets=sheets,make=()=>new Image()){
         ctx.translate(point.x,point.y);ctx.rotate(angle);
         ctx.globalCompositeOperation=grid.blend??"source-over";
         ctx.globalAlpha=opacity;
-        ctx.drawImage(image,x,y,w,h,-dw*(grid.ax??.5),-dh*(grid.ay??.5),dw,dh);
+        const left=-dw*(grid.ax??.5),top=-dh*(grid.ay??.5);
+        ctx.drawImage(image,x,y,w,h,left,top,dw,dh);
+        // Reuse the same frame to reinforce translucent pixels without a second timer.
+        if(assets===sheets){
+          ctx.globalAlpha=opacity*(n===11?.78:1);
+          ctx.drawImage(image,x,y,w,h,left,top,dw,dh);
+          if(n!==11){
+            ctx.globalCompositeOperation="lighter";
+            ctx.globalAlpha=opacity*(n===0?.42:.85);
+            ctx.drawImage(image,x,y,w,h,left,top,dw,dh);
+          }
+        }
         return true;
       }catch{ready.delete(n);return false}finally{ctx.restore()}
     }

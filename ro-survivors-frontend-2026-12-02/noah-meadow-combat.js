@@ -1,5 +1,5 @@
 import {paintSkillEffect,paintSkillStatus,paintSkillChannel,paintSkillCast} from "./noah-skill-vfx.js";
-import {createParticleFX} from "./noah-particlefx.js";
+import {createParticleFX,bodyPose} from "./noah-particlefx.js";
 import {effect as newPixelEffect} from "./noah-pixelfx.js";
 // Noah meadow: separate map policy, input and loadout. The host owns all stats,
 // damage, cast/cooldown, loot, experience and settlement.
@@ -1823,6 +1823,7 @@ function mountFieldSkills(root,controller,pageOf){
   });
   const cv=document.createElement("canvas");
   cv.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4";
+  cv.style.filter="saturate(1.28) contrast(1.09)";
   cv.className="noah-field-layer";document.body.append(cv);const ctx=cv.getContext("2d");
   const pixel=pixelLayer(ctx);
   const sprites=createParticleFX(kit.j);
@@ -1856,6 +1857,7 @@ function mountFieldSkills(root,controller,pageOf){
     }
     ctx.save();ctx.globalCompositeOperation="lighter";ctx.lineCap="round";
     const player=project(g.player);
+    const pose=kit.spin||kit.ward>now?bodyPose(g.player,project):null;
     const scale=clamp(distance(player,project({x:g.player.x+controller.size,y:g.player.y})),13,50);
     paintNoahStatuses(ctx,kit,project,groundProject,scale,now);
     if(controller.aimMove!=null){
@@ -1865,9 +1867,10 @@ function mountFieldSkills(root,controller,pageOf){
     if(kit.spin){
       const worldRadius=kit.areaRadius(1),shape=projectSkillArea(groundProject,g.player,worldRadius);
       const radius=shape.radiusX;
-      if(!sprites.draw(ctx,1,now-kit.spinStart,shape.center,2*radius)){
-        paintSkillAreaOutline(ctx,shape,"#a5e8ff",.48);
-        paintSkillChannel(ctx,shape,now,{style:"original",start:kit.spinStart,interval:kit.spinVisualInterval});
+      if(!sprites.draw(ctx,1,now-kit.spinStart,pose.waist,2*radius)){
+        const shifted={...shape,center:pose.waist,points:shape.points.map(q=>({
+          x:q.x+pose.waist.x-shape.center.x,y:q.y+pose.waist.y-shape.center.y}))};
+        paintSkillChannel(ctx,shifted,now,{style:"original",start:kit.spinStart,interval:kit.spinVisualInterval});
       }
     }
     for(const e of kit.effects){
@@ -1899,8 +1902,12 @@ function mountFieldSkills(root,controller,pageOf){
       else paintSkillEffect(ctx,e,{a,b,player,scale,phase:k,shape,fanEnds,pixel});
     }
     for(const [n,end] of [[3,kit.guard],[11,kit.ward],[12,kit.hide],[19,kit.bless],[23,kit.rush]]){
-      if(n===11&&end>now&&sprites.draw(ctx,11,now-kit.wardStart,player,scale*2.6,0,kit.mp<=0?.3:1))continue;
-      if(end>now)paintSkillStatus(ctx,n,player,scale,now,{opacity:n===11&&kit.mp<=0?.3:1});
+      if(n===11&&end>now&&sprites.draw(ctx,11,now-kit.wardStart,pose.center,pose.diameter,0,kit.mp<=0?.3:1))continue;
+      if(end>now){
+        const size=n===11?pose.height*.49:scale;
+        const anchor=n===11?{x:pose.center.x,y:pose.center.y+size*.23}:player;
+        paintSkillStatus(ctx,n,anchor,size,now,{opacity:n===11&&kit.mp<=0?.3:1});
+      }
     }
     kit.casts.forEach((q,i)=>{
       const f=clamp((now-q.start)/(q.end-q.start),0,1),{tint,ink,dye}=runeStyle(g.hitElem?.get("noah_lv1_"+q.n),q.n);
