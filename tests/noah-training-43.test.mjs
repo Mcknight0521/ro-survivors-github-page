@@ -42,8 +42,26 @@ test('Base floor, Job accelerated decay and rounding match the character accumul
  }
 });
 test('Dungeon path retains native boss checks and cannot win with a living boss',()=>{
- const g={script:timedScript(stage,'boss'),nextBoss:0,time:120,timeUp:120,closeAt:-1,enemies:[]};
+ const g={script:timedScript(stage,'boss'),nextBoss:0,time:120,timeUp:120,closeAt:-1,enemies:[],bosses:[]};
  assert.equal(due.call(g).id,'mini');assert.equal(win.call(g),false);
  g.nextBoss=2;g.enemies=[{def:{boss:'mvp'}}];assert.equal(win.call(g),false);
  g.enemies[0].dead=true;assert.equal(win.call(g),true);
+});
+test('Production spawner separates simultaneous and paired bosses, retries spawn failure and never runs regular waves',()=>{
+ const defs={one:{boss:'mini'},two:{boss:'mini'},last:{boss:'mvp'}};
+ const spawn=Function('Xe','d','H','tb','return ({'+slice('spawn(e){var c,u;','const n=this.script.waves.find')+'throw Error("ran waves")}}).spawn')(defs,x=>x,{music(){}},180);
+ const raw={...stage,throne:false,bosses:['one','two','last'].map(id=>({id,t:180,paired:true}))};
+ const g={script:timedScript(raw,'boss'),time:0,hostLag:0,nextBoss:0,bosses:[],enemies:[],closeAt:-1,events:{onBosses(){},onAnnounce(){}},clearMobs(){},spawnEnemy(){return null}};
+ spawn.call(g,1);assert.equal(g.nextBoss,0);
+ g.spawnEnemy=id=>({id,def:defs[id]});
+ for(const [i,id] of ['one','two','last'].entries()){
+   spawn.call(g,1);spawn.call(g,1);assert.equal(g.nextBoss,i+1);assert.equal(g.bosses.length,1);assert.equal(g.bosses[0].id,id);
+   g.enemies=g.bosses;assert.equal(win.call(g),false);g.bosses.pop();
+ }
+ assert.equal(win.call(g),true);assert.equal(g.mvpUntil,180);assert.ok(raw.bosses.every(b=>b.t===180&&b.paired));
+});
+test('Resuming timed training does not repeat the post-win collection window',()=>{
+ const restore=Function('return '+slice('function restoreStageVictory(game,snapshot)','// Easy mode monsters'))();
+ const g={script:timedScript(stage,'train'),time:122,timeUp:120,nextBoss:0,bosses:[]};
+ restore(g,{closeAt:125,bosses:[]});assert.equal(g.closeAt,125);assert.equal(g.lootUntil,125);
 });

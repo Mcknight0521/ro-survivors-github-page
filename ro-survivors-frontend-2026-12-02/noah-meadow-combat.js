@@ -2297,6 +2297,7 @@ export function showControls(host){
 // The training scheduler ignores boss slots and finishes on the original time limit.
 export function timedScript(stage,mode){
   if(mode==="train")return {...stage,noahMode:mode,throne:false,gate:undefined,rare:undefined};
-  if(mode==="boss")return {...stage,noahMode:mode};
+  if(mode==="boss")return {...stage,noahMode:mode,rare:undefined,gate:undefined,
+    bosses:stage.bosses.map(slot=>({...slot,t:0,paired:false}))};
   return stage;
 }
