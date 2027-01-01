@@ -170,7 +170,7 @@ test('No spending on collision, out of bounds or invalid destination',()=>{
 test('Manual ground selection can be cancelled without auto-target or spending',()=>{
  for(const job of ['mage','archer','swordsman']){
   const {c,g,k,n,options}=moving(job);const before=k.mp;
-  c.request(options.movement);assert.equal(c.aimMove,n);
+  c.auto=false;c.request(options.movement);assert.equal(c.aimMove,n);
   c.request(options.movement);assert.equal(c.aimMove,null);assert.equal(k.mp,before);
   assert.ok(k.cast(n,false,{x:125,y:100}));assert.equal(g.player.x,125);
   assert.ok(!c.target);assert.equal(k.mp,before-k.cost(n));
@@ -221,7 +221,7 @@ test('Digit8 arms teleport and a canvas pointer picks the ground once',()=>{
  g.app={screen:{width:400,height:300}};g.world3d={pickGround:(x,y)=>({x,y})};
  const [key,mouse]=Function('game','controller','page','controls','HTMLCanvasElement',src.slice(start,end)+'return [keys,mouse]')(g,c,c.config.pages[0],{},Canvas);
  const ev={target:new Canvas(),preventDefault(){},stopImmediatePropagation(){}};
- key({...ev,code:'Digit8'});assert.equal(c.aimMove,27);c.prepare();
+ c.auto=false;key({...ev,code:'Digit8'});assert.equal(c.aimMove,27);c.prepare();
  mouse({...ev,button:0,clientX:145,clientY:120});
  assert.equal(c.aimMove,null);assert.equal(g.player.x,135);assert.equal(g.player.y,100);assert.equal(k.left(27),15);
 });
@@ -230,7 +230,7 @@ test('Hold the movement cooldown for the chosen trigger without suppressing manu
  options.moveRed=true;c.config.pages[0].autoSkills=[options.movement];mob.x=135;g.enemies=[mob];c.target=mob;
  const calls=[];k.cast=(n,auto)=>calls.push([n,auto]);g.time++;c.prepare();assert.deepEqual(calls,[]);
  c.request(options.movement);assert.deepEqual(calls,[[2,undefined]]);
- options.moveRed=false;g.time++;c.prepare();assert.deepEqual(calls.at(-1),[2,true]);
+ options.moveNear=false;options.moveRed=false;g.time++;c.prepare();assert.deepEqual(calls.at(-1),[2,true]);
 });
 
 test('Held joystick owns movement even after the host clears the path; release resumes',()=>{
@@ -367,7 +367,7 @@ test('Phone combat mount, two-thumb movement, utilities and cleanup using a simu
  more.listeners.touchstart(tap());assert.ok(!tools.hidden);
  tools.children.find(n=>n.textContent==='物品與戰鬥選單').onclick();assert.ok(dock.classList.contains('show-native'));
  more.listeners.touchstart(tap());assert.ok(!dock.classList.contains('show-native'));
- const press=tap();buttons[7].listeners.touchstart(press);
+ c.auto=false;const press=tap();buttons[7].listeners.touchstart(press);
  assert.ok(press.blocked&&press.stopped);assert.equal(c.aimMove,27);
  const finger={clientX:130,clientY:100},canvas=new Canvas(),before=k.mp;
  win.listeners.pointerdown({...tap(),target:canvas,pointerType:'touch',button:0,...finger});
@@ -388,4 +388,17 @@ test('Saved six-slot bar clears touch controls without changing the desktop posi
  assert.ok(parseFloat(el.style.top)+78<=610);
  layoutBars([{el,bar}],reserved,390,844);
  assert.equal(el.style.top,'766px');assert.equal(el.style.left,'82px');
+});
+test('Auto chooses a safe landing without a ground prompt for each profession',()=>{
+ for(const job of ['mage','swordsman','archer']){
+  const {k,c,options,n}=moving(job);
+  c.request(options.movement);assert.equal(c.aimMove,null);assert.ok(k.left(n)>0);
+ }
+});
+test('Default learned movement handles a warning with no tap',()=>{
+ const {k,c,options}=fixture('swordsman');
+ assert.equal(options.movement,'noah_lv1_2');
+ c.trackWarning((x,y)=>Math.hypot(x-100,y-100)<12,()=>true);
+ c.prepare();assert.ok(k.left(2)>0);assert.ok(c.aimMove==null);
+ assert.ok(autoOptions({moveOff:true}).moveOff);
 });
