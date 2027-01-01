@@ -28,7 +28,7 @@ export class Shrines{
   if(!m?.elite||m.trap||!pos(m)||this.seen.has(m))return;
   this.seen.add(m);
   const g=this.g,random=g.noahShrineRandom??Math.random;
-  if(random()>=.02)return;
+  if(random()>=.10)return;
   let {x,y}=m;
   if(g.walk?.reachable&&!g.walk.reachable(x,y))[x,y]=g.walk.nearestReachable(x,y)??[g.player.x,g.player.y];
   this.drops.push({x,y,name:names[Math.floor(random()*names.length)]});

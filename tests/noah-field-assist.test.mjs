@@ -67,13 +67,13 @@ test('actual host pickup loop checks quality before vacuum, never consumes skipp
  step.call(g,.1);assert.deepEqual(got,['card']);assert.ok(!g.pickups[0].dead&&!g.pickups[0].magnet);assert.ok(g.pickups[2].dead);
  options.qualities=[];step.call(g,.1);assert.deepEqual(got,['card','loot']);
 });
-test("only elites get a 2% roll; equal seven buckets including the final boundary",()=>{
+test("only elites get a 10% roll; equal seven buckets including the final boundary",()=>{
  const {g,c,mob}=fixture(),s=c.shrines;let rolls=0;
- g.noahShrineRandom=()=>{rolls++;return .02};
+ g.noahShrineRandom=()=>{rolls++;return .10};
  s.kill(mob);assert.equal(rolls,0);
  const failed={...mob,elite:true};s.kill(failed);s.kill(failed);assert.equal(rolls,1);assert.equal(s.drops.length,0);
  for(let i=0;i<7;i++){
-  const seq=[.0199999,(i+.5)/7];g.noahShrineRandom=()=>seq.shift();s.kill({...mob,elite:true});
+  const seq=[.0999999,(i+.5)/7];g.noahShrineRandom=()=>seq.shift();s.kill({...mob,elite:true});
  }
  assert.deepEqual(s.drops.map(b=>b.name),['威力','魔力','狂暴','神速','生命','擴張','雷霆']);
  assert.equal(new Shrines(c,s.save()).drops.length,7);

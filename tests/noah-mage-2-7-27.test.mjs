@@ -38,7 +38,7 @@ for(const [i,s] of skills.entries())test(s.name,()=>{
  assert.equal(kit.cast(skills[(i+1)%8].n,true),false);
  const mp=kit.mp;
  assert.equal(kit.cast(n,false,n===27?{x:20,y:0}:null),true);
- assert.equal(kit.mp,mp-[20,15,32,10,32,25,32,20][i]);
+ assert.equal(kit.mp,mp-[20,15,32,10,32,25,32,20][i]/2);
  assert.equal(kit.cast(n),false);
  const saved=kit.save();
  const other=setup([i]).kit;other.restore(saved);
@@ -140,7 +140,7 @@ function bow(){
 for(const [n,d,count,mp,cd,r] of [[28,55,3,15,4,25],[29,40,4,25,8,30]])test('Archer area '+n,()=>{
  const {game,controller,hits,kit,m}=bow(),before=kit.mp;
  game.loadout.weapon=null;assert.equal(kit.cast(n),false);assert.equal(kit.mp,before);
- game.loadout.weapon={wtype:"활"};assert.ok(kit.cast(n));assert.equal(kit.mp,before-mp);
+ game.loadout.weapon={wtype:"활"};assert.ok(kit.cast(n));assert.equal(kit.mp,before-mp/2);
  assert.equal(kit.left(n),cd);assert.equal(kit.zones[0].r,r);
  assert.equal(m.speedMult,n===28?1.8:2);
  game.time+=3;kit.tick();assert.equal(m.speedMult,2);

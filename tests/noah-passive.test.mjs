@@ -67,14 +67,14 @@ test('Shield Bash requires a real shield, uses shield DEF once, checks fan and o
  const a=at(72,24),b=at(-73),c=at(0,26),d=at(180),wall=at(0,17);
  kit.c.candidates=()=>[mob,a,a,b,c,d,wall];game.walk.lineClear=(x,y,t)=>t!==17;
  assert.equal(kit.cast(30),true);
- assert.equal(kit.mp,before-65);assert.equal(kit.left(30),2);
+ assert.equal(kit.mp,before-32.5);assert.equal(kit.left(30),2);
  assert.deepEqual([mob,a,b,c,d,wall].map(m=>10000-m.hp),[309.75,309.75,0,0,0,0]);
  game.stats.areaMult=4;assert.equal(kit.areaRadius(30),50);
 });
 for(const lv of [1,20])test('Calm '+lv+' heals five times across skipped frames',()=>{
  const {game,kit}=build(0,train(0,{},9,lv));const ticks=[];
  game.healPlayer=n=>ticks.push(n);const before=kit.mp;
- assert.ok(kit.cast(31));assert.equal(kit.left(31),20);assert.equal(before-kit.mp,lv===1?15:80);
+ assert.ok(kit.cast(31));assert.equal(kit.left(31),20);assert.equal(before-kit.mp,lv===1?7.5:40);
  game.time=1.99;kit.tick();assert.equal(ticks.length,0);
  game.time=6;kit.tick();game.time=9;kit.tick();
  assert.deepEqual(ticks,Array(5).fill(lv===1?10:48));
@@ -83,7 +83,7 @@ for(const [i,cost] of [15,28,42,55,68].entries())test('Swift Step '+(i+1)+' uses
  const {game,kit}=build(1,train(1,{},10,i+1));game.classDef={speed:150};
  const before=kit.mp;game.loadout.weapon=null;assert.equal(kit.cast(32),false);
  game.loadout.weapon={wtype:'활'};assert.ok(kit.cast(32));
- assert.equal(before-kit.mp,cost);assert.equal(kit.left(32),30);
+ assert.equal(before-kit.mp,cost/2);assert.equal(kit.left(32),30);
  kit.sync();assert.equal(game.stats.flee,.02*(i+1));
  assert.equal(game.stats.speedMult,1+4*(i+1)/150);
  game.time=21;kit.tick();assert.equal(game.stats.flee,0);assert.equal(game.stats.speedMult,1);
@@ -91,7 +91,7 @@ for(const [i,cost] of [15,28,42,55,68].entries())test('Swift Step '+(i+1)+' uses
 for(const [j,n,amt,cost,cd] of [[0,0,300,65,2],[0,1,165,23,0],[0,3,100,80,20],[1,4,310,65,2],[1,5,175,65,5],[1,6,252,80,3]]){
  test('Max rank active '+n+' damage/cost/cooldown',()=>{
  const {kit,game,mob}=build(j,train(j,{},4+n%4,19));
- const before=kit.mp;assert.ok(kit.cast(n));assert.equal(before-kit.mp,cost);assert.equal(kit.left(n),cd);
+ const before=kit.mp;assert.ok(kit.cast(n));assert.equal(before-kit.mp,cost/2);assert.equal(kit.left(n),cd);
  if(n===1){game.time+=.1;kit.tick()}
  if(n===3){assert.equal(game.stats.def,100+amt);game.time+=5;kit.tick();assert.equal(game.stats.def,100)}
  else assert.ok(Math.abs(10000-mob.hp-amt)<1e-6);

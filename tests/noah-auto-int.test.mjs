@@ -152,7 +152,7 @@ test('Teleport levels, distance, MP, cooldown and ongoing cast',()=>{
   assert.equal(k.cast(27,false,{x:x+.01,y:100}),false);
   assert.equal(k.mp,mp);assert.equal(k.left(27),0);
   assert.ok(k.cast(27,false,{x,y:100}));
-  assert.equal(g.player.x,x);assert.equal(k.mp,mp-15-5*level);assert.equal(k.left(27),15);
+  assert.equal(g.player.x,x);assert.equal(k.mp,mp-(15+5*level)/2);assert.equal(k.left(27),15);
   assert.equal(k.casts[0],pending);assert.ok(!c.target);
   assert.equal(k.cast(27,false,{x:100,y:100}),false);
  }
@@ -392,9 +392,9 @@ test('Phone combat mount, two-thumb movement, utilities and cleanup using a simu
  assert.equal(k.mp,before);
  const event={...tap(),target:canvas,changedTouches:[finger],touches:[{},finger]};
  win.listeners.touchstart(event);assert.ok(event.blocked&&event.stopped);
- assert.equal(k.mp,before-20);assert.equal(g.player.x,130);assert.equal(g.touchMove.x,1);
+ assert.equal(k.mp,before-10);assert.equal(g.player.x,130);assert.equal(g.touchMove.x,1);
  const pinch={...tap(),target:canvas,changedTouches:[finger]};win.listeners.touchstart(pinch);
- assert.ok(!pinch.blocked);assert.equal(k.mp,before-20);
+ assert.ok(!pinch.blocked);assert.equal(k.mp,before-10);
  dispose();assert.deepEqual(win.listeners,{});assert.ok(!dock.classList.contains('noah-touch'));
 });
 

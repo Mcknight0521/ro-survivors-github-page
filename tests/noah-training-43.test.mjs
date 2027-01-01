@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {timedScript,costAt,kitFor} from "../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js";
+const src=readFileSync(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js",import.meta.url),"utf8");
+const slice=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert.ok(i>=0&&j>i);return src.slice(i,j)};
+for(const [job,costs] of Object.entries({
+ swordsman:[15,3,15,15,15,15],archer:[15,15,20,15,15,25,15],
+ mage:[20,15,32,10,32,25,32,20],thief:[18,20,13,19],acolyte:[12,18,36,20],fighter:[14,9,18,18]
+}))test(job+' exact fractional MP',()=>{
+ const list=kitFor({id:job});
+ assert.deepEqual(list.map(s=>costAt(s.n,1)),costs.map(c=>c/2));
+});
+const stage={bosses:[{t:0,id:"mini"},{t:90,id:"mvp"}],waves:[{pool:["mob"]}],runLength:120,throne:true};
+const win=Function('return '+slice('this.closeAt<0&&!this.rareWait','&&(this.closeAt=this.lootUntil'));
+const due=Function(slice('const t=this.story||this.glastStory||this.script.noahMode',',s=t&&Xe')+';return t');
+test('Training ignores all boss slots and uses the timer once, without changing native stage or legacy saves',()=>{
+ let g={script:timedScript(stage,'train'),time:100,timeUp:120,closeAt:-1,enemies:[],nextBoss:0};
+ for(const slot of [0,1]){g.nextBoss=slot;assert.equal(due.call(g),undefined)}
+ assert.equal(g.script.waves,stage.waves);assert.equal(win.call(g),false);
+ g.time=120;assert.equal(win.call(g),true);g.closeAt=125;assert.equal(win.call(g),false);
+ assert.equal(stage.throne,true);assert.equal(timedScript(stage,undefined),stage);
+ assert.ok(src.includes('noahMode:this.script.noahMode'));
+ assert.ok(src.includes('e?e.noahMode:requestedMode'));
+});
+test('Secondary boss creation is blocked only during training',()=>{
+ const f=Function('stageEnemyDefinition','e',slice('const i=stageEnemyDefinition(this.script,e);','if(i.sprout')+'return i');
+ const g={script:timedScript(stage,'train')};
+ for(const boss of ['mini','mvp'])assert.equal(f.call(g,()=>({boss}),'x'),null);
+ assert.deepEqual(f.call(g,()=>({elite:true}),'x'),{elite:true});
+});
+test('No training split for story, festivals, arena or world boss',()=>{
+ const f=Function('pt','ANT_NEST_STAGE',slice('function noahTimedStage','function noahExpHint')+'return noahTimedStage')({normal:stage,story:{...stage,story:true},season:{...stage,season:true},arena:{...stage,arena:true},ant:stage},'ant');
+ assert.ok(f('normal'));for(const id of ['story','season','arena','ant','endless'])assert.equal(f(id),false);
+});
+test('Base floor, Job accelerated decay and rounding match the character accumulator',()=>{
+ const Iw=Function('const w=(o,k,v)=>o[k]=v,jobRankOffset=n=>50*(n-1),awakenRank$=n=>n,awakened$=()=>false,tR=.1,jobHalving=.5,NL=1.275,eb=(a,b)=>a<=b?1:Math.max(.01,.5**(a-b)),Qu=(l,e,v)=>[l,e+v],Zr=()=>1e9,kh=100;return '+slice('class Iw{','// Past the stage job cap'))();
+ for(const [level,jobLevel,base,jobFactor] of [[8,11,100,1],[9,12,50,.5],[14,13,1.5625,.25],[15,35,1,2**-24],[40,35,1,2**-24]]){
+   const acc=new Iw({level,jobLevel,exp:0},{jobCap:12,jobExp:.25});
+   acc.kill(8,100);assert.equal(acc.base,base);assert.equal(acc.job,base*1.275*.25*jobFactor);
+   if(jobLevel===35)assert.equal(Math.round(acc.job),0);
+ }
+});
+test('Dungeon path retains native boss checks and cannot win with a living boss',()=>{
+ const g={script:timedScript(stage,'boss'),nextBoss:0,time:120,timeUp:120,closeAt:-1,enemies:[]};
+ assert.equal(due.call(g).id,'mini');assert.equal(win.call(g),false);
+ g.nextBoss=2;g.enemies=[{def:{boss:'mvp'}}];assert.equal(win.call(g),false);
+ g.enemies[0].dead=true;assert.equal(win.call(g),true);
+});

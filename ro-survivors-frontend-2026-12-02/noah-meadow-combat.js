@@ -123,7 +123,7 @@ export class Meadow {
     if(got.length){this.pickupText=got.join("、")+" +1";this.pickupUntil=this.game.time+3}
   }
   constructor(game,size,snapshot){
-    this.game=game;this.shrines=game.noahTraining&&!game.noahManual&&!game.noahRoute?new Shrines(this,snapshot?.shrines):null;this.failedWalks=0;this.warnings=new Set();this.materials=quantities(snapshot?.meadowMaterials);this.resuming=!!snapshot;this.size=size;this.auto=false;this.target=null;this.queue=new Set();this.repeatBasic=false;
+    this.game=game;this.shrines=game.noahTraining&&game.script?.noahMode!=="boss"&&!game.noahManual&&!game.noahRoute?new Shrines(this,snapshot?.shrines):null;this.failedWalks=0;this.warnings=new Set();this.materials=quantities(snapshot?.meadowMaterials);this.resuming=!!snapshot;this.size=size;this.auto=false;this.target=null;this.queue=new Set();this.repeatBasic=false;
     this.slots=HOMES.map(([x,y],i)=>({i,home:{x:(x+.5)*size,y:(y+.5)*size},enemy:null,done:false,engaged:false}));
     this.saved=Array.isArray(snapshot?.meadowSlots)?snapshot.meadowSlots:null;this.controlled=new Set(game.loadout.noahMeadowStarts.map(x=>x.skill));this.config=game.loadout.noahMeadowConfig;this.wrapped=new WeakSet();this.lastCheckpoint="";
   }
@@ -2171,7 +2171,8 @@ export function allocate(page,j,budget,i,delta){
   return {...page,passiveV2:true,paidRanks:true,levels:{...page.levels,...Object.fromEntries(ranks.map((r,l)=>[rankKey(rankId(j,l)),r]))}};
 }
 const mpCurve={30:[15,65],31:[15,80],28:[15,65],29:[25,100],0:[15,65],1:[3,23],2:[15,65],3:[15,80],4:[15,65],5:[15,65],6:[20,80],7:[15,65],8:[20,80],9:[15,65],11:[10,80],25:[25,100]};
-const costAt=(n,l)=>n===32?Math.round(15+53*(l-1)/4):mpCurve[n]?interpolate(...mpCurve[n],l):n===27?15+5*l:mana[n]+(n===0?5:n===1?2:0)*Math.floor(l/2);
+export const costAt=(n,l)=>baseCost(n,l)/2;
+const baseCost=(n,l)=>n===32?Math.round(15+53*(l-1)/4):mpCurve[n]?interpolate(...mpCurve[n],l):n===27?15+5*l:mana[n]+(n===0?5:n===1?2:0)*Math.floor(l/2);
 const amountAt=(n,l)=>n===30?105+10*(l-1):n===31?10+2*(l-1):n===32?4*l:n===28?55+5*(l-1):n===29?40+3*(l-1):spellCurve[n]?spellCurve[n][2]:n===11?interpolate(5,80,l):n===3?interpolate(15,100,l):n===27?0:n>=24?amountAt(n===25?8:10,l):[110,70,110,10,60,80,100,110,150,75,160,80,4,120,55,95,105,120,65,3,38,65,85,8][n]+(l-1)*[10,5,5,1,5,5,8,5,12,6,14,0,.5,10,5,7,9,10,5,.5,3,7,7,1][n];
 export function description(j,i,l){
   if(fifth(j,i))return ["物防 +"+defFlat(l)+"、+"+Math.floor(l/4)+"%","迴避 +"+l+" 百分點","適用元素異常機率 +"+l+" 百分點"][j];
@@ -2290,4 +2291,12 @@ export function showControls(host){
  }
  }
  draw()
+}
+
+// Preserve the native stage table for previews, save compatibility and boss rewards.
+// The training scheduler ignores boss slots and finishes on the original time limit.
+export function timedScript(stage,mode){
+  if(mode==="train")return {...stage,noahMode:mode,throne:false,gate:undefined,rare:undefined};
+  if(mode==="boss")return {...stage,noahMode:mode};
+  return stage;
 }
