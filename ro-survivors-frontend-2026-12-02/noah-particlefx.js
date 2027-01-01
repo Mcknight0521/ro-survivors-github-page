@@ -5,7 +5,11 @@ export const presets={
   2:{name:"dash-strike",frames:29,loop:false},
   11:{name:"hex-shield",frames:72,loop:true}
 };
-const sheets={};
+const sheets={
+  0:{src:"./sword-clash-sparks.webp",cols:6,rows:5,scale:1.32},
+  1:{src:"./whirlwind-orange.webp",cols:5,rows:5,scale:1.57,ay:.49},
+  11:{src:"./hex-shield.webp",cols:9,rows:8,scale:1.18,ay:.56}
+};
 export function frameRect(n,image,grid,time){
   const preset=presets[n];
   if(!preset||!Number.isFinite(time)||time<0)return null;

@@ -18,3 +18,16 @@ test("No missing requests, job isolation, delayed load and draw recovery",()=>{
  c.drawImage=()=>{throw Error()};assert.equal(fx.draw(c,1,.1,{x:0,y:0},32),false);
  assert.equal(depth,0);assert.equal(fx.has(1),false);
 });
+test('Uploaded sheets reach actual playback; empty whirlwind cell skipped',()=>{
+ for(const [job,n,w,h,count] of [[0,0,1536,740,30],[0,1,1535,735,24],[2,11,1530,1360,72]]){
+   const images=[],fx=createParticleFX(job,undefined,()=>{const img={};images.push(img);return img});
+   const img=images.find(x=>x.src.includes(['sword-clash','whirlwind','hex-shield'][n===11?2:n]));
+   Object.assign(img,{naturalWidth:w,naturalHeight:h});img.onload();
+   const cells=new Set(),ctx={save(){},restore(){},translate(){},rotate(){},drawImage(_,x,y,a,b){
+     assert.ok(x+a<=w&&y+b<=h);cells.add(x+','+y);
+   }};
+   for(let i=0;i<count;i++)assert.ok(fx.draw(ctx,n,i/30,{x:60,y:60},100));
+   assert.equal(fx.draw(ctx,n,count/30,{x:60,y:60},100),n!==0);
+   assert.equal(cells.size,count);
+ }
+});
