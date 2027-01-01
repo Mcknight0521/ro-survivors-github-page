@@ -6,6 +6,7 @@ export const presets={
   11:{name:"hex-shield",frames:72,loop:true}
 };
 const sheets={
+  2:{src:"./dash-strike-sheet.png",cols:6,rows:5,scale:1.12,ay:64/172},
   0:{src:"./sword-clash-sparks.webp",cols:6,rows:5,scale:1.32},
   1:{src:"./whirlwind-orange.webp",cols:5,rows:5,scale:1.57,ay:.49},
   11:{src:"./hex-shield.webp",cols:9,rows:8,scale:1.18,ay:.56}

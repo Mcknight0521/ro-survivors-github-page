@@ -31,3 +31,14 @@ test('Uploaded sheets reach actual playback; empty whirlwind cell skipped',()=>{
    assert.equal(cells.size,count);
  }
 });
+test('Dash PNG follows projected travel, 29 frames and no empty tail',()=>{
+ const images=[],fx=createParticleFX(0,undefined,()=>{const img={};images.push(img);return img});
+ const img=images.find(x=>x.src.endsWith('/dash-strike-sheet.png'));
+ Object.assign(img,{naturalWidth:2100,naturalHeight:860});img.onload();
+ const cells=[],angles=[],ctx={save(){},restore(){},translate(){},rotate(a){angles.push(a)},drawImage(_,x,y,w,h){cells.push([x,y,w,h])}};
+ for(let i=0;i<29;i++)assert.ok(fx.draw(ctx,2,i/30,{x:20,y:10},90,Math.PI/2));
+ assert.equal(fx.duration({n:2,travel:true}),29/30);
+ assert.equal(fx.draw(ctx,2,29/30,{x:20,y:10},90),false);
+ assert.equal(new Set(cells.map(String)).size,29);
+ assert.deepEqual(cells.at(-1),[1400,688,350,172]);assert.ok(angles.every(a=>a===Math.PI/2));
+});
