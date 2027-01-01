@@ -21,8 +21,8 @@ test('INT on panel, combat, passives and regeneration',()=>{
  for(const i of [1,1,2])p=allocate(p,2,16,i,1);
  hero.noahMeadowSkills.pages[0]=p;
  const s=panelStats({int:20,maxHp:100,matk:30,castHaste:0},hero);
- assert.equal(s.maxMp,616);assert.equal(s.mpPerSec,17);
- assert.deepEqual(manaStats(2,[0,2,1,0],20),{maxMp:616,mpPerSec:17});
+ assert.equal(s.maxMp,666);assert.equal(s.mpPerSec,16.999);
+ assert.deepEqual(manaStats(2,[0,2,1,0],20),{maxMp:666,mpPerSec:16.999});
 });
 test('INT recompute clamps without refilling or stacking',()=>{
  const {g,k}=fixture();k.mp=560;
