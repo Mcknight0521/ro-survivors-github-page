@@ -329,6 +329,7 @@ test('Phone combat mount, two-thumb movement, utilities and cleanup using a simu
     remove:(...keys)=>this.className=[...names()].filter(k=>!keys.includes(k)).join(' '),
     toggle:(k,on)=>on?this.classList.add(k):this.classList.remove(k)};
   }
+  add(x){this.append(x)}
   setAttribute(k,v){this.attrs[k]=v}
   remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this)}
   append(...nodes){for(const x of nodes){if(typeof x==='string')continue;x.remove();x.parent=this;this.children.push(x)}}
@@ -345,8 +346,8 @@ test('Phone combat mount, two-thumb movement, utilities and cleanup using a simu
  class Canvas extends Element{}
  class Observer{observe(){}disconnect(){}}
  const dock=new Element(),win=new Element(),doc={head:new Element(),body:new Element(),documentElement:{matches:()=>true},
-   getElementById:()=>dock,querySelector:()=>new Element(),createElement:tag=>new Element(tag)};
- const env={window:win,document:doc,innerWidth:390,innerHeight:844,HTMLCanvasElement:Canvas,Image:Element,
+   createTextNode:()=>new Element(),getElementById:()=>dock,querySelector:()=>new Element(),createElement:tag=>new Element(tag)};
+ const env={window:win,document:doc,Option:Element,innerWidth:390,innerHeight:844,HTMLCanvasElement:Canvas,Image:Element,
    MutationObserver:Observer,ResizeObserver:Observer,getComputedStyle:()=>({getPropertyValue:()=>1}),
    requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},setInterval:()=>1,clearInterval:()=>{}};
  for(const [key,value] of Object.entries(env)){
@@ -356,6 +357,8 @@ test('Phone combat mount, two-thumb movement, utilities and cleanup using a simu
  }
  const {g,c,k}=moving();g.app={screen:{width:390,height:844}};g.world3d={pickGround:(x,y)=>({x,y})};
  g.touchMove={x:0,y:0};k.ranks.fill(1);
+ const {Shrines}=await import('../ro-survivors-frontend-2026-12-02/noah-shrines.js');
+ c.shrines=new Shrines(c);
  const dispose=mountCombat(g,c,id=>id,async()=>true);
  const find=cls=>dock.all().find(n=>n.classList.contains(cls));
  assert.ok(dock.classList.contains('noah-touch'));
@@ -365,6 +368,20 @@ test('Phone combat mount, two-thumb movement, utilities and cleanup using a simu
  const tools=find('noah-tools'),more=find('pad-more');assert.ok(tools.hidden);
  const tap=()=>({preventDefault(){this.blocked=true},stopPropagation(){this.stopped=true},stopImmediatePropagation(){this.stopped=true}});
  more.listeners.touchstart(tap());assert.ok(!tools.hidden);
+ tools.children.find(n=>n.textContent==='自動設定').onclick();
+ const chooser=find('noah-loot');
+ const boxes=()=>chooser.all().find(n=>n.style.cssText?.includes('repeat(3,1fr)')).children.map(n=>n.children[0]);
+ assert.equal(boxes().length,6);
+ const rare=boxes()[2];rare.checked=true;await rare.onchange();
+ assert.deepEqual(c.config.pages[c.config.active].automation.qualities,[2]);
+ assert.ok(boxes()[2].checked);
+ const pick=chooser.children[2].children[0].children[0];assert.ok(pick.checked);
+ pick.checked=false;await pick.onchange();
+ assert.equal(c.config.pages[c.config.active].automation.seekBlessing,false);
+ assert.ok(boxes()[2].checked);
+ const reset=boxes()[2];reset.checked=false;await reset.onchange();
+ assert.deepEqual(c.config.pages[c.config.active].automation.qualities,[]);
+ chooser.all().find(n=>n.textContent==='完成').onclick();
  tools.children.find(n=>n.textContent==='物品與戰鬥選單').onclick();assert.ok(dock.classList.contains('show-native'));
  more.listeners.touchstart(tap());assert.ok(!dock.classList.contains('show-native'));
  c.auto=false;const press=tap();buttons[7].listeners.touchstart(press);
