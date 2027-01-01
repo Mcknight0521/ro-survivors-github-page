@@ -80,3 +80,25 @@ export function createParticleFX(job,assets=sheets,make=()=>new Image()){
     }
   };
 }
+
+// A short projected path must not shrink the entire atlas to a few pixels.
+export function paintCharge(ctx,sprites,a,b,scale,age){
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
+  if(!Number.isFinite(len+scale+age)||age<0||age>=29/30)return false;
+  if(age<.43&&len>0){
+    ctx.save();
+    try{
+      ctx.translate(a.x,a.y);ctx.rotate(angle);ctx.lineCap="round";
+      const fade=(1-age/.43)**1.5;
+      for(const [color,w,alpha] of [["#4a188e",.44,.65],["#b386ff",.23,.94],["#fffaff",.075,1]]){
+        ctx.strokeStyle=color;ctx.lineWidth=Math.max(1.5,scale*w);ctx.globalAlpha=fade*alpha;
+        ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();
+      }
+    }finally{ctx.restore()}
+  }
+  // Frames 14–29 have the slash centred at about 62% of the cell.
+  const width=Math.max(4.4*scale,len*1.13,94);
+  const f=age<13/30?.5:1-.12*width*1.12/Math.max(len,1);
+  const center={x:a.x+dx*f,y:a.y+dy*f};
+  return sprites.draw(ctx,2,age,center,width,angle);
+}

@@ -1,5 +1,5 @@
 import {paintSkillEffect,paintSkillStatus,paintSkillChannel,paintSkillCast} from "./noah-skill-vfx.js";
-import {createParticleFX,bodyPose} from "./noah-particlefx.js";
+import {createParticleFX,bodyPose,paintCharge} from "./noah-particlefx.js";
 import {effect as newPixelEffect} from "./noah-pixelfx.js";
 // Noah meadow: separate map policy, input and loadout. The host owns all stats,
 // damage, cast/cooldown, loot, experience and settlement.
@@ -1249,7 +1249,7 @@ export class FieldKit{
   notice(msg){this.message=msg;this.until=this.g.time+1.6}
   fx(a,b,color,r=0,n=this.fxSkill){
     this.effects.push({a:point(a),b:point(b),color,r,n,start:this.g.time});
-    if(this.effects.length>32)this.effects.shift();
+    if(this.effects.length>32){const i=this.effects.findIndex(e=>!e.travel);this.effects.splice(Math.max(i,0),1)}
   }
   step(x,y){
     const g=this.g,p=g.player,from=point(p);
@@ -1892,10 +1892,9 @@ function mountFieldSkills(root,controller,pageOf){
       if(stateEnd!==undefined&&stateEnd<=now)continue;
       if(n===11&&sprites.has(11))continue;
       if(n===0&&sprites.draw(ctx,0,now-e.start,b,scale*3.75))continue;
-      if(n===2&&sprites.has(2)){
+      if(n===2&&(e.travel||sprites.has(2))){
         if(!e.travel)continue;
-        const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
-        if(sprites.draw(ctx,2,now-e.start,mid,Math.max(scale,distance(a,b)),Math.atan2(b.y-a.y,b.x-a.x)))continue;
+        if(paintCharge(ctx,sprites,a,b,scale,now-e.start))continue;
       }
       const fanAngle=e.fan?Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x):null;
       const areaRadius=e.fan||([10,15,16,22,24,26].includes(n)?e.r:0);

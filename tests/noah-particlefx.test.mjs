@@ -57,3 +57,20 @@ test('Waist tracking and full visible shield rim at different zooms',()=>{
  }
  assert.equal(bodyPose({},(_,h)=>({x:0,y:-h})).height,88);
 });
+import {paintCharge} from '../ro-survivors-frontend-2026-12-02/noah-particlefx.js';
+test('Charge leaves an immediate trail and places the atlas slash at the endpoint',()=>{
+ for(const [x,y] of [[0,12],[-100,0],[75,-75]]){
+  let strokes=0,depth=0;
+  const ctx={save(){depth++},restore(){depth--},translate(){},rotate(){},beginPath(){},moveTo(){},lineTo(){},stroke(){strokes++}};
+  const fx={draw(c,n,t,p,w,a){
+    assert.equal(n,2);assert.ok(w>=94);
+    if(t>=13/30){
+      assert.ok(Math.abs(p.x+.12*w*1.12*Math.cos(a)-x)<1e-5);
+      assert.ok(Math.abs(p.y+.12*w*1.12*Math.sin(a)-y)<1e-5);
+    }
+    return true;
+  }};
+  for(let i=0;i<29;i++)assert.ok(paintCharge(ctx,fx,{x:0,y:0},{x,y},20,i/30));
+  assert.equal(strokes,39);assert.equal(depth,0);
+ }
+});
