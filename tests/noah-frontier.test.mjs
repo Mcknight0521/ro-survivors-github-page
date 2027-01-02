@@ -87,3 +87,22 @@ test('while open, player pin and regional label follow actual coordinates indepe
    buttons[0].onclick();assert.equal(tick,null);assert.match(localMap(1,false),/0 0 160 160/);
  }finally{globalThis.setInterval=before;globalThis.clearInterval=clear;delete globalThis.document}
 });
+test('terrain keeps neutral multiplicative shadow and zero additive light in every scene',()=>{
+ globalThis.document={createElement:()=>{const c={fillRect(){},strokeRect(){}};return {getContext:()=>c,toDataURL:()=>"mock"}}};
+ try{
+  for(const [scene,wide] of [["town",false],["field",false],["field",true]]){
+    const m=makeMap(scene,wide);
+    const color=t=>t.source.resource.getContext("2d").fillStyle;
+    assert.equal(color(m.shadow),'white');assert.equal(color(m.light),'black');
+  }
+ }finally{delete globalThis.document}
+});
+import {objectiveMet} from '../ro-survivors-frontend-2026-12-02/noah-prologue.js';
+test('outbound map changes to delivery only with the correct objective',()=>{
+ const g={killsBy:new Map([['poring',1]]),noahCrystal:true};
+ for(const step of [8,11,14,17]){
+  assert.equal(journal({noahPrologue:{version:1,step}}).returning,false);
+  assert.equal(objectiveMet(g,step),step===17);
+  assert.equal(journal({noahPrologue:{version:1,step:step+1}}).returning,true);
+ }
+});

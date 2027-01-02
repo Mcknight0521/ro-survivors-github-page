@@ -115,6 +115,7 @@ export function makeMap(scene,extended=false) {
     if(i===1){ctx.strokeStyle="#715c4350";ctx.strokeRect(i*32+1,1,30,30);}
     if(i===3){ctx.fillStyle="#f8e5a2";ctx.fillRect(i*32+4,4,24,24);ctx.fillStyle="#586d50";ctx.fillRect(i*32+9,9,14,14);}
   }
+  const light=canvas(2,2),lc=light.getContext("2d");lc.fillStyle="black";lc.fillRect(0,0,2,2);
   const shade=canvas(2,2),sc=shade.getContext("2d");sc.fillStyle="white";sc.fillRect(0,0,2,2);
   const cells=new Float32Array(width*height*8),heights=new Float32Array(width*height*4);
   const walls=[];
@@ -133,7 +134,7 @@ export function makeMap(scene,extended=false) {
     wall(x,y,x+1,y);wall(x+1,y,x+1,y+1);wall(x+1,y+1,x,y+1);wall(x,y+1,x,y);
   }
   return {name:spec.name,width,height,zoom:10,cells,heights,walls:new Float32Array(walls),walk,
-    atlas:texture(atlas),shadow:texture(shade),light:texture(shade),warps:[],fires:[],effects:[],lights:[],
+    atlas:texture(atlas),shadow:texture(shade),light:texture(light),warps:[],fires:[],effects:[],lights:[],
     minimap:mini.toDataURL(),start:spec.arrival,center:[0,0]};
 }
 export function showRouteHint(root,scene){
@@ -142,7 +143,7 @@ export function showRouteHint(root,scene){
   el.classList.add("noah-route-hint");
   el.textContent=scene==="town"?"晨港城　沿大道向南走，穿過金色城門前往翠野":"翠野　沿小徑向北走，穿過金色城門回城";
   root.append(el);
-  return {message(text){el.textContent=text;},destroy(){el.remove();}};
+  return {track(){el.classList.add("noah-tracking")},message(text){el.textContent=text;},destroy(){el.remove();}};
 }
 // Local development uses its own service. Other preview hosts stay disconnected.
 export function previewPartyConfig(host=location.hostname) {

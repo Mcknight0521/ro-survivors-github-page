@@ -19,7 +19,7 @@ export function route(a,b){
 export function position(scene,player,size){
  const [x,y]=[player.x,player.y].map(v=>Math.floor(v/size));
  const [gx,gy]=scene===0?[174,94]:[80,25];
- return [x,y,[y<gy?"南":y>gy?"北":"",x<gx?"東":x>gx?"西":""].join("")||"已抵達"];
+ return [x,y,[x<gx?"東":x>gx?"西":"",y<gy?"南":y>gy?"北":""].join("")||"已抵達"];
 }
 export function localMap(scene,wide){
  const {tiles,width,height}=geometry(scene?"field":"town",wide);
@@ -40,7 +40,7 @@ export function localMap(scene,wide){
 }
 export function atlas(scene=0,getPlayer=null,size=1,owner=null,story=null,wide=true){
  const demo=!getPlayer;
- let index=Math.min(6,story?.done??0),phase=story?.inField?1:0;
+ let index=Math.min(6,story?.done??0),phase=story?.returning?2:story?.inField?1:0;
  const dialog=document.createElement("dialog");
  dialog.className="nw45";
  dialog.innerHTML=`<style>
@@ -98,7 +98,7 @@ export function atlas(scene=0,getPlayer=null,size=1,owner=null,story=null,wide=t
      }
      const [x,y,dir]=position(scene,getPlayer(),size);
      el("[data-local]").setAttribute("transform","translate("+(x+.5)+" "+(y+.5)+")");
-     el("[data-pos]").textContent=(story?"主線 · "+story.title+" ｜ ":"")+regions[scene][0]+"　("+x+", "+y+")　"+(scene===3?"西行 (238,60) 回深處":scene===2?"西行 (160,80) 回翠野":(scene?"回城門":"南門")+" · "+dir);
+     el("[data-pos]").textContent=(story?"主線 · "+story.title+" ｜ ":"")+regions[scene][0]+"　("+x+", "+(scene?y:119-y)+")　"+(scene===3?"西行 (238,60) 回深處":scene===2?"西行 (160,80) 回翠野":(scene?"回城門":"南門")+" · "+dir);
    }
    timer=setInterval(refresh,250);refresh();
  }

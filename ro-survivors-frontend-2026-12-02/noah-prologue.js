@@ -33,7 +33,7 @@ export function journal(hero){
  if(step<0)return null;
  const done=[2,7,10,13,16,19,22].filter(n=>step>=n).length;
  const [npc,action,text]=states[step];
- return {step,done,npc,action,text,title:quests[done]?.[0]??"序章完成",inField:[8,11,14,17].includes(step),
+ return {step,done,npc,action,text,returning:[1,6,9,12,15,18,20,21,22].includes(step),title:quests[done]?.[0]??"序章完成",inField:[8,11,14,17].includes(step),
  pending:Array.from({length:done},(_,i)=>i+1).filter(id=>!data?.claimed?.includes(id))};
 }
 function change(hero,j){
@@ -44,14 +44,20 @@ export function talk(hero,npc,expected){
  if(!j||j.step!==expected||j.npc!==npc||j.inField||j.done===7)return null;
  return change(hero,j);
 }
+export function objectiveMet(g,step){
+ switch(step){
+ case 8:return g.killsBy.get("poring")>0&&g.killsBy.get("lunatic")>0;
+ case 11:return !!g.noahHerb;
+ case 14:return g.killsBy.get("baby_desert_wolf")>0;
+ case 17:return !!g.noahCrystal;
+ default:return false;
+ }
+}
 export function retreat(hero,g,win,quit){
  if(win||!quit||!g.noahRoute||!g.noahGateReturn||g.noahTraining||g.player.dead)return false;
  const j=journal(hero);
  if(!j?.inField)return false;
- if(j.step===8&&!(g.killsBy.get("poring")>0&&g.killsBy.get("lunatic")>0))return false;
- if(j.step===11&&!g.noahHerb)return false;
- if(j.step===14&&!(g.killsBy.get("baby_desert_wolf")>0))return false;
- if(j.step===17&&!g.noahCrystal)return false;
+ if(!objectiveMet(g,j.step))return false;
  hero.noahPrologue=change(hero,j);
  return true;
 }
@@ -83,7 +89,7 @@ export function fieldPrompt(g,size){
  if(g.noahQuest===11){
   if(g.noahHerb)return "藥草已採集 · 從北門安全回城";
   const x=87-Math.floor(g.player.x/size),y=112-Math.floor(g.player.y/size);
-  return "藥草 (87,112) · "+(y>0?"南":y<0?"北":"")+(x>0?"東":x<0?"西":"")+" "+Math.round(Math.hypot(x,y))+" 格 · 靠近自動採集";
+  return "藥草 (87,112) · "+(x>0?"東":x<0?"西":"")+(y>0?"南":y<0?"北":"")+" "+Math.round(Math.hypot(x,y))+" 格 · 靠近自動採集";
  }
  return "北門 (80,25) 回城 · 從 (80,80) 往東到翠野深處";
 }
@@ -100,7 +106,7 @@ export function mountStory(lobby,size,read,write,dialog,valid){
    const hero=read(),j=hero&&journal(hero);
    if(!j)return dialog("主線","進度版本無法辨識，已保留原始資料。",[{label:"關閉"}]);
    const target=j.inField?"南門":j.npc;
-   const body='<p>'+(j.done===7?'旅人日誌':'序章 00'+(j.done+1))+' · '+j.title+'</p><p>'+(name===j.npc?j.text:"下一站 · "+target)+'</p><small>已完成 '+j.done+' 件 · 待補領 '+j.pending.length+' 件</small>';
+   const body='<p>'+(j.done===7?'旅人日誌':'序章 00'+(j.done+1))+' · '+j.title+'</p><p>'+(j.inField||name===j.npc?j.text:"下一站 · "+target)+'</p><small>已完成 '+j.done+' 件 · 待補領 '+j.pending.length+' 件</small>';
    const options=[{label:"關閉"}];
    if(talk(hero,name,j.step))options.push({label:j.action,primary:true,run:async()=>{
      if(busy||!valid())return;

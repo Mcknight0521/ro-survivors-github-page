@@ -1,3 +1,4 @@
+import {objectiveMet} from "./noah-prologue.js";
 import {atlas} from "./noah-atlas.js";
 export {atlas,regionAt,regionName} from "./noah-atlas.js";
 import {qualities,qualityNames,wants,stalled,escapeCorner,seekBlessing,safeRoute} from "./noah-field-assist.js";
@@ -589,6 +590,8 @@ function uiStyle(){
  #noah-mp>div{background:linear-gradient(90deg,#523db5,#8465ef,#a3a5ff)}
  #skillbar:has(#noah-meadow-combat){pointer-events:auto;max-width:96vw;padding:4px 6px;bottom:max(8px,env(safe-area-inset-bottom));z-index:5}
  body:has(#noah-meadow-combat) .noah-route-hint{top:26%!important;bottom:auto!important;font-size:12px!important;max-width:76vw!important;animation:noahHintOut 1s 5s forwards}
+ body:has(#noah-meadow-combat) .noah-route-hint.noah-tracking{animation:none;line-height:1.4;padding:4px 8px;top:max(20%,95px)!important}
+ @media(max-height:540px){body:has(#noah-meadow-combat) .noah-route-hint.noah-tracking{top:auto!important;bottom:6px!important;max-width:38vw!important}}
  @keyframes noahHintOut{to{opacity:0}}
  #skillbar:has(#noah-meadow-combat){width:max-content!important;box-sizing:border-box}
  #noah-meadow-combat .noah-slots{flex-wrap:nowrap;width:100%}
@@ -968,7 +971,7 @@ export function mountCombat(game,controller,labels,saveConfig){
       finally{chooser.inert=false}
     }
   }
-  if(game.noahRoute)button(actions,"世界地圖",()=>atlas(1,()=>game.player,controller.size,root,game.noahJournal,!!game.script.noahFrontier));
+  if(game.noahRoute)button(actions,"世界地圖",()=>atlas(1,()=>game.player,controller.size,root,game.noahJournal?.inField?{...game.noahJournal,returning:objectiveMet(game,game.noahJournal.step)}:game.noahJournal,!!game.script.noahFrontier));
   const loot=button(actions,"掉落",()=>{chooser.hidden=true;pending.hidden=!pending.hidden;refreshLoot()});
   const pending=line(root,"");pending.hidden=true;pending.className="ro-window noah-loot";
   const lootBody=line(pending,"");
