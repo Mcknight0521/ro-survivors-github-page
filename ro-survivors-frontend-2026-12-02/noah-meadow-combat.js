@@ -1,3 +1,5 @@
+import {atlas} from "./noah-atlas.js";
+export {atlas};
 import {qualities,qualityNames,wants,stalled,escapeCorner,seekBlessing,safeRoute} from "./noah-field-assist.js";
 import {Shrines} from "./noah-shrines.js";
 import {paintSkillEffect,paintSkillStatus,paintSkillChannel,paintSkillCast} from "./noah-skill-vfx.js";
@@ -955,6 +957,7 @@ export function mountCombat(game,controller,labels,saveConfig){
       finally{chooser.inert=false}
     }
   }
+  if(game.noahRoute)button(actions,"世界地圖",()=>atlas(1,()=>game.player,controller.size,root));
   const loot=button(actions,"掉落",()=>{chooser.hidden=true;pending.hidden=!pending.hidden;refreshLoot()});
   const pending=line(root,"");pending.hidden=true;pending.className="ro-window noah-loot";
   const lootBody=line(pending,"");
@@ -1150,6 +1153,16 @@ export function damageParts(n,l,power,pct,stats={},part="hit",rawOverride){
     if(part==="ground")tags.add("ground");
   }
   const base=spellCurve[n],raw=rawOverride??((base?base[0]+(l-1)*base[1]:0)+power*pct/100);
+  return resolveDamage(raw,element,tags,stats);
+}
+export function basicParts(power,stats,element="physical",style){
+  if(element==="neutral")element="physical";
+  const tags=new Set(["damage","attack","hit",element]);
+  if(style)tags.add(style);
+  return resolveDamage(power,element,tags,stats);
+}
+function resolveDamage(raw,element,tags,stats){
+  const dot=tags.has("dot");
   const global=stats.damageMult??1;
   let factor=global+(dot?(stats.dotDmg??0):0),more=1;
   for(const mod of stats.noahModifiers??[]){
@@ -1180,6 +1193,13 @@ export class FieldKit{
         if(kit.j===1&&!g.pvp&&!info?.burnNoChain&&(info?.src===g.basicAttack||kit.skills.some(s=>s.id===info?.src))){
           const miss=(m.def?.evasion||0)+(g.stats.accuracyReduction||0)-(g.stats.extraAccuracy||0);
           if(miss>0&&(g.noahRandom??Math.random)()<Math.min(1,miss))return;
+        }
+        // Choose the panel value before applying shock. The host still resolves crit and defense.
+        if(amount>0&&g.basicAttack&&info?.src===g.basicAttack&&!info.final){
+          const element=info.noahElement??g.hitElem?.get(info.src)??"physical";
+          const style=kit.j===1?"projectile":[0,3,5].includes(kit.j)?"melee":null;
+          amount=basicParts(kit.panelAttack(),g.stats,element,style).host;
+          if(!(amount>0))return;
         }
         const shock=kit.shocks.get(m);
         const bonus=Math.max(shock&&shock.until>g.time?shock.value:0,kit.onStorm(m)?.05:0);
@@ -2329,4 +2349,21 @@ export function limitedGain(level,xp,amount,need,stop){
   let room=-xp;
   for(let lv=level;lv<stop&&room<amount;lv++)room+=need(lv);
   return Math.max(0,Math.min(amount,room));
+}
+
+// K inherits the existing test calibration, not a new balance decision.
+export function noahFactor(target,attacker,element,extraArmor=0,K=1000){
+ const groups=new Map(), physical=!element||element==="physical"||element==="neutral";
+ for(const debuff of (physical?target.defBreaks:target.resistBreaks)??[]){
+   if(debuff.element&&debuff.element!==element)continue;
+   groups.set(debuff.group,Math.max(groups.get(debuff.group)||0,debuff.rate));
+ }
+ let keep=1;for(const rate of groups.values())keep*=Math.max(0,1-rate);
+ if(physical){
+   const raw=typeof target.def==="number"?target.def:target.physicalDef??0;
+   const def=Math.max(0,raw+(target.armor??0)+extraArmor)*keep;
+   return 1-Math.min(target.specialDefense?.8:.6,def/(def+K))+(attacker.physicalPen??0);
+ }
+ const res=(target.elementResist??0)+(target.resists?.[element]??0);
+ return 1-Math.min(.75,res>=0?res*keep:res)+(attacker.elementPen??0)+(attacker.penByElement?.[element]??0)
 }
