@@ -9,6 +9,11 @@ import {effect as newPixelEffect} from "./noah-pixelfx.js";
 // damage, cast/cooldown, loot, experience and settlement.
 export const VERSION = "noah-meadow-v1";
 export const MONSTER = "poring";
+// Reuse the native stage definitions. Preserve the original slots and respawn timers.
+export const meadowSpecies=Object.freeze([
+  "poring","lunatic","poring","lunatic","fabre","poring","lunatic","fabre",
+  "roda_frog","poring","fabre","roda_frog","lunatic","mandragora","roda_frog","mandragora"
+]);
 export const HOMES = Object.freeze([[76,38],[84,38],[78,43],[88,44],[64,54],[68,58],[94,57],[97,62],[74,75],[86,81],[60,90],[101,87],[77,107],[87,115],[63,132],[94,132]].map(Object.freeze));
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const alive = e => e && !e.dead && !e.removed;
@@ -134,7 +139,8 @@ export class Meadow {
       const old=this.saved?.find(x=>x.i===slot.i);
       if(old?.done){slot.done=true;slot.due=(this.game.time||0)+(Number.isFinite(old.remaining)?clamp(old.remaining,0,RESPAWN_SECONDS):RESPAWN_SECONDS);continue;}
       const {home}=slot;
-      const e=this.game.spawnEnemy(MONSTER,this.game.mobHp,false,home);
+      const species=old&&(!old.species||old.species===MONSTER)?MONSTER:meadowSpecies[slot.i];
+      const e=this.game.spawnEnemy(species,this.game.mobHp,false,home);
       if(!e)throw Error("Meadow native spawn failed");
       slot.enemy=e;
       if(old&&Number.isFinite(old.hp)&&old.hp>0)e.hp=Math.min(e.maxHp,old.hp);
@@ -156,7 +162,7 @@ export class Meadow {
     this.scheduleDeaths();
     for(const slot of this.slots){
       if(!slot.done||g.time<slot.due)continue;
-      const enemy=g.spawnEnemy(MONSTER,g.mobHp,false,slot.home);
+      const enemy=g.spawnEnemy(meadowSpecies[slot.i],g.mobHp,false,slot.home);
       if(!enemy){slot.due=g.time+1;continue}
       Object.assign(slot,{enemy,done:false,due:0,engaged:false,returning:false});
       this.lastCheckpoint="";
@@ -164,7 +170,7 @@ export class Meadow {
   }
   snapshot(){
     this.scheduleDeaths();
-    return this.slots.map(({i,enemy,done,due})=>done?{i,done:true,remaining:clamp(due-(this.game.time||0),0,RESPAWN_SECONDS)}:enemy?{i,hp:enemy.hp,x:enemy.x,y:enemy.y}:{i});
+    return this.slots.map(({i,enemy,done,due})=>done?{i,done:true,remaining:clamp(due-(this.game.time||0),0,RESPAWN_SECONDS)}:enemy?{i,species:enemy.def.id,hp:enemy.hp,x:enemy.x,y:enemy.y}:{i});
   }
   chaseTarget(enemy){
     const slot=this.slots.find(s=>s.enemy===enemy);
@@ -957,7 +963,7 @@ export function mountCombat(game,controller,labels,saveConfig){
       finally{chooser.inert=false}
     }
   }
-  if(game.noahRoute)button(actions,"世界地圖",()=>atlas(1,()=>game.player,controller.size,root));
+  if(game.noahRoute)button(actions,"世界地圖",()=>atlas(1,()=>game.player,controller.size,root,game.noahJournal));
   const loot=button(actions,"掉落",()=>{chooser.hidden=true;pending.hidden=!pending.hidden;refreshLoot()});
   const pending=line(root,"");pending.hidden=true;pending.className="ro-window noah-loot";
   const lootBody=line(pending,"");
@@ -1026,7 +1032,7 @@ export function mountCombat(game,controller,labels,saveConfig){
     const possible=[...(info.gear??[]),info.card,info.egg].filter(Boolean);
     const counts=items=>{const entries=new Map();for(const x of items)entries.set(x,(entries.get(x)||0)+1);return Array.from(entries,([k,v])=>k+(v>1?" × "+v:"")).join("、")||"無"};
     if(game.noahTraining){lootBody.textContent=[game.noahManual?"本場地面待撿":"練等模式 · 地面待撿",counts(names),"已拾取",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");return}
-    lootBody.textContent=["波利 · 可能掉落（依條件）",materials.map(([,name,p])=>name+" "+p+"%").join("、"),"材料自動拾取，回城存入背包","其他掉落 · "+counts(possible),info.count>=info.cap?"本次小怪裝備掉落已達上限":"","地面待撿 · 靠近拾取",counts(names),"已拾取 · 回城自動入帳",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");
+    lootBody.textContent=["翠野 · 波利、瘋兔、綠棉蟲、蛙與曼陀羅花｜波利掉落",materials.map(([,name,p])=>name+" "+p+"%").join("、"),"材料自動拾取，回城存入背包","其他掉落 · "+counts(possible),info.count>=info.cap?"本次小怪裝備掉落已達上限":"","地面待撿 · 靠近拾取",counts(names),"已拾取 · 回城自動入帳",summaryOf(controller.materials),counts(drops)].filter(Boolean).join("\n");
   }
   const timer=setInterval(()=>{refreshLoot();const m=controller.target;mode.textContent=controller.auto?"自動":"手動";mode.classList.toggle("primary",controller.auto);revealBars.hidden=!page.bars.some(b=>b.hidden);status.textContent=(game.noahManual?"手動戰鬥 · ":game.noahTraining?"練等模式 · ":"")+(alive(m)?labels(m.def.id)+" HP "+Math.ceil(m.hp)+"/"+m.maxHp:"未選敵");
     if(game.time<controller.pickupUntil)status.textContent="拾取 "+controller.pickupText;
@@ -1971,6 +1977,20 @@ function mountFieldSkills(root,controller,pageOf){
     const now=g.time;
     kit.effects=kit.effects.filter(e=>now-e.start<sprites.duration(e));
     if(g.state!=="playing"||root.querySelector(".noah-loot:not([hidden]),.noah-tools:not([hidden])"))return;
+    if(g.noahQuest===11&&!g.noahHerb){
+      const wx=87.5*controller.size,wy=112.5*controller.size;
+      if(g.inView(wx,wy)){
+        const pt=g.screenPos(wx,wy,12);
+        ctx.save();ctx.translate(pt.x*cv.width/g.app.screen.width,pt.y*cv.height/g.app.screen.height);
+        ctx.fillStyle="#11372e";ctx.fillRect(-39,-39,78,22);
+        ctx.font="bold 13px sans-serif";ctx.fillStyle="#ffe5a6";ctx.textAlign="center";ctx.fillText("任務藥草",0,-24);
+        ctx.strokeStyle="#fff7ba";ctx.lineWidth=2;ctx.fillStyle="#8bed74";
+        for(const a of [-.9,0,.9]){
+          ctx.save();ctx.rotate(a);ctx.beginPath();ctx.ellipse(0,-6,3,7,0,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.restore();
+        }
+        ctx.restore();
+      }
+    }
     if(!controller.shrines?.visible()&&controller.aimMove==null&&!kit.zones.length&&!kit.fields.length&&!kit.dots.size&&!kit.burns.size&&!kit.shocks.size&&!kit.effects.length&&!kit.casts.length&&!kit.spin&&kit.guard<=now&&kit.ward<=now&&kit.hide<=now&&kit.rush<=now&&kit.bless<=now)return;
     const project=(v,height=16)=>{const q=g.screenPos(v.x,v.y,height);return {x:q.x*cv.width/g.app.screen.width,y:q.y*cv.height/g.app.screen.height}};
     const groundProject=v=>project(v,0);

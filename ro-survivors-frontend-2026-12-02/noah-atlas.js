@@ -18,9 +18,9 @@ export function position(scene,player,size){
  const [gx,gy]=scene===0?[174,94]:[80,25];
  return [x,y,[y<gy?"南":y>gy?"北":"",x<gx?"東":x>gx?"西":""].join("")||"已抵達"];
 }
-export function atlas(scene=0,getPlayer=null,size=1,owner=null){
+export function atlas(scene=0,getPlayer=null,size=1,owner=null,story=null){
  const demo=!getPlayer;
- let index=0,phase=0;
+ let index=story?.done??0,phase=story?.inField?1:0;
  const dialog=document.createElement("dialog");
  dialog.className="nw45";
  dialog.innerHTML=`<style>
@@ -46,7 +46,7 @@ export function atlas(scene=0,getPlayer=null,size=1,owner=null){
  </svg><small>紅標　所在區域　 ·　金圈　目標　 ·　虛線　規劃中</small>
  <b data-pos></b><select aria-label="查看任務">${quests.map((q,i)=>`<option value="${i}">序章 00${i+1}　${q[0]}</option>`).join("")}</select><section></section>
  <footer><button>上一步</button><b></b><button>下一步</button></footer>
- <small>任務預演 · 目標與怪物為草案，不發獎、不傳送。${demo?'位置依預演步驟移動。':'開圖時戰鬥仍會繼續。'}</small>`;
+ <small>路線預覽 · 切換步驟不改變實際進度。${demo?'位置依預演步驟移動。':'開圖時戰鬥仍會繼續。'}</small>`;
  const el=q=>dialog.querySelector(q),[close,prev,next]=dialog.querySelectorAll("button");
  function draw(){
    const [,giver,area,objective,receiver,id]=quests[index];
@@ -72,7 +72,7 @@ export function atlas(scene=0,getPlayer=null,size=1,owner=null){
    function refresh(){
      if(!owner.isConnected||!getPlayer()){dialog.close();return}
      const [x,y,dir]=position(scene,getPlayer(),size);
-     el("[data-pos]").textContent=regions[scene][0]+"　("+x+", "+y+")　"+(scene?"回城門":"南門")+" · "+dir;
+     el("[data-pos]").textContent=(story?"主線 · "+story.title+" ｜ ":"")+regions[scene][0]+"　("+x+", "+y+")　"+(scene?"回城門":"南門")+" · "+dir;
    }
    timer=setInterval(refresh,250);refresh();
  }
