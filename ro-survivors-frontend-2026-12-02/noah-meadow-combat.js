@@ -2301,3 +2301,32 @@ export function timedScript(stage,mode){
     bosses:stage.bosses.map(slot=>({...slot,t:0,paired:false}))};
   return stage;
 }
+
+// The return transaction owns the final charge count. A suspended mission still
+// uses the original snapshot, including its MP, HP, cooldowns and flask charges.
+export function replenishTown(hero,kit){
+  if(!hero)return;
+  hero.noahFlasks={hp:30,mp:30};
+  if(!kit)return;
+  kit.cancelFlaskWrite?.();
+  kit.onFlasks=null;
+  kit.flasks={...hero.noahFlasks};
+  kit.nextDrink={};
+  kit.mp=kit.max;
+  if(!kit.g.player.dead)kit.g.hp=kit.g.stats.maxHp;
+}
+export function progressLine(label,level,value,need,cap){
+  const lv=Number.isSafeInteger(level)&&level>=0?level:1;
+  const full=lv>=cap,goal=Math.max(1,Math.round(need)||1);
+  const xp=Math.max(0,Math.min(goal,Math.floor(value||0)));
+  const pct=full?100:100*xp/goal;
+  const name=label==="Base"?"Base":"Job";
+  return '<div class="nx-line nx-'+name+'" role="progressbar" aria-label="'+name+' Lv '+lv+'" aria-valuenow="'+(full?goal:xp)+'" aria-valuemax="'+goal+'" style="--nx:'+pct.toFixed(3)+'%"><b>'+name+' '+lv+'</b><span>'+(full?'MAX':xp+' / '+goal)+'</span></div>';
+}
+
+export function limitedGain(level,xp,amount,need,stop){
+  if(!(level<stop&&amount>0&&Number.isFinite(amount)))return 0;
+  let room=-xp;
+  for(let lv=level;lv<stop&&room<amount;lv++)room+=need(lv);
+  return Math.max(0,Math.min(amount,room));
+}

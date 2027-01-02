@@ -30,7 +30,7 @@ test('Secondary boss creation is blocked only during training',()=>{
  assert.deepEqual(f.call(g,()=>({elite:true}),'x'),{elite:true});
 });
 test('No training split for story, festivals, arena or world boss',()=>{
- const f=Function('pt','ANT_NEST_STAGE',slice('function noahTimedStage','function noahExpHint')+'return noahTimedStage')({normal:stage,story:{...stage,story:true},season:{...stage,season:true},arena:{...stage,arena:true},ant:stage},'ant');
+ const f=Function('pt','ANT_NEST_STAGE',slice('function noahTimedStage','function noahLimits')+'return noahTimedStage')({normal:stage,story:{...stage,story:true},season:{...stage,season:true},arena:{...stage,arena:true},ant:stage},'ant');
  assert.ok(f('normal'));for(const id of ['story','season','arena','ant','endless'])assert.equal(f(id),false);
 });
 test('Base floor, Job accelerated decay and rounding match the character accumulator',()=>{
@@ -64,4 +64,26 @@ test('Resuming timed training does not repeat the post-win collection window',()
  const restore=Function('return '+slice('function restoreStageVictory(game,snapshot)','// Easy mode monsters'))();
  const g={script:timedScript(stage,'train'),time:122,timeUp:120,nextBoss:0,bosses:[]};
  restore(g,{closeAt:125,bosses:[]});assert.equal(g.closeAt,125);assert.equal(g.lootUntil,125);
+});
+import * as meadow from "../ro-survivors-frontend-2026-12-02/noah-meadow-combat.js";
+const tracker=Function('meadow','const w=(o,k,v)=>o[k]=v,jobRankOffset=n=>50*(n-1),awakenRank$=n=>n,awakened$=()=>false,tR=.1,jobHalving=.5,NL=1.275,eb=()=>{throw Error()},Zr=()=>100,xh=()=>100,kh=100;'+slice('function Qu(a,e,t,s,n)','// Past the stage job cap')+';return Iw')(meadow);
+test('Training independently caps excess, no decay, both tracks x1.5',()=>{
+ const acc=new tracker({level:14,jobLevel:16,exp:90,jobExp:10},{jobCap:12});
+ acc.training={base:15,job:17};acc.kill(1,20);
+ assert.deepEqual([acc.level,acc.exp,acc.base,acc.job],[15,0,10,38.25]);
+ acc.kill(1,9999);acc.kill(1,9999);
+ assert.deepEqual([acc.base,acc.job,acc.jobLevel,acc.jobExp],[10,90,17,0]);
+ const early=new tracker({level:8,jobLevel:35,exp:0,jobExp:5},{jobCap:12});early.training=acc.training;
+ early.kill(1,20);assert.deepEqual([early.base,early.job,early.jobExp],[30,0,5]);
+});
+test('Stage card and launch only require minimum recommended Base, ignoring gear and previous clear',()=>{
+ const hero={level:8,jobLevel:35,exp:0},buttons=[],node=()=>({style:{},children:[],append(x){this.children.push(x)}});
+ const menu=Function('pt','We','ANT_NEST_STAGE','stageEnemyDefinition','Iw','stageJobRank','Th','document','qe','noahExperience','st','ve','southGateSoloStart','K1',slice('function noahTimedStage','function openSouthGateExpedition(')+'return noahTrainingMenu');
+ let start;
+ const open=menu({map:{...stage,jobCap:20}},[{id:'map',levels:'9–12'}],'ant',()=>({level:12,exp:3}),tracker,()=>1,x=>x,{createElement:node,getElementById:()=>({append:b=>buttons.push(b)})},()=>{},()=>'',()=>hero,()=>{},()=>({}),(h,id,f)=>start=[id,f.training]);
+ open(hero,1,null,()=>false);assert.equal(buttons[0].disabled,true);
+ buttons[0].onclick();assert.equal(start,undefined);
+ hero.level=9;open(hero,1,null,()=>false);assert.equal(buttons[1].disabled,false);
+ assert.match(buttons[1].children.map(x=>x.textContent).join(' '),/Base ≥ 19 .*Job ≥ 25/);
+ buttons[1].onclick();assert.deepEqual(start,['map',true]);
 });
