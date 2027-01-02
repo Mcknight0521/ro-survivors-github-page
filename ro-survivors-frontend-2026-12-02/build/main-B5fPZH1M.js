@@ -4495,7 +4495,7 @@ function secondSpecializationLabel() {
 }n&&(s=this.byNid());const o=r=>typeof r=="number"&&Number.isFinite(r)?Math.max(-2e3,Math.min(2e3,r)):0;for(const[r,l,c,u,h,m,f,g]of e.u){const y=s.get(r);y&&t.netUpdate(y,l,c,u,h,m??0,!m||m===this.me,o(f),o(g))}for(const r of e.d){const l=s.get(r);l&&t.netKill(l)}for(const r of e.g){const l=s.get(r);l&&!l.dead&&t.vanishEnemy(l)}for(const[r,l,c,u,h,m,f]of e.pn??[])t.netPickup(r,l,c,u,h,m,f);for(const r of e.pg??[])t.netPickupGone(r);e.e&&t.netEcon(...e.e),typeof e.t=="number"&&Number.isFinite(e.t)&&(t.mvpUntil=t.time+Math.max(0,e.t));const i=typeof e.t=="number"?e.t:e.tu;typeof i=="number"&&Number.isFinite(i)&&t.netClock(i);syncPartyBossRewards(t,e)}sendMobs(){const e=this.game,t=[],s=[],n=[],o=[],i=new Set,r=e.enemies.length,l=Math.ceil(r/($U*v$)),c=r?this.resyncAt%r:0;this.resyncAt=c+l;const u=e.time;let h=-1;for(const v of e.enemies){h++,v.nid||(v.nid=this.nextNid++),i.add(v.nid);const x=Math.round(v.x),k=Math.round(v.y),M=Math.max(0,Math.round(v.hp)),E=v.hiddenUntil>u?2:v.state==="attack"?1:0,$=v.netTo||this.me,C=this.known.get(v.nid),L=this.prevPos.get(v.nid);let T=0,q=0,j=0,N=0;if(L&&u>L[2]&&(j=((x-L[0])/(u-L[2])+L[3])/2,N=((k-L[1])/(u-L[2])+L[4])/2,Math.hypot(j,N)>=TU&&(T=Math.round(j),q=Math.round(N))),this.prevPos.set(v.nid,[x,k,u,j,N]),v.dead)this.prevPos.delete(v.nid),this.known.delete(v.nid)&&(v.netPaid?n:o).push(v.nid);else if((!C||h>=c&&h<c+l||c+l>r&&h<c+l-r)&&t.length<EU)this.known.set(v.nid,[x,k,M,E,$,T,q,u]),t.push([v.nid,v.def.id,v.elite?1:0,Math.round(v.maxHp),x,k,M,...partySpawnExtras(e,v)]),s.push([v.nid,x,k,M,E,$,T,q]);else if(C){const D=Math.min(u-C[7],sb),R=C[0]+C[5]*D,B=C[1]+C[6]*D,U=T!==0||q!==0||C[5]!==0||C[6]!==0;(Math.abs(x-R)>=w$||Math.abs(k-B)>=w$||M!==C[2]||E!==C[3]||$!==C[4]||U&&u-C[7]>=AU)&&(this.known.set(v.nid,[x,k,M,E,$,T,q,u]),s.push([v.nid,x,k,M,E,$,T,q]))}}for(const v of this.known.keys())i.has(v)||(this.known.delete(v),this.prevPos.delete(v),o.push(v));const m=[],f=[],g=new Set;for(const v of e.pickups)v.kind!=="ball"&&!v.partyJewel&&(v.nid||(v.nid=this.nextNid++),!v.dead&&(g.add(v.nid),this.knownPk.has(v.nid)||(this.knownPk.add(v.nid),m.push([v.nid,v.kind,Math.round(v.x),Math.round(v.y),v.value,v.ref,v.quality]),v.kind==="drop"&&this.dropPk.add(v.nid))));for(const v of this.knownPk)g.has(v)||(this.knownPk.delete(v),this.dropPk.delete(v)||f.push(v));const y=[e.level,Math.round(e.exp*10)/10,e.expNext,e.zeny,e.chestsOpened,e.mobLoot,e.bossesOut],p=e.mvpUntil>=0?Math.round((e.mvpUntil-e.time)*10)/10:void 0,b=p===void 0?Math.round(e.secsToTimeUp()*10)/10:void 0;this.link.send({k:"mobs",n:t,u:s,d:n,g:o,pn:m,pg:f,e:y,...e.rareMobRolled?{rareMobRolled:true}:{},...e.wbClosing?{wbClosing:e.wbClosing}:{},...partyBossRewards(e),...p!==void 0?{t:p}:{tu:b}})}sendHits(){const e=[],t=[],s=[];for(const o of this.game.enemies){if(!o.nid)continue;const i=this.game.takeDealt(o);i>0&&e.push([o.nid,Math.round(i)]);i>0&&o.wbOwn?.(i);const r=o.dead?null:this.game.takeCC(o);r&&t.push([o.nid,...r]),o.dead&&!o.netDeadSent&&(o.netDeadSent=!0,s.push(o.nid))}const n=this.game.netZenyOut;n.length&&(this.game.netZenyOut=[]),(e.length||t.length||s.length||n.length)&&this.link.send({k:"hits",h:e,...t.length?{c:t}:{},...s.length?{x:s}:{},...n.length?{z:n}:{}})}get busy(){const e=this.game;return e.state==="levelup"||this.choosing.size>0||this.viewing.size>0||e.pendingLevelUps>0&&!e.player.dead&&!e.banking||e.bankWanted&&!e.player.dead&&e.bankCount>0}sendMe(){const e=this.game,t=e.player;this.sentBusy=this.busy,this.link.send({k:"me",x:Math.round(t.x),y:Math.round(t.y),f:Ev(t.facingX,t.facingY),hp:Math.round(e.hp),mhp:Math.round(e.stats.maxHp),em:e.stats.expMult,
   ...e.partyEggs?.needed.length?{needEggs:e.partyEggs.needed}:{},
   ...e.standaloneParty&&!e.pvp&&e.stats.ext.stemWormChance?{sw:Math.round(e.stats.ext.stemWormChance*100)}:{},
-  busy:this.sentBusy,...t.dead?{down:!0,rv:Math.round(this.revive/L0*100)/100}:{},dmg:Math.round(this.myDamage()),...mirrorPayload$(t)?{dc:mirrorPayload$(t)}:{}})}myDamage(){let e=0;for(const t of this.game.dmgLog.values())for(const s of t.values())e+=s;return e}skillRows(){return vR(this.game)}skillTable(){const e=[{mid:this.me,name:this.myName,me:!0,skills:this.skillRows()}];for(const[t,s]of this.dmgOf)e.push({mid:t,name:s.name,me:!1,skills:this.skillsOf.get(t)??[]});return e}damageTable(){const e=[{mid:this.me,name:this.myName,total:this.myDamage(),me:!0}];for(const[t,s]of this.dmgOf)e.push({mid:t,name:s.name,total:s.total,me:!1});return e}syncPause(){const e=this.game;if(e.state==="over"||e.state==="cutscene")return this.waitEl.classList.add("hidden");e.banking?e.bankWanted&&(e.state==="playing"||e.state==="partywait")&&e.openBank():e.partyChests.length&&(e.state==="playing"||e.state==="partywait")?e.openPartyChest(e.partyChests.shift()):e.pendingLevelUps>0&&e.state!=="levelup"&&e.openLevelUp(),(this.choosing.size||this.viewing.size)&&(e.state==="playing"||e.state==="partywait")&&(e.state="reveal");const t=this.busy,s=e.standaloneParty?[]:[...this.mates.values()].filter(o=>o.busy&&o.avatar.player);t||(s.length&&e.state==="playing"?e.state="partywait":!s.length&&e.state==="partywait"&&(e.state="playing")),this.waitEl.classList.toggle("hidden",!s.length),this.waitEl.classList.toggle("big",!t);const n=s.map(o=>o.avatar.name).join(", ");if(s.length&&this.waitEl.dataset.names!==n){this.waitEl.dataset.names=n;const o=document.createElement("small");o.textContent=d("Eligiendo carta");const i=document.createElement("b");i.textContent=n,this.waitEl.replaceChildren(o,i)}}holdStart(e){const t=this.game;if(this.alone||!this.expected.length||t.state==="over")return this.begin();t.state==="playing"&&(t.state="partywait"),this.holding+=e;const s=l=>l===this.me||this.mates.has(l);if(this.isHost&&this.startIn<0&&(this.expected.every(l=>s(l.mid))||this.holding>=qU)&&(this.game.partyRareRoll(),this.link.send(this.goPacket(M$)),this.countFrom(M$)),this.startIn>=0&&(this.startIn-=e)<=0)return this.begin();const n=this.waitEl;n.classList.remove("hidden"),n.classList.add("big","start"),delete n.dataset.names;const o=document.createElement("small");o.textContent=this.startIn>=0?d("Empieza en"):d("Esperando al grupo");const i=[o];if(this.startIn>=0){const l=document.createElement("b");l.className="ps-count",l.textContent=String(Math.ceil(this.startIn)),i.push(l)}const r=document.createElement("ul");for(const l of this.expected){const c=document.createElement("li"),u=this.me?s(l.mid):l.name===this.myName;c.className=u?"in":"";const h=document.createElement("span");h.textContent=l.name;const m=document.createElement("em");m.textContent=u?d("En partida"):d("Cargando…"),c.append(h,m),r.append(c)}i.push(r),n.replaceChildren(...i)}countFrom(e){if(e<=0)return this.begin();this.startIn=e}begin(){if(this.started)return;this.started=!0,this.startIn=-1;const e=this.game;e.state==="partywait"&&(e.state="playing"),this.waitEl.classList.add("hidden"),this.waitEl.classList.remove("start"),this.waitEl.replaceChildren()}update(e){const t=this.game;if(t.standaloneParty&&!this.over&&t.state!=="over"&&!this.link.online){t.state="partywait";t.releaseKeys();this.waitEl.classList.remove("hidden");this.waitEl.classList.add("big");const text="正在連接隊伍，請稍候…";if(this.waitEl.textContent!==text)this.waitEl.textContent=text;return}if(!this.me&&!this.alone&&(this.waited+=e)>PU&&(this.alone=!0,t.events.onLoot(d("No se puede conectar con el grupo: juegas solo."))),this.hostGone>0&&(this.hostGone-=e,!this.hostWarned&&this.hostGone<=S$-jU&&(this.hostWarned=!0,t.events.onAnnounce(d("El líder se ha desconectado: si no vuelve en {n} s, la partida termina.",{n:Math.ceil(this.hostGone)}))),this.hostGone<=0&&(this.leaderLeft=!0,this.end(!1,d("El líder ha dejado la partida.")))),this.isHost)for(const[s,n]of this.rolls)this.rollReady(n)&&this.resolveRoll(s);if(this.rollUi?.update(),this.me&&(this.mobsIn-=e)<=0){if(this.mobsIn=1/v$,this.acts.length&&(this.link.send({k:"acts",a:this.acts}),this.acts=[]),this.takes.length){const[s,...n]=this.takes;this.link.send({k:"take",nid:s,...n.length?{more:n}:{}}),this.takes=[]}this.isHost?this.sendMobs():this.sendHits()}if((this.skillsIn-=e)<=0){this.skillsIn=OU;const s=this.skillRows().slice(0,C$);s.length&&this.link.send({k:"skills",s})}((this.sendIn-=e)<=0||this.busy!==this.sentBusy)&&(this.sendIn=1/oq,this.sendMe()),this.started?this.me&&(this.syncPause(),this.updateDown(e)):this.holdStart(e),this.bubbles.size&&this.placeBubbles();for(const s of this.mates.values()){s.avatar.update(e),this.place(s.avatar.label,s.avatar.x,s.avatar.y,s.down),s.avatar.label.hidden=!s.avatar.player,s.avatar.label.classList.toggle("down",s.down),s.name.textContent=s.down?d("{name} (caído)",{name:s.avatar.name}):s.avatar.name;const n=`${Math.max(0,Math.min(100,(s.down?s.rv:s.hp/Math.max(1,s.mhp))*100))}%`;s.bar.firstElementChild.style.width=n,this.updateRow(s,n)}}updateRow(e,t){var c;const s=e.row;s.hidden=!e.avatar.player;const n=((c=e.avatar.player)==null?void 0:c.sprite.sheets)??null;n&&n!==e.portrait&&(e.portrait=n,jC(s.querySelector("canvas"),n)),s.classList.toggle("down",e.down),s.classList.toggle("busy",e.busy&&!e.down);const o=e.down?d("Caído"):e.busy?d("Eligiendo…"):"",i=s.querySelector(".rp-name em");i.textContent!==o&&(i.textContent=o);const r=s.querySelector(".bar");r.firstElementChild.style.width=t,r.classList.toggle("low",!e.down&&e.hp<e.mhp*.3);const l=e.down?d("Levantándose {p}%",{p:Math.round(e.rv*100)}):`${Math.max(0,Math.round(e.hp))} / ${Math.round(e.mhp)}`;r.lastElementChild.textContent!==l&&(r.lastElementChild.textContent=l)}bubble(e,t){let s=this.bubbles.get(e);if(!s){const n=document.createElement("div");n.className="chat-bubble party run-bubble",this.labels.append(n),this.bubbles.set(e,s={el:n,until:0})}s.el.textContent=t,s.until=performance.now()+5e3+t.length*60}placeBubbles(){const e=performance.now(),t=this.game;for(const[s,n]of this.bubbles){let o=null;if(s===this.myName)o=t.player;else for(const r of this.mates.values())r.avatar.name===s&&r.avatar.player&&(o=r.avatar);if(!o||e>n.until){n.el.remove(),this.bubbles.delete(s);continue}const i=t.world3d.project(o.x,o.y,t.world3d.spriteLift($$));n.el.style.transform=`translate(${Math.round(i.x)}px, ${Math.round(i.y)-BU}px) translate(-50%, -100%)`}}place(e,t,s,n=!1){const o=this.game,i=o.world3d.project(t,s,o.world3d.spriteLift($$));let r=i.x,l=i.y;if(n){const c=window.innerWidth,u=window.innerHeight,h=Math.min(c*(1-E$),Math.max(c*E$,r)),m=Math.min(u*(1-NU),Math.max(u*DU,l)),f=h!==r||m!==l;f&&e.style.setProperty("--a",`${Math.atan2(l-m,r-h).toFixed(2)}rad`),e.classList.toggle("edge",f),r=h,l=m}else e.classList.remove("edge");e.style.transform=`translate(${Math.round(r)}px, ${Math.round(l)}px) translate(-50%, -100%)`}updateDown(e){const t=this.game,s=t.player;if(s.dead){const n=[...this.mates.values()].some(o=>o.avatar.player&&!o.down&&o.hp>0&&Math.hypot(o.avatar.x-s.x,o.avatar.y-s.y)<_U);this.revive=n?this.revive+e*qc:0,this.revive>=L0&&(this.revive=0,t.revivePlayer(IU))}else this.revive=0;if(s.dead&&t.state!=="over"){if(!this.selfLabel){const n=document.createElement("div");n.className="run-mate down";const o=document.createElement("b");o.textContent=d("Caído: un compañero puede levantarte");const i=document.createElement("i");i.append(document.createElement("span")),n.append(o,i),this.labels.append(n),this.selfLabel=n}this.place(this.selfLabel,s.x,s.y),this.selfLabel.lastElementChild.firstElementChild.style.width=`${Math.min(100,this.revive/L0*100)}%`}else this.selfLabel&&(this.selfLabel.remove(),this.selfLabel=null);if(this.isHost&&t.state!=="over"){const n=s.dead&&[...this.mates.values()].every(o=>o.down||!o.avatar.player);this.allDown=n?this.allDown+e:0,this.allDown>=RU&&this.end(!1,d("Ha caído todo el grupo"))}}clear(){for(const e of this.mates.values())e.avatar.destroy();this.mates.clear(),this.frame.replaceChildren()}destroy(){this.sharedLoot.close(),this.game.coop=null,this.link.close(),this.clear(),this.labels.innerHTML="",this.bubbles.clear(),this.frame.remove(),this.selfLabel=null,this.waitEl.classList.add("hidden"),this.rollUi?.destroy(),this.choosing.clear(),this.viewing.clear(),this.chat.destroy()}}function zU(a){var t,s;const e=(t=Zt[a])==null?void 0:t.monster;return e?(s=Xe[e])==null?void 0:s.boss:void 0}function HU(a){var e;return((e=Zt[a])==null?void 0:e.tier)??1}function GU(a){return A_(zU(a),HU(a))}const Xt=a=>document.getElementById(a),Fn=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),fs=a=>a.toLocaleString(d("es-ES"));function Kd(a){return $_(M_(Ae[a.itemId]),a,R5(Ae[a.itemId])??"weapon")}const UU=[Ut.phracon,Ut.emveretarcon,Ut.oridecon,Ut.elunium];function Vd(a){return GU(a)}const T$=[{id:"all",name:"Todo",slots:null},{id:"weapon",name:"Armas",slots:["weapon"]},{id:"head",name:"Cabeza",slots:["head_top","head_mid","head_low"]},{id:"armor",name:"Armadura",slots:["armor"]},{id:"shield",name:"Escudo",slots:["shield"]},{id:"garment",name:"Capa",slots:["garment"]},{id:"shoes",name:"Calzado",slots:["shoes"]},{id:"acc",name:"Accesorios",slots:["acc"]},{id:"cards",name:"Cartas",slots:[]}];function KU(onClose,e){
+  busy:this.sentBusy,...t.dead?{down:!0,rv:Math.round(this.revive/L0*100)/100}:{},dmg:Math.round(this.myDamage()),...mirrorPayload$(t)?{dc:mirrorPayload$(t)}:{}})}myDamage(){let e=0;for(const t of this.game.dmgLog.values())for(const s of t.values())e+=s;return e}skillRows(){return vR(this.game)}skillTable(){const e=[{mid:this.me,name:this.myName,me:!0,skills:this.skillRows()}];for(const[t,s]of this.dmgOf)e.push({mid:t,name:s.name,me:!1,skills:this.skillsOf.get(t)??[]});return e}damageTable(){const e=[{mid:this.me,name:this.myName,total:this.myDamage(),me:!0}];for(const[t,s]of this.dmgOf)e.push({mid:t,name:s.name,total:s.total,me:!1});return e}syncPause(){const e=this.game;if(e.state==="over"||e.state==="cutscene")return this.waitEl.classList.add("hidden");e.banking?e.bankWanted&&(e.state==="playing"||e.state==="partywait")&&e.openBank():e.partyChests.length&&(e.state==="playing"||e.state==="partywait")?e.openPartyChest(e.partyChests.shift()):e.pendingLevelUps>0&&e.state!=="levelup"&&e.openLevelUp(),(this.choosing.size||this.viewing.size)&&(e.state==="playing"||e.state==="partywait")&&(e.state="reveal");const t=this.busy,s=e.standaloneParty?[]:[...this.mates.values()].filter(o=>o.busy&&o.avatar.player);t||(s.length&&e.state==="playing"?e.state="partywait":!s.length&&e.state==="partywait"&&(e.state="playing")),this.waitEl.classList.toggle("hidden",!s.length),this.waitEl.classList.toggle("big",!t);const n=s.map(o=>o.avatar.name).join(", ");if(s.length&&this.waitEl.dataset.names!==n){this.waitEl.dataset.names=n;const o=document.createElement("small");o.textContent=d("Eligiendo carta");const i=document.createElement("b");i.textContent=n,this.waitEl.replaceChildren(o,i)}}holdStart(e){const t=this.game;if(t.outdoor&&this.me&&this.mates.has(this.host))return this.begin();if(this.alone||!this.expected.length||t.state==="over")return this.begin();t.state==="playing"&&(t.state="partywait"),this.holding+=e;const s=l=>l===this.me||this.mates.has(l);if(this.isHost&&this.startIn<0&&(this.expected.every(l=>s(l.mid))||this.holding>=qU)&&(this.game.outdoor?this.begin():(this.game.partyRareRoll(),this.link.send(this.goPacket(M$)),this.countFrom(M$))),this.startIn>=0&&(this.startIn-=e)<=0)return this.begin();const n=this.waitEl;n.classList.remove("hidden"),n.classList.add("big","start"),delete n.dataset.names;const o=document.createElement("small");o.textContent=this.startIn>=0?d("Empieza en"):d("Esperando al grupo");const i=[o];if(this.startIn>=0){const l=document.createElement("b");l.className="ps-count",l.textContent=String(Math.ceil(this.startIn)),i.push(l)}const r=document.createElement("ul");for(const l of this.expected){const c=document.createElement("li"),u=this.me?s(l.mid):l.name===this.myName;c.className=u?"in":"";const h=document.createElement("span");h.textContent=l.name;const m=document.createElement("em");m.textContent=u?d("En partida"):d("Cargando…"),c.append(h,m),r.append(c)}i.push(r),n.replaceChildren(...i)}countFrom(e){if(e<=0)return this.begin();this.startIn=e}begin(){if(this.started)return;this.started=!0,this.startIn=-1;const e=this.game;e.state==="partywait"&&(e.state="playing"),this.waitEl.classList.add("hidden"),this.waitEl.classList.remove("start"),this.waitEl.replaceChildren()}update(e){const t=this.game;if(t.standaloneParty&&!this.over&&t.state!=="over"&&!this.link.online){t.state="partywait";t.releaseKeys();this.waitEl.classList.remove("hidden");this.waitEl.classList.add("big");const text="正在連接隊伍，請稍候…";if(this.waitEl.textContent!==text)this.waitEl.textContent=text;return}if(!this.me&&!this.alone&&(this.waited+=e)>PU&&(this.alone=!0,t.events.onLoot(d("No se puede conectar con el grupo: juegas solo."))),this.hostGone>0&&(this.hostGone-=e,!this.hostWarned&&this.hostGone<=S$-jU&&(this.hostWarned=!0,t.events.onAnnounce(d("El líder se ha desconectado: si no vuelve en {n} s, la partida termina.",{n:Math.ceil(this.hostGone)}))),this.hostGone<=0&&(this.leaderLeft=!0,this.end(!1,d("El líder ha dejado la partida.")))),this.isHost)for(const[s,n]of this.rolls)this.rollReady(n)&&this.resolveRoll(s);if(this.rollUi?.update(),this.me&&(this.mobsIn-=e)<=0){if(this.mobsIn=1/v$,this.acts.length&&(this.link.send({k:"acts",a:this.acts}),this.acts=[]),this.takes.length){const[s,...n]=this.takes;this.link.send({k:"take",nid:s,...n.length?{more:n}:{}}),this.takes=[]}this.isHost?this.sendMobs():this.sendHits()}if((this.skillsIn-=e)<=0){this.skillsIn=OU;const s=this.skillRows().slice(0,C$);s.length&&this.link.send({k:"skills",s})}((this.sendIn-=e)<=0||this.busy!==this.sentBusy)&&(this.sendIn=1/oq,this.sendMe()),this.started?this.me&&(this.syncPause(),this.updateDown(e)):this.holdStart(e),this.bubbles.size&&this.placeBubbles();for(const s of this.mates.values()){s.avatar.update(e),this.place(s.avatar.label,s.avatar.x,s.avatar.y,s.down),s.avatar.label.hidden=!s.avatar.player,s.avatar.label.classList.toggle("down",s.down),s.name.textContent=s.down?d("{name} (caído)",{name:s.avatar.name}):s.avatar.name;const n=`${Math.max(0,Math.min(100,(s.down?s.rv:s.hp/Math.max(1,s.mhp))*100))}%`;s.bar.firstElementChild.style.width=n,this.updateRow(s,n)}}updateRow(e,t){var c;const s=e.row;s.hidden=!e.avatar.player;const n=((c=e.avatar.player)==null?void 0:c.sprite.sheets)??null;n&&n!==e.portrait&&(e.portrait=n,jC(s.querySelector("canvas"),n)),s.classList.toggle("down",e.down),s.classList.toggle("busy",e.busy&&!e.down);const o=e.down?d("Caído"):e.busy?d("Eligiendo…"):"",i=s.querySelector(".rp-name em");i.textContent!==o&&(i.textContent=o);const r=s.querySelector(".bar");r.firstElementChild.style.width=t,r.classList.toggle("low",!e.down&&e.hp<e.mhp*.3);const l=e.down?d("Levantándose {p}%",{p:Math.round(e.rv*100)}):`${Math.max(0,Math.round(e.hp))} / ${Math.round(e.mhp)}`;r.lastElementChild.textContent!==l&&(r.lastElementChild.textContent=l)}bubble(e,t){let s=this.bubbles.get(e);if(!s){const n=document.createElement("div");n.className="chat-bubble party run-bubble",this.labels.append(n),this.bubbles.set(e,s={el:n,until:0})}s.el.textContent=t,s.until=performance.now()+5e3+t.length*60}placeBubbles(){const e=performance.now(),t=this.game;for(const[s,n]of this.bubbles){let o=null;if(s===this.myName)o=t.player;else for(const r of this.mates.values())r.avatar.name===s&&r.avatar.player&&(o=r.avatar);if(!o||e>n.until){n.el.remove(),this.bubbles.delete(s);continue}const i=t.world3d.project(o.x,o.y,t.world3d.spriteLift($$));n.el.style.transform=`translate(${Math.round(i.x)}px, ${Math.round(i.y)-BU}px) translate(-50%, -100%)`}}place(e,t,s,n=!1){const o=this.game,i=o.world3d.project(t,s,o.world3d.spriteLift($$));let r=i.x,l=i.y;if(n){const c=window.innerWidth,u=window.innerHeight,h=Math.min(c*(1-E$),Math.max(c*E$,r)),m=Math.min(u*(1-NU),Math.max(u*DU,l)),f=h!==r||m!==l;f&&e.style.setProperty("--a",`${Math.atan2(l-m,r-h).toFixed(2)}rad`),e.classList.toggle("edge",f),r=h,l=m}else e.classList.remove("edge");e.style.transform=`translate(${Math.round(r)}px, ${Math.round(l)}px) translate(-50%, -100%)`}updateDown(e){const t=this.game,s=t.player;if(s.dead){const n=[...this.mates.values()].some(o=>o.avatar.player&&!o.down&&o.hp>0&&Math.hypot(o.avatar.x-s.x,o.avatar.y-s.y)<_U);this.revive=n?this.revive+e*qc:0,this.revive>=L0&&(this.revive=0,t.revivePlayer(IU))}else this.revive=0;if(s.dead&&t.state!=="over"){if(!this.selfLabel){const n=document.createElement("div");n.className="run-mate down";const o=document.createElement("b");o.textContent=d("Caído: un compañero puede levantarte");const i=document.createElement("i");i.append(document.createElement("span")),n.append(o,i),this.labels.append(n),this.selfLabel=n}this.place(this.selfLabel,s.x,s.y),this.selfLabel.lastElementChild.firstElementChild.style.width=`${Math.min(100,this.revive/L0*100)}%`}else this.selfLabel&&(this.selfLabel.remove(),this.selfLabel=null);if(this.isHost&&t.state!=="over"){const n=s.dead&&[...this.mates.values()].every(o=>o.down||!o.avatar.player);this.allDown=n?this.allDown+e:0,this.allDown>=RU&&this.end(!1,d("Ha caído todo el grupo"))}}clear(){for(const e of this.mates.values())e.avatar.destroy();this.mates.clear(),this.frame.replaceChildren()}destroy(){this.sharedLoot.close(),this.game.coop=null,this.link.close(),this.clear(),this.labels.innerHTML="",this.bubbles.clear(),this.frame.remove(),this.selfLabel=null,this.waitEl.classList.add("hidden"),this.rollUi?.destroy(),this.choosing.clear(),this.viewing.clear(),this.chat.destroy()}}function zU(a){var t,s;const e=(t=Zt[a])==null?void 0:t.monster;return e?(s=Xe[e])==null?void 0:s.boss:void 0}function HU(a){var e;return((e=Zt[a])==null?void 0:e.tier)??1}function GU(a){return A_(zU(a),HU(a))}const Xt=a=>document.getElementById(a),Fn=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),fs=a=>a.toLocaleString(d("es-ES"));function Kd(a){return $_(M_(Ae[a.itemId]),a,R5(Ae[a.itemId])??"weapon")}const UU=[Ut.phracon,Ut.emveretarcon,Ut.oridecon,Ut.elunium];function Vd(a){return GU(a)}const T$=[{id:"all",name:"Todo",slots:null},{id:"weapon",name:"Armas",slots:["weapon"]},{id:"head",name:"Cabeza",slots:["head_top","head_mid","head_low"]},{id:"armor",name:"Armadura",slots:["armor"]},{id:"shield",name:"Escudo",slots:["shield"]},{id:"garment",name:"Capa",slots:["garment"]},{id:"shoes",name:"Calzado",slots:["shoes"]},{id:"acc",name:"Accesorios",slots:["acc"]},{id:"cards",name:"Cartas",slots:[]}];function KU(onClose,e){
   const grid = Xt("shop-items");
   const pages = createItemPages(grid, S);
   const shopSkills = createInventorySkills({
@@ -9572,18 +9572,150 @@ function noahMeadowLoadout(character){
   return {...loadout,starts:[],learned:[],advancedSkills:[],skillTalents:{},noahMeadowStarts:starts,noahSP:meadow.jobPoints(character),noahMeadowConfig:config,noahMeadowCatalog:catalog};
 }
 
+function mountFieldControls(game,a,e,noahTraining){
+      const controller=game.noahMeadow;
+      controller.lootInfo=()=>{
+        const id=meadow.MONSTER, card=dg[id],pet=$n[id],mult=Dr(game.difficulty);
+        return {gear:(qi[id]??[]).map(row=>kt(row.id)),card:card?jt(card):null,
+          egg:pet&&!pet.from&&!pet.secret?kt(pet.egg):null,cap:Fl(mult),count:game.mobLoot};
+      };
+      if(noahTraining)controller.slots=[];
+      else if(game.outdoor&&game.standaloneParty&&game.standaloneParty.client.me!==game.standaloneParty.room.host){
+        const respawn=controller.respawn.bind(controller);
+        controller.respawn=()=>{if(game.coop?.isHost)respawn()};
+      }else controller.populate();
+      {game.weapons=game.weapons.filter(w=>w.id===game.basicAttack);game.passives.clear();game.passiveRank.clear();game.slots.length=0;game.pendingLevelUps=0;game.recomputeStats();}
+      
+      controller.restoreTimers(e?.meadowTimers);
+      if(controller.kit){
+        const kit=controller.kit;
+        kit.loadFlasks(a.noahFlasks);
+        let pending;
+        const flush=()=>{if(!pending)return;clearTimeout(pending);pending=null;void noahSaveField(a.id,"noahFlasks",a.noahFlasks,true).catch(()=>kit.notice("藥水存檔失敗"))};
+        kit.cancelFlaskWrite=()=>{clearTimeout(pending);pending=null};
+        kit.onFlasks=(data,used)=>{a.noahFlasks=data;if(!pending)pending=setTimeout(flush,350);if(used)flush()};
+        window.addEventListener("pagehide",flush);
+        game.cleanup.push(()=>{window.removeEventListener("pagehide",flush);flush()});
+      }
+      controller.onCheckpoint=()=>{if(W===game&&Ts())notifyCloudCheckpoint();};
+      const style=document.createElement("style");style.textContent=noahTraining?"#runitems,#bank-btn{display:none!important}":"#timer,#runitems,#bank-btn,#finish-btn {display:none!important}";document.head.append(style);
+      game.cleanup.push(()=>style.remove(),meadow.mountCombat(game,controller,id=>controller.kit?.skills.find(s=>s.id===id)?.name??d(Xe[id]?.name??id),config=>noahSaveField(a.id,"noahMeadowSkills",config,true)));
+      Ts();
+    }
+// Direct outdoor entry. Only the combat renderer and the character model
+// are shared. No trip, difficulty selector, run key or stage reward handler.
+function fieldArrival({zone,from}){
+ return zone===3?[3,244,60]:zone===1?[1,152,80]:from===3?[2,230,60]:[2,164,80];
+}
+async function openOutdoor(a,cached,back,party=null){
+ const e=cached?{...cached,meadowSlots:cached.slots,meadowMaterials:cached.materials,meadowTimers:cached.timers,noahHerb:cached.herb,noahCrystal:cached.crystal}:null;
+ const zone=party?.room.outdoor.zone??journey.zoneOf(e,ta),id=noah.wildNames[zone],pet=Zn(a);
+ const script={...journey.wildMap(id,noah.exits.field.arrival,meadow.meadowSpecies,meadow.frontier),zone};
+ document.querySelector("#loading .loading-text").textContent="前往"+meadow.regionName(zone);
+ gt("loading");W1();r5();re.releaseScene([id,Hf]);re.parkMap(Hf);
+ void collisionLoader.preload();
+ const [parts]=await Promise.all([
+   Ta(Cn(a),characterSpriteLook(a),Qs(a)),
+   requireSheets(re,[...eW(script),"fx_angelwing","fx_angelfeather",...(pet?[Wo(oo(pet))]:[])]),
+   re.loadBattle()
+ ]);
+ re.maps.set(id,noah.makeMap("field",true,zone));
+ sw(Gk());Gt.hide();Ht=a;Js=false;
+ const events={
+  onLoot:text=>yt?.toast(text),
+  onDrop:item=>yt?.reveal(item,()=>{if(W===game&&game.state==="reveal")game.state="playing"}),
+  onGameOver:()=>queueMicrotask(()=>leaveOutdoor(game,false)),
+  onBosses:()=>{},onAnnounce:message=>yt?.announce(message),onBanhammer:()=>yt?.banhammer()
+ };
+ const game=W=new Is(Es,Oc(a),parts,noahMeadowLoadout(a),events,id,script);
+ Object.assign(game,{outdoor:true,noahRoute:true,noahTraining:false,noahManual:false,localStageLoot:true,
+  southGateReturn:back,zoneSlots:e?.zoneSlots??{},noahHerb:!!e?.noahHerb,noahCrystal:!!e?.noahCrystal,
+  look:{look:characterSpriteLook(a),equip:Qs(a),promotion:a.promotion,awakened:awakened$(a)},
+  jobLabel:Ju(a),openingDue:false,perksLeft:{reroll:0,reroll_card:0,banish:0,banish_up:0,focus:0,revive:0}});
+ game.perksMax={...game.perksLeft};
+ game.noahMeadow=new meadow.Meadow(game,ta,e);
+ game.charExp=new Iw(a,{jobCap:script.jobCap,jobExp:script.jobExp});
+ game.recomputeStats();yt=new J6(game,a.name,parts);
+ if(party){
+   game.standaloneParty=party;
+   Ot=createStandaloneCoop(game,a,party.room.members.map(({mid,name})=>({mid,name})));
+ }
+ game.setDifficulty({...An,pace:1});
+ if(e){
+ [game.player.x,game.player.y]=game.walk.nearestWalkable(e.player.x,e.player.y);game.walk.updateFlow(game.player.x,game.player.y);
+ game.hp=Math.min(game.stats.maxHp,e.hp);game.killsBy=new Map(e.killsBy);
+ }else if(party&&zone!==1){
+ const [,x,y]=fieldArrival(party.room.outdoor);
+ game.player.x=(x+.5)*ta;game.player.y=(y+.5)*ta;
+ }else noah.placeActor(game,"field",game.map.walk,ta);
+ game.noahJournal=prologue.journal(a);game.noahQuest=game.noahJournal?.step;
+ game.outdoorSave=()=>writeOutdoor(game,a);
+ mountFieldControls(game,a,e,false);
+ installNoahReturn(game);
+ await game.world3d.whenReady();
+ if(W===game){ve("loading");game.outdoorReady=true;game.outdoorSave()}
+}
+function writeOutdoor(game,hero,leaving=false){
+ if(W!==game||!game.outdoorReady||game.outdoorClosed)return false;
+ const xp=game.charExp,ctrl=game.noahMeadow;
+ const live=st(hero.id);if(!live)return false;
+ const loot=game.runLoot.slice(),cards=game.runCards.slice(),eggs=game.runEggs.slice(),jewels=game.runJewels.slice();
+ const sell=loot.some(row=>row.autoSold)&&!en();
+ for(const row of loot){
+   if(sell&&row.autoSold)continue;
+   live.inventory.push({...Lh(row.id,ig(row.id,row.quality)),quality:row.quality,affixes:row.affixes,
+    ilvl:row.ilvl,tier:row.tier,...row.src?{src:row.src}:{},...row.unid?{unid:true}:{},isNew:true});
+ }
+ for(const id of cards)live.cards[id]=(live.cards[id]??0)+1;
+ live.level=xp.level;live.exp=xp.exp;live.jobLevel=xp.jobLevel;live.jobExp=xp.jobExp;
+ const previous=game.outdoorKills??0;
+ live.record.totalKills+=Math.max(0,game.kills-previous);
+ const money=sell?autoSoldKafra(loot):0;
+ if(leaving){
+   if(game.noahGateReturn&&!game.player.dead){
+     prologue.arriveHome(live,game);
+     meadow.bankMaterials(live,ctrl);
+   }
+   meadow.replenishTown(live,ctrl.kit);
+   delete live.noahOutdoor;
+ }else{
+   live.noahOutdoor={v:1,partyRun:game.standaloneParty?.run,zone:game.script.zone,player:{x:game.player.x,y:game.player.y},
+     hp:game.hp,slots:ctrl.snapshot(),zoneSlots:game.zoneSlots,materials:{...ctrl.materials},
+     quest:game.noahQuest,killsBy:[...game.killsBy],herb:game.noahHerb,crystal:game.noahCrystal,
+     timers:ctrl.timers()};
+ }
+ io(live,jewels);
+ if(money>0)creditAutoSold(money);
+ if(eggs.length)z_(live.pet,0,eggs);
+ game.outdoorKills=game.kills;
+ for(const list of [game.runLoot,game.runCards,game.runEggs,game.runJewels])list.length=0;
+ Object.assign(hero,live);if(leaving)delete hero.noahOutdoor;
+ if(leaving)game.outdoorClosed=true;
+ return true;
+}
+async function leaveOutdoor(game,gate,returned=false){
+ if(!game||W!==game||!game.outdoor||game.outdoorClosed||game.leaving)return;
+ if(game.standaloneParty&&!returned&&game.coop?.isHost&&game.standaloneParty.client.moveOutdoor(0,gate))return;
+ game.leaving=true;game.noahGateReturn=gate&&!game.player.dead;
+ const back=game.southGateReturn;
+ try{
+  if(!writeOutdoor(game,Ht,true)){game.leaving=false;return}
+  game.standaloneParty?.client.watchOutdoor(null);notifyCloudCheckpoint();cl();ve("pause");await back();
+ }finally{game.leaving=false}
+}
+
 let noahSoloStarting = false;
 async function startNoahSolo(characterId,onBack){
   if(noahSoloStarting||southGateSoloLaunching||W||standalonePartyLaunch)return;
   const current=st(characterId),saved=Ah(characterId);
   if(!current)return;
-  if(saved&&(saved.noahRouteVersion!==noah.ROUTE_VERSION||saved.noahMeadowVersion&&saved.noahMeadowVersion!==meadow.VERSION)){
+  if(saved){
     qe("諾亞測試路線","仍有舊版未結算遠征；請先以原有入口繼續或結算，不會覆寫。",[{label:"確定",primary:true}]);return;
   }
   noahSoloStarting=true;southGateSoloLaunching=true;
   try{
     if(!await progressSaved()){qe("翠野","本機技能或角色存檔尚未完成，請稍候重試。",[{label:"確定",primary:true}]);return;}
-    const latest=st(characterId);if(!latest)return;Ws();await Zi(latest,saved??undefined,saved?.difficulty??Nr(),noah.STAGE);
+    const latest=st(characterId);if(!latest)return;Ws();await openOutdoor(latest,latest.noahOutdoor?.partyRun?undefined:latest.noahOutdoor,()=>enterStandaloneSouthGate(characterId,onBack,{noahArrival:true}));
     if(!W||Ht?.id!==characterId||!W.noahRoute)throw Error("Noah field failed");
     W.southGateReturn=()=>enterStandaloneSouthGate(characterId,onBack,{noahArrival:true});
   }catch(error){cl();await enterStandaloneSouthGate(characterId,onBack,{noahArrival:true});
@@ -9597,7 +9729,7 @@ function installNoahReturn(game){
   const navigate=zone?journey.guide(game,ta,Ht.id,()=>prologue.objectiveMet(game,game.noahQuest),()=>prologue.fieldPrompt(game,ta),owner=>meadow.atlas(zone,()=>game.player,ta,owner,game.noahJournal?{...game.noahJournal,returning:prologue.objectiveMet(game,game.noahQuest)}:null,true)):null;
   if(zone){
     journey.monitor(game,kh);
-    import("../standalone-party-chat.js?v=2.7.47").then(({createNativePartyChat})=>{
+    if(!game.standaloneParty)import("../standalone-party-chat.js?v=2.7.47").then(({createNativePartyChat})=>{
       if(W!==game||Js)return;
       const chat=createNativePartyChat({publicOnly:true,createChat:actions=>new mG(actions,{guest:true,channels:["general"],defaultChannel:"general",links:false,whisper:false,maxLength:160,history:[]}),
         send:()=>false,name:()=>Ht?.name??"",releaseKeys:()=>game.releaseKeys(),formatEmote:zM});
@@ -9621,21 +9753,26 @@ function installNoahReturn(game){
       navigate?.();
       const exit=zone&&journey.exitAt(zone,game.player,ta);
       if(exit&&!switching&&game.state==="playing"&&!game.player.dead&&!game.world3d.loading){
+        if(game.outdoor&&game.standaloneParty){
+          if(game.coop?.isHost)switching=game.standaloneParty.client.moveOutdoor(exit[0],false);
+          return;
+        }
         switching=true;
         queueMicrotask(async()=>{
           if(W!==game||Js||game.player.dead||game.state!=="playing"){switching=false;return}
           const hero=Ht,back=game.southGateReturn;
-          const original={...game.snapshot(),...Jx()};
+          if(game.outdoor&&!game.outdoorSave()){switching=false;return}
+          const original=game.outdoor?{...hero.noahOutdoor,meadowSlots:hero.noahOutdoor.slots}:{...game.snapshot(),...Jx()};
           const destination=journey.transfer(original,exit,ta);
           const resume=navigate?.active();
           const auto=game.noahMeadow.auto;
           try{
-            cl();await Zi(hero,destination,destination.difficulty,noah.STAGE);
+            cl();if(game.outdoor)await openOutdoor(hero,{...destination,slots:destination.meadowSlots},back);else await Zi(hero,destination,destination.difficulty,noah.STAGE);
             if(W?.script.zone!==exit[0])throw Error("field transfer");
             W.southGateReturn=back;W.noahMeadow.auto=auto;
             if(resume)W.startJourney?.();
           }catch(err){
-            console.error(err);cl();await Zi(hero,original,original.difficulty,noah.STAGE);
+            console.error(err);cl();if(game.outdoor)await openOutdoor(hero,{...original,slots:original.meadowSlots},back);else await Zi(hero,original,original.difficulty,noah.STAGE);
             if(W){W.southGateReturn=back;W.moveTo((exit[1]+.5)*ta,(exit[2]+.5)*ta)}
             qe("切換地圖","未能進入下一區，已返回原地圖。",[{label:"確定"}]);
           }
@@ -9645,7 +9782,7 @@ function installNoahReturn(game){
     if(W===game&&(!zone||zone===1)&&latch.poll(game.player,game.state==="playing"&&!game.player.dead&&!Js&&!game.world3d.loading)){
       queueMicrotask(()=>{
         if(W!==game||Js||game.player.dead||game.state!=="playing"){latch.release();return;}
-        game.noahGateReturn=true;
+        if(game.outdoor){void leaveOutdoor(game,true);return}game.noahGateReturn=true;
         // Existing retreat settlement uses real collected loot and EXP. Never
         // call the reward writer independently or manufacture a victory.
         Pc(false,true);
@@ -9723,13 +9860,13 @@ function abandonStandalonePartyPendingRun(characterId) {
 }
 function canStartStandaloneParty(characterId, trip, mode="coop", rules="fair") {
   const character = st(characterId);
-  if(ce?.map?.name===noah.TOWN_MAP)return "翠野自由戰鬥測試暫限單人，組隊尚未驗收。";
+
   if (!character || character.dev || characterId === "dev") return "請使用一般角色加入隊伍。";
-  if (!validatePartyTrip(trip)) return "這個地圖或難度目前不開放組隊。";
+  if (mode!=="outdoor"&&!validatePartyTrip(trip)) return "這個地圖或難度目前不開放組隊。";
   if(mode==="pvp"&&["character","duel"].includes(rules))return null;
   if(mode==="pvp")return standalonePvpBuilds.normalize(standalonePvpBuilds.current(pvpJob(character)))?null:"請先完成 PVP 配點。";
   if (Ah(characterId)) return "這個角色有未完成的單人戰鬥，請先完成或放棄後再組隊。";
-  return L3(characterId, trip);
+  return mode==="outdoor"?null:L3(characterId, trip);
 }
 // Starts a solo battle from the south gate; its settlement and save-and-quit
 // come back to the south gate. Shared by the captain and the battle NPCs.
@@ -9841,13 +9978,38 @@ function createStandaloneCoop(game, character, members) {
   return coop;
 }
 async function startStandaloneParty(characterId, client, room, onBack, fromPlaza = false) {
-  const blocked = southGateSoloLaunching?"正在開始練等模式，請稍候。":canStartStandaloneParty(characterId, room.trip, room.mode, room.pvpRules);
+  const blocked = southGateSoloLaunching?"正在開始練等模式，請稍候。":canStartStandaloneParty(characterId, room.trip, room.outdoor?"outdoor":room.mode, room.pvpRules);
   if (blocked || standalonePartyLaunch) { client.close(); qe("組隊", blocked || "已在戰鬥中。", [{label:"確定",primary:true}]); return; }
   const original=st(characterId),resuming=room.mode==="pvp"&&room.pvp?.startAt!==null&&room.pvp?.serverNow>=room.pvp?.startAt;
   const build=room.mode==="pvp"&&!pvpCharacterBattle(room)?(resuming?standalonePvpBuilds.memory(pvpJob(original)).last?.build:null)??standalonePvpBuilds.current(pvpJob(original)):null;
-  const launch = {client, room, build, characterId, resuming, noahRoute:!fromPlaza&&ce?.map?.name===noah.TOWN_MAP&&room.mode==="coop"&&room.trip.stage===noah.STAGE, started:false, configuring:false, run:room.run, fromPlaza, onReturn:()=>fromPlaza?os(characterId):enterStandaloneSouthGate(characterId,onBack,{noahArrival:launch.noahRoute})};
+  const launch = {client, room, build, characterId, resuming, noahRoute:!!room.outdoor, started:false, configuring:false, run:room.run, fromPlaza, onReturn:()=>fromPlaza?os(characterId):enterStandaloneSouthGate(characterId,onBack,{noahArrival:launch.noahRoute})};
   standalonePartyLaunch = launch;
   try {
+    if(room.outdoor){
+      if(!await progressSaved())throw Error("save pending");
+      createNativePartyChat??=(await import("../standalone-party-chat.js")).createNativePartyChat;
+      Ws();
+      client.watchOutdoor((next,gate)=>{
+        launch.moves=launch.moves.then(async()=>{
+          if(standalonePartyLaunch!==launch)return;
+          const game=W;
+          if(!next.outdoor)return leaveOutdoor(game,gate,true);
+          if(!game.outdoorSave())throw Error("field save");
+          const a=Ht,old=a.noahOutdoor,z=next.outdoor.zone;
+          const exit=fieldArrival(next.outdoor);
+          const dest=journey.transfer({...old,meadowSlots:old.slots},exit,ta);
+          const auto=game.noahMeadow.auto;
+          cl({outdoorMove:true});
+          launch.room=next;launch.run=next.run;
+          await openOutdoor(a,{...dest,slots:dest.meadowSlots},launch.onReturn,launch);
+          W.noahMeadow.auto=auto;
+        }).catch(async err=>{console.error(err);client.close();cl();await launch.onReturn()});
+      });
+      const hero=st(characterId);
+      const saved=hero.noahOutdoor;
+      launch.moves=openOutdoor(hero,saved?.partyRun===room.run?saved:undefined,launch.onReturn,launch);
+      await launch.moves;return;
+    }
     if(pvpCharacterBattle(room)){
       launch.fighter=standalonePvpCharacterSnapshots.restore(room,client.me,characterId);
       if(resuming&&!launch.fighter)throw Error("無法還原本場出戰配置，請返回南門重新對戰。");
@@ -9984,8 +10146,8 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
     const pet = Zn(character);
     const [source, parts, , specialDungeonParts, { prepareSouthGateMap, mountSouthGateTown, townArrivalPoint, createPostman }] = await Promise.all([
       noahTown ? Promise.resolve(noah.makeMap("town")) : re.loadMap("prt_fild08"), Ta(Cn(character), characterSpriteLook(character), Qs(character)),
-      re.loadSheets(["npc_knight",...SOUTH_GATE_SERVICE_SHEETS,...(pet ? [Wo(oo(pet))] : [])]),
-      Ta(eV,aV,sV).catch(() => null),
+      re.loadSheets(["npc_knight",...(noahTown?prologue.stations.map(row=>row[1]):SOUTH_GATE_SERVICE_SHEETS),...(pet ? [Wo(oo(pet))] : [])]),
+      noahTown?Promise.resolve(null):Ta(eV,aV,sV).catch(() => null),
       loadSouthGateModule(),
     ]);
     const { map, area } = prepareSouthGateMap(source, ta, dt);
@@ -10001,7 +10163,7 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
     document.body.classList.add("in-lobby");
     lobby.guildWarBack=onBack;
     g0.guild = "公會"; // Register the South Gate channel in the native chat labels.
-    const postman = character.dev ? null : createPostman({
+    const postman = noahTown||character.dev ? null : createPostman({
       lobby, language: Be.lang, translate: S, message: d, checkpoint: notifyCloudCheckpoint,
       confirmDelete: (title, run) => qe(d("Cartero"), d("¿Tirar la carta «{title}»?", {title: Vs(title)}),
         [{label: d("Cancelar")}, {label: d("Tirar"), primary: true, run}]),
@@ -10053,7 +10215,7 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
         onError: text => { if (W?.standaloneParty) W.events.onLoot(text); },
         resume,
       },
-      services: southGateServices(characterId, onBack, specialDungeonParts, postman),
+      services:noahTown?null:southGateServices(characterId, onBack, specialDungeonParts, postman),
       // 查看裝備: the snapshot and panel the online lobby used for Inspeccionar.
       inspect: { profile: () => { const saved=st(characterId); return saved?WA(saved):null; }, show: (name,look,profile) => QG(name,look,profile), close: () => Ru() },
       onCharacter: () => A3(characterId),
@@ -10643,7 +10805,7 @@ window.addEventListener("ro-perf-toggle",()=>{
              W.endless?.state === "pick" || (Ot && gi("pause"))) battleEffects.suspend();
     else battleEffects.frame(u.elapsedMS);
   }
-  Ko?Ko.frame(u.deltaMS/1e3):!er&&!W.wbRun?.arena?.holding()&&(Ot||!W.world3d.loading)&&(tr>0&&W.endless?W.advance(u.deltaMS/1e3*lW(W)):W.advance(u.deltaMS/1e3,qc)),NV(W),Ot==null||Ot.update(u.deltaMS/1e3);W.guildWar?.update(u.deltaMS/1e3);W.wbRun?.arena?.update(u.deltaMS/1e3);const f=performance.now();W.renderWorld();const g=performance.now();GR(u.deltaMS,f-h,g-f,W),yt==null||yt.update(),r==null||r.frame(u.deltaMS,f-h+(performance.now()-g),g-f,W)}catch(f){pE("partida",f)}}),Sq(d1),pN(),window.addEventListener("keydown",u=>{if(Y7()){u.key==="Escape"&&mh();return}const h=u.target;if(!((h==null?void 0:h.tagName)==="INPUT"&&h.type!=="checkbox"&&h.type!=="range")){if(u.key==="Escape")return RV(u);if(u.key===" "||u.code==="Space")return expeditionSpace(u);u.ctrlKey||u.metaKey||u.altKey||(u.key.toLowerCase()==="c"&&ce&&pc&&!document.querySelector(".overlay:not(.hidden)")&&A3(pc),u.key.toLowerCase()==="x"&&ce&&!document.querySelector(".overlay:not(.hidden)")&&document.getElementById("lobby-switch").click(),u.key.toLowerCase()==="m"&&H.toggleMute())}}),window.addEventListener("ro-pause",()=>_c()),window.addEventListener("ro-lang",()=>{pc&&os(pc)}),document.addEventListener("visibilitychange",()=>{document.hidden&&Be.autoPause&&(W==null?void 0:W.state)==="playing"&&!Ot&&!Ko&&_c()}),document.getElementById("btn-resume").onclick=()=>_c(),document.getElementById("btn-pause-options").onclick=()=>Df(),document.getElementById("lobby-options").onclick=()=>Df(),document.getElementById("btn-endrun").onclick=()=>{ve("pause"),Pc(!1,!0)},document.getElementById("btn-quit").onclick=()=>{if(W?.isSkillTest)return W.exitPractice();if(ve("pause"),W!=null&&W.endless&&Qt&&!W.player.dead)return yh||W.endless.floors?Pc(!1,!0):void QV();if(!Ts())return Pc(!1,!0);const u=Ht.id,returnTo=W?.southGateReturn;cl(),returnTo?returnTo():os(u)},window.addEventListener("pagehide",()=>{ah("closed"),Ts();if(W?.endless&&Qt){if(Qt.local&&(W.player.dead||yh||W.endless.floors))Qt.finish(Gg(W.endless));else if(!W.player.dead&&!yh)Qt.suspendNow(Gg(W.endless),W.endless.resumeTick())}}),DV(),ec)return void sW(ec);document.addEventListener("visibilitychange",()=>{document.hidden?ah("hidden"):VR(),document.hidden&&Ts()}),new URLSearchParams(location.search).has("diag")&&a.then(()=>tW()),IV();const l=qR();l&&(window.addEventListener("pointerdown",()=>{H.unlock(),ce&&H.music("prontera")},{once:!0}),$d().then(()=>Ov(()=>void os(l))));
+  Ko?Ko.frame(u.deltaMS/1e3):!er&&!W.wbRun?.arena?.holding()&&(Ot||!W.world3d.loading)&&(tr>0&&W.endless?W.advance(u.deltaMS/1e3*lW(W)):W.advance(u.deltaMS/1e3,W.outdoor?1:qc)),NV(W),Ot==null||Ot.update(u.deltaMS/1e3);W.guildWar?.update(u.deltaMS/1e3);W.wbRun?.arena?.update(u.deltaMS/1e3);const f=performance.now();W.renderWorld();const g=performance.now();GR(u.deltaMS,f-h,g-f,W),yt==null||yt.update(),r==null||r.frame(u.deltaMS,f-h+(performance.now()-g),g-f,W)}catch(f){pE("partida",f)}}),Sq(d1),pN(),window.addEventListener("keydown",u=>{if(Y7()){u.key==="Escape"&&mh();return}const h=u.target;if(!((h==null?void 0:h.tagName)==="INPUT"&&h.type!=="checkbox"&&h.type!=="range")){if(u.key==="Escape")return RV(u);if(u.key===" "||u.code==="Space")return expeditionSpace(u);u.ctrlKey||u.metaKey||u.altKey||(u.key.toLowerCase()==="c"&&ce&&pc&&!document.querySelector(".overlay:not(.hidden)")&&A3(pc),u.key.toLowerCase()==="x"&&ce&&!document.querySelector(".overlay:not(.hidden)")&&document.getElementById("lobby-switch").click(),u.key.toLowerCase()==="m"&&H.toggleMute())}}),window.addEventListener("ro-pause",()=>_c()),window.addEventListener("ro-lang",()=>{pc&&os(pc)}),document.addEventListener("visibilitychange",()=>{document.hidden&&Be.autoPause&&(W==null?void 0:W.state)==="playing"&&!Ot&&!Ko&&_c()}),document.getElementById("btn-resume").onclick=()=>_c(),document.getElementById("btn-pause-options").onclick=()=>Df(),document.getElementById("lobby-options").onclick=()=>Df(),document.getElementById("btn-endrun").onclick=()=>{ve("pause"),Pc(!1,!0)},document.getElementById("btn-quit").onclick=()=>{if(W?.outdoor)return leaveOutdoor(W,false);if(W?.isSkillTest)return W.exitPractice();if(ve("pause"),W!=null&&W.endless&&Qt&&!W.player.dead)return yh||W.endless.floors?Pc(!1,!0):void QV();if(!Ts())return Pc(!1,!0);const u=Ht.id,returnTo=W?.southGateReturn;cl(),returnTo?returnTo():os(u)},window.addEventListener("pagehide",()=>{ah("closed"),Ts();if(W?.endless&&Qt){if(Qt.local&&(W.player.dead||yh||W.endless.floors))Qt.finish(Gg(W.endless));else if(!W.player.dead&&!yh)Qt.suspendNow(Gg(W.endless),W.endless.resumeTick())}}),DV(),ec)return void sW(ec);document.addEventListener("visibilitychange",()=>{document.hidden?ah("hidden"):VR(),document.hidden&&Ts()}),new URLSearchParams(location.search).has("diag")&&a.then(()=>tW()),IV();const l=qR();l&&(window.addEventListener("pointerdown",()=>{H.unlock(),ce&&H.music("prontera")},{once:!0}),$d().then(()=>Ov(()=>void os(l))));
   const startGuest = town => { H.unlock(); r5(); $d().then(() => Ov(() => jc(town))); };
   Gt.ready(() => startGuest(offline && noah.routeEnabled()));
   // Read only the local roster. Never block the title or load parts for empty saves.
@@ -10775,7 +10937,7 @@ function RV(a){if(towerDefense)return towerDefense.escape();if(gi("npc-dialog"))
   const {hideShield, ...equip} = Qs(a);
   if (hideShield) delete equip.shield;
   return{job:a.job,...a.promotion?{promotion:a.promotion}:{},...cC(a)?{peco:!0}:{},gender,hair,hairColor,cloth,...advancedOutfit?{advancedOutfit:true}:{},...hideShield===true?{hideShield:true}:{},equip,...Zn(a)?{pet:oo(Zn(a),a.pvpPets??Ln())}:{}}}
-function Ws(){leaveMeadowTown?.();leaveMeadowTown=undefined;closePracticeSetup?.();closePracticeSetup=undefined;leaveTownExtensions?.();leaveTownExtensions=undefined;ce&&(ve("npc-dialog"),ve("shop"),ve("chronicle"),ve("petkeeper"),ve("presets"),ve("festival"),ve("mailbox"),t3(),o3()),clearInterval(Dv),Dv=0,ce==null||ce.destroy(),ce=null,pc=null,re.entryMedia?.pauseMenu(),document.body.classList.remove("in-lobby")}const BV=3e3,mE="ro-survivors.gl-reload";function DV(){const a=new Set;let e=0;const t=()=>{clearTimeout(e),a.size&&(document.hidden||(e=window.setTimeout(()=>{for(const n of a)n.isConnected||a.delete(n);if(!a.size)return;let s=0;try{s=Number(sessionStorage.getItem(mE))||0,sessionStorage.setItem(mE,String(Date.now()))}catch{}if(Date.now()-s<3e4){yt==null||yt.toast(d("Se han perdido los gráficos. Recarga la página para recuperarlos."));return}Ts(),ah("webgl"),location.reload()},BV)))};document.addEventListener("webglcontextlost",s=>{var n;Jo(`WebGL perdido (${(n=s.target.classList)!=null&&n.contains("world3d")?"mundo 3D":"capa 2D"})`),a.add(s.target),t()},!0),document.addEventListener("webglcontextrestored",s=>{Jo("WebGL recuperado"),a.delete(s.target),t()},!0),document.addEventListener("visibilitychange",t)}const V0=10;let om=null,W0=0,fE=0;function NV(a){if(a.isSkillTest)return;if(Ot&&!a.standaloneParty&&Ht&&!Js&&a.state!=="over"){const e=performance.now();e>=fE&&(fE=e+V0*1e3,k3(Ht.id))}(om==null?void 0:om.deref())!==a&&(om=new WeakRef(a),W0=a.time+V0),!(a.state!=="playing"||a.time<W0)&&(W0=a.time+V0,Ts())}function Ts(){if(W?.guildWar||W?.isSkillTest)return false;return Ot&&W&&!W.standaloneParty&&Ht&&!Js&&W.state!=="over"&&(W.player.dead?k3(Ht.id):$V(Ht.id,{...W.snapshot(),...Jx()})),Ot||!W||!Ht||Ht.id==="dev"||Js||W.state==="over"||W.player.dead||W.story||W.endless?!1:(kI(Ht.id,{...W.snapshot(),...Jx()}),!0)}function OV(a){const e=st(a);e&&(EG(e,t=>{var n;const s=st(a);if(s){if(ce!=null&&ce.inParty()&&((n=pt[t])!=null&&n.story))return qe(d("Grupo"),d("Las historias se juegan en solitario: sal del grupo para jugarla."),[{label:d("Vale"),primary:!0}]);if(ce!=null&&ce.inParty())return U1(s,t);K1(s,t)}},{canSkip:t=>P3(a,t),onSkip:t=>void aW(a,t)}),ce==null||ce.setNpcAlert("captain",!1))}function FV(a){const e=st(a);if(e){if(ce!=null&&ce.inParty())return U1(e,"louyang");K1(e,"louyang")}}
+function Ws(){leaveMeadowTown?.();leaveMeadowTown=undefined;closePracticeSetup?.();closePracticeSetup=undefined;leaveTownExtensions?.();leaveTownExtensions=undefined;ce&&(ve("npc-dialog"),ve("shop"),ve("chronicle"),ve("petkeeper"),ve("presets"),ve("festival"),ve("mailbox"),t3(),o3()),clearInterval(Dv),Dv=0,ce==null||ce.destroy(),ce=null,pc=null,re.entryMedia?.pauseMenu(),document.body.classList.remove("in-lobby")}const BV=3e3,mE="ro-survivors.gl-reload";function DV(){const a=new Set;let e=0;const t=()=>{clearTimeout(e),a.size&&(document.hidden||(e=window.setTimeout(()=>{for(const n of a)n.isConnected||a.delete(n);if(!a.size)return;let s=0;try{s=Number(sessionStorage.getItem(mE))||0,sessionStorage.setItem(mE,String(Date.now()))}catch{}if(Date.now()-s<3e4){yt==null||yt.toast(d("Se han perdido los gráficos. Recarga la página para recuperarlos."));return}Ts(),ah("webgl"),location.reload()},BV)))};document.addEventListener("webglcontextlost",s=>{var n;Jo(`WebGL perdido (${(n=s.target.classList)!=null&&n.contains("world3d")?"mundo 3D":"capa 2D"})`),a.add(s.target),t()},!0),document.addEventListener("webglcontextrestored",s=>{Jo("WebGL recuperado"),a.delete(s.target),t()},!0),document.addEventListener("visibilitychange",t)}const V0=10;let om=null,W0=0,fE=0;function NV(a){if(a.isSkillTest)return;if(Ot&&!a.standaloneParty&&Ht&&!Js&&a.state!=="over"){const e=performance.now();e>=fE&&(fE=e+V0*1e3,k3(Ht.id))}(om==null?void 0:om.deref())!==a&&(om=new WeakRef(a),W0=a.time+V0),!(a.state!=="playing"||a.time<W0)&&(W0=a.time+V0,Ts())}function Ts(){if(W?.outdoor)return W.outdoorSave?.()??false;if(W?.guildWar||W?.isSkillTest)return false;return Ot&&W&&!W.standaloneParty&&Ht&&!Js&&W.state!=="over"&&(W.player.dead?k3(Ht.id):$V(Ht.id,{...W.snapshot(),...Jx()})),Ot||!W||!Ht||Ht.id==="dev"||Js||W.state==="over"||W.player.dead||W.story||W.endless?!1:(kI(Ht.id,{...W.snapshot(),...Jx()}),!0)}function OV(a){const e=st(a);e&&(EG(e,t=>{var n;const s=st(a);if(s){if(ce!=null&&ce.inParty()&&((n=pt[t])!=null&&n.story))return qe(d("Grupo"),d("Las historias se juegan en solitario: sal del grupo para jugarla."),[{label:d("Vale"),primary:!0}]);if(ce!=null&&ce.inParty())return U1(s,t);K1(s,t)}},{canSkip:t=>P3(a,t),onSkip:t=>void aW(a,t)}),ce==null||ce.setNpcAlert("captain",!1))}function FV(a){const e=st(a);if(e){if(ce!=null&&ce.inParty())return U1(e,"louyang");K1(e,"louyang")}}
 function xmasPanel(a){x9(isStandaloneGame()?xmasFestivalControls:null,()=>xmasTrip(a),"gacha",XMAS_PANEL)}
 function xmasTrip(a){const e=st(a);if(e){if(ce!=null&&ce.inParty())return U1(e,XMAS_STAGE);K1(e,XMAS_STAGE)}}function specialDungeonNpcName(){return isStandaloneGame()?S("Mazmorra especial","Special Dungeon","特殊副本","Masmorra especial","特殊ダンジョン"):aE}
 function specialDungeonPrizeClaimed(){try{return Pt().unlocks.includes(STANDALONE_ARENA_PRIZE_UNLOCK)}catch{return!1}}
@@ -11105,7 +11267,7 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
   const showGlastStory = glastExpedition && !n && !glastStoryCleared(a);
   const solo = standalone && !n && !i && !c && !m.story && !showGlastStory && !m.arena && !m.season && s !== ANT_NEST_STAGE;
   
-  const noahField=standalone&&s===noah.STAGE&&!!(noahSoloStarting||localParty?.noahRoute||e?.noahRouteVersion===noah.ROUTE_VERSION);
+  const noahField=standalone&&s===noah.STAGE&&!!(!localParty&&e?.noahRouteVersion===noah.ROUTE_VERSION);
   const nativeStageScript = solo&&!noahField ? extensions.soloStage(s,m) : m;
   const zone=noahField&&!n&&meadow.kitFor(FI(a)).length?journey.zoneOf(e,ta):0;
   const noahMeadowField=standalone&&!i&&!c&&localParty?.room.mode!=="pvp"&&meadow.kitFor(FI(a)).length>0;
@@ -11204,32 +11366,7 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
     if(zone){W.zoneSlots=e?.zoneSlots??{};W.noahHerb=e?.noahHerb===true;W.noahCrystal=e?.noahCrystal===true}
     if(noahField&&!e)noah.placeActor(W,"field",W.map.walk,ta);
     if(e&&!localParty&&!noahSoloStarting&&(!W.noahManual||W.script.noahMode))W.southGateReturn=()=>enterStandaloneSouthGate(a.id,()=>jc(true),{noahArrival:true});
-    if(W.noahMeadow){
-      const game=W,controller=game.noahMeadow;
-      controller.lootInfo=()=>{
-        const id=meadow.MONSTER, card=dg[id],pet=$n[id],mult=Dr(game.difficulty);
-        return {gear:(qi[id]??[]).map(row=>kt(row.id)),card:card?jt(card):null,
-          egg:pet&&!pet.from&&!pet.secret?kt(pet.egg):null,cap:Fl(mult),count:game.mobLoot};
-      };
-      if(noahTraining)controller.slots=[];else controller.populate();
-      {game.weapons=game.weapons.filter(w=>w.id===game.basicAttack);game.passives.clear();game.passiveRank.clear();game.slots.length=0;game.pendingLevelUps=0;game.recomputeStats();}
-      
-      controller.restoreTimers(e?.meadowTimers);
-      if(controller.kit){
-        const kit=controller.kit;
-        kit.loadFlasks(a.noahFlasks);
-        let pending;
-        const flush=()=>{if(!pending)return;clearTimeout(pending);pending=null;void noahSaveField(a.id,"noahFlasks",a.noahFlasks,true).catch(()=>kit.notice("藥水存檔失敗"))};
-        kit.cancelFlaskWrite=()=>{clearTimeout(pending);pending=null};
-        kit.onFlasks=(data,used)=>{a.noahFlasks=data;if(!pending)pending=setTimeout(flush,350);if(used)flush()};
-        window.addEventListener("pagehide",flush);
-        game.cleanup.push(()=>{window.removeEventListener("pagehide",flush);flush()});
-      }
-      controller.onCheckpoint=()=>{if(W===game&&Ts())notifyCloudCheckpoint();};
-      const style=document.createElement("style");style.textContent=noahTraining?"#runitems,#bank-btn{display:none!important}":"#timer,#runitems,#bank-btn,#finish-btn {display:none!important}";document.head.append(style);
-      game.cleanup.push(()=>style.remove(),meadow.mountCombat(game,controller,id=>controller.kit?.skills.find(s=>s.id===id)?.name??d(Xe[id]?.name??id),config=>noahSaveField(a.id,"noahMeadowSkills",config,true)));
-      Ts();
-    }
+    if(W.noahMeadow)mountFieldControls(W,a,e,noahTraining);
     if(noahField){
       W.noahJournal=noahTraining?null:prologue.journal(a);
       W.noahQuest=W.noahJournal?.step;
@@ -11257,7 +11394,7 @@ let er=!1;async function JV(a){const e=W;if(!(e!=null&&e.endless))return;const t
   else if (i || glast) os(t.id);
   else if (e === BIOLAB_STORY_ID) OV(t.id);
 }
-function standaloneRevivePrice(a){return 50*(a.level+vg(a))}function standaloneReviveOffer(a,e){const g=W;if(a||e||Js||Ot||Ko||er||en()||!g||!Ht||Ht.id==="dev"||g.reviveDeclined||g.glastStory?.escortTimedOut||g.trapAt===-2||!((g.perksLeft.revive??0)>0))return!1;g.state="over",DC(g,!1,null,Ht,()=>{});const c=standaloneRevivePrice(Ht),f=v=>v.toLocaleString(d("es-ES")),t=Te("btn-restart"),s=document.createElement("button"),p=document.createElement("p");s.className="ro-btn primary",s.id="btn-revive",s.textContent=`👼 ${d("Revivir")} · ${f(c)} ${d("Puntos Kafra")}`,t.className="ro-btn",t.textContent=d("Terminar partida"),t.before(s),p.className="muted go-revive-note",Te("go-stats").append(p);const r=()=>{const k=Ho();s.disabled=k<c,p.innerHTML=d("Tienes {n}",{n:Xc(k,f)})+(k<c?` <span class="error">${d("No tienes Puntos Kafra suficientes.")}</span>`:"")};r();const n=()=>{s.remove(),p.remove(),t.className="ro-btn primary",window.removeEventListener("pagehide",o)},o=()=>{W===g&&!Js&&(n(),g.reviveDeclined=!0,Pc(!1))};window.addEventListener("pagehide",o),s.onclick=()=>{if(W!==g||Js)return;const k=Pt();if(!Number.isSafeInteger(k.kafra)||k.kafra<c)return r();const x={...k,kafra:k.kafra-c};if(Yo(x),Pt().kafra!==x.kafra)return r();n(),ve("gameover"),g.perksLeft.revive--,g.perkRevive(),Ts()},t.onclick=o;return!0}function Pc(a,e=!1){var g;if(W?.isSkillTest)return W.exitPractice();if(!W||!Ht)return;if(W.endless)return Js?void 0:dW(a,e);if(standaloneReviveOffer(a,e))return;
+function standaloneRevivePrice(a){return 50*(a.level+vg(a))}function standaloneReviveOffer(a,e){const g=W;if(a||e||Js||Ot||Ko||er||en()||!g||!Ht||Ht.id==="dev"||g.reviveDeclined||g.glastStory?.escortTimedOut||g.trapAt===-2||!((g.perksLeft.revive??0)>0))return!1;g.state="over",DC(g,!1,null,Ht,()=>{});const c=standaloneRevivePrice(Ht),f=v=>v.toLocaleString(d("es-ES")),t=Te("btn-restart"),s=document.createElement("button"),p=document.createElement("p");s.className="ro-btn primary",s.id="btn-revive",s.textContent=`👼 ${d("Revivir")} · ${f(c)} ${d("Puntos Kafra")}`,t.className="ro-btn",t.textContent=d("Terminar partida"),t.before(s),p.className="muted go-revive-note",Te("go-stats").append(p);const r=()=>{const k=Ho();s.disabled=k<c,p.innerHTML=d("Tienes {n}",{n:Xc(k,f)})+(k<c?` <span class="error">${d("No tienes Puntos Kafra suficientes.")}</span>`:"")};r();const n=()=>{s.remove(),p.remove(),t.className="ro-btn primary",window.removeEventListener("pagehide",o)},o=()=>{W===g&&!Js&&(n(),g.reviveDeclined=!0,Pc(!1))};window.addEventListener("pagehide",o),s.onclick=()=>{if(W!==g||Js)return;const k=Pt();if(!Number.isSafeInteger(k.kafra)||k.kafra<c)return r();const x={...k,kafra:k.kafra-c};if(Yo(x),Pt().kafra!==x.kafra)return r();n(),ve("gameover"),g.perksLeft.revive--,g.perkRevive(),Ts()},t.onclick=o;return!0}function Pc(a,e=!1){if(W?.outdoor)return leaveOutdoor(W,false);var g;if(W?.isSkillTest)return W.exitPractice();if(!W||!Ht)return;if(W.endless)return Js?void 0:dW(a,e);if(standaloneReviveOffer(a,e))return;
   // Keep the run and its transport alive until the last shared pickup has
   // reached netGot. This also precedes abandon(), which closes the link.
   if(!Js && W.standaloneParty && !W.pvp && Ot){
@@ -11315,7 +11452,7 @@ const battleEffects = typeof rendererEffects === "function"
   ? { frame() {}, suspend() {}, reset() {} }
   : rendererEffects;
 let qc = 1;
-function oW(speed) {
+function oW(speed) {if(W?.outdoor)return W1();
   if (W?.script?.worldRun) speed = WORLD_BOSS_PACE;
   qc = hh.includes(speed) ? speed : 1;
   if (W && !W.endless && !W.isStory) W.difficulty.pace = qc;
@@ -11391,7 +11528,14 @@ function cW(a){return d({auth:"Tu sesión ha caducado: vuelve a entrar en tu cue
     u=result?Lp(result.progress):null;
     h=!!result&&i&&n.startWave+n.cleared<=Wc(st(o)??s);
     m(Math.max(l,n.startWave),n.cleared,n.points,result?S("Progreso guardado en este navegador.","Progress saved in this browser.","進度已儲存在這個瀏覽器。","Progresso salvo neste navegador.","このブラウザに進行を保存しました。"):localTowerMessage({code:"storage"}));return;
-  }const g=Math.max(l,n.startWave);m(g,n.cleared,n.points,d("Registrando la partida en el servidor…"));const y=Gg(n);f.finish(y).then(p=>{const b=i&&n.startWave+n.cleared>Wc(s);h=i&&!b&&(p==="pending"||p==="empty");const v=b&&(p==="pending"||p==="empty")?d("Has superado todos los pisos abiertos. Supera más stages para abrir los siguientes."):i&&h?d("Sigues en el piso {n} con tu Deity y tus cartas.",{n:n.startWave+n.cleared}):p==="pending"?d("Partida registrada: el servidor la comprobará a lo largo del día. Los puntos y el ladder se apuntan al comprobarla."):p==="cheat"?d("Partida anulada por el servidor"):p==="empty"?d("Partida sin jugar: no cuenta."):f.gone?d("La conexión con el servidor se cortó demasiado rato y cerró la partida: cuenta lo que le llegó antes del corte."):d("El servidor no ha confirmado el final: cuenta lo que le llegó antes de cortarse.");m(g,n.cleared,n.points,v),s1(o).then(x=>{u=x.progress.earned-x.progress.spent,m(g,n.cleared,n.points,v)},()=>{})})}function zv(a){return!a.dev&&a.id!=="dev"&&!!ws()}function R3(a,e){const t=pt[e],s=[];if(!t)return s;if(t.reward&&!a.promotion&&!(a.stagesCleared??[]).includes(e)){const n=xn(e);s.push({id:t.reward,quality:Fr,affixes:Sh(Fr,n,t.reward,a.job),ilvl:Ch(e),tier:n})}return t.jobWeapon&&s.push(...lC(a,e)),zv(a)?s.map(n=>({...n,affixes:[],unid:!0})):s}function cl(options){leaveBattleExtensions?.();leaveBattleExtensions=undefined;closeWorldBossRun();const preserve=options?.pvpRebuild===true&&!!W?.pvp&&!W.coop?.started;W?.pvp?.destroy();document.body.classList.remove("in-standalone-party-battle","in-shared-hunt");const party=standalonePartyLaunch;if(preserve){party.client.detachRun();if(Ot)Ot.link={...Ot.link,close:()=>{}};}else{standalonePartyLaunch=null;if(party?.room.mode!=="pvp"&&party?.client.backToLobby()){standalonePartyResume?.client.close();standalonePartyResume={client:party.client,characterId:party.characterId};}else party?.client.close();document.body.classList.remove("pvp-preparing");}ah("ok");const a=t=>{try{t()}catch(s){console.error("[endGame]",s)}};a(()=>Qt==null?void 0:Qt.close()),Qt=null,a(J1),a(W1),a(()=>Ot==null?void 0:Ot.destroy()),Ot=null,a(()=>mu==null?void 0:mu.close()),mu=null,a(()=>yt==null?void 0:yt.destroy()),yt=null;const e=W;W=null,Ht=null,e&&!Ko&&!preserve&&jR(),a(()=>e==null?void 0:e.destroy()),gi("picker")&&a(()=>rf()),ve("pause")}function _c(){var a;if(W){
+  }const g=Math.max(l,n.startWave);m(g,n.cleared,n.points,d("Registrando la partida en el servidor…"));const y=Gg(n);f.finish(y).then(p=>{const b=i&&n.startWave+n.cleared>Wc(s);h=i&&!b&&(p==="pending"||p==="empty");const v=b&&(p==="pending"||p==="empty")?d("Has superado todos los pisos abiertos. Supera más stages para abrir los siguientes."):i&&h?d("Sigues en el piso {n} con tu Deity y tus cartas.",{n:n.startWave+n.cleared}):p==="pending"?d("Partida registrada: el servidor la comprobará a lo largo del día. Los puntos y el ladder se apuntan al comprobarla."):p==="cheat"?d("Partida anulada por el servidor"):p==="empty"?d("Partida sin jugar: no cuenta."):f.gone?d("La conexión con el servidor se cortó demasiado rato y cerró la partida: cuenta lo que le llegó antes del corte."):d("El servidor no ha confirmado el final: cuenta lo que le llegó antes de cortarse.");m(g,n.cleared,n.points,v),s1(o).then(x=>{u=x.progress.earned-x.progress.spent,m(g,n.cleared,n.points,v)},()=>{})})}function zv(a){return!a.dev&&a.id!=="dev"&&!!ws()}function R3(a,e){const t=pt[e],s=[];if(!t)return s;if(t.reward&&!a.promotion&&!(a.stagesCleared??[]).includes(e)){const n=xn(e);s.push({id:t.reward,quality:Fr,affixes:Sh(Fr,n,t.reward,a.job),ilvl:Ch(e),tier:n})}return t.jobWeapon&&s.push(...lC(a,e)),zv(a)?s.map(n=>({...n,affixes:[],unid:!0})):s}function cl(options){leaveBattleExtensions?.();leaveBattleExtensions=undefined;closeWorldBossRun();const preserve=options?.outdoorMove===true||options?.pvpRebuild===true&&!!W?.pvp&&!W.coop?.started;W?.pvp?.destroy();document.body.classList.remove("in-standalone-party-battle","in-shared-hunt");const party=standalonePartyLaunch;if(preserve){party.client.detachRun();if(Ot)Ot.link={...Ot.link,close:()=>{}};}else{standalonePartyLaunch=null;if(party?.room.mode!=="pvp"&&party?.client.backToLobby()){standalonePartyResume?.client.close();standalonePartyResume={client:party.client,characterId:party.characterId};}else party?.client.close();document.body.classList.remove("pvp-preparing");}ah("ok");const a=t=>{try{t()}catch(s){console.error("[endGame]",s)}};a(()=>Qt==null?void 0:Qt.close()),Qt=null,a(J1),a(W1),a(()=>Ot==null?void 0:Ot.destroy()),Ot=null,a(()=>mu==null?void 0:mu.close()),mu=null,a(()=>yt==null?void 0:yt.destroy()),yt=null;const e=W;W=null,Ht=null,e&&!Ko&&!preserve&&jR(),a(()=>e==null?void 0:e.destroy()),gi("picker")&&a(()=>rf()),ve("pause")}function _c(){var a;if(W){
+ if(W.outdoor){
+   document.getElementById("btn-quit").textContent=W.coop?.isHost?"全隊返回晨港城":"返回晨港城";
+   ve("btn-endrun");
+   const open=document.getElementById("pause").classList.contains("hidden");
+   if(!Ot&&["playing","paused"].includes(W.state))W.state=open?"paused":"playing";
+   W.releaseKeys();open?gt("pause"):ve("pause");return;
+ }
   if(W.guildWar){
     document.getElementById("btn-quit").textContent="離開公會戰";
     ve("btn-endrun");

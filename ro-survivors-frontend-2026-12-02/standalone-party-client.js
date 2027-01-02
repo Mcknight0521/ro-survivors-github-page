@@ -119,7 +119,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
       if(available.pvpRulesVersion!==PVP_RULES_VERSION||available.pvpStage!==PVP_TRIP.stage)throw Error("pvp_upgrade_required");
     }
     const response=await fetchImpl(new URL(normalized?`rooms/${normalized}/join`:quick?"pvp/quick":"rooms",base),{
-      method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,capabilities:[DUEL_CAPABILITY,PVP_CAPABILITY,"pvp","pvp-build-v1","pvp-preparation-v1","pvp-1v1-v1","pvp-character-v1","pvp-quick-v1"],profile:own,...normalized?{}:{trip,mode,...mode==="pvp"?{teamSize,pvpRules,...quick?{requestId}:{}}:{}}}),signal:requestSignal??AbortSignal.timeout(15000),
+      method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,capabilities:["noah-outdoor-v1",DUEL_CAPABILITY,PVP_CAPABILITY,"pvp","pvp-build-v1","pvp-preparation-v1","pvp-1v1-v1","pvp-character-v1","pvp-quick-v1"],profile:own,...normalized?{}:{trip,mode,...mode==="pvp"?{teamSize,pvpRules,...quick?{requestId}:{}}:{}}}),signal:requestSignal??AbortSignal.timeout(15000),
     });
     credentials=await response.json();
     if(!response.ok)throw Error(credentials.error ?? "bad_request");
@@ -133,6 +133,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
   const pvpQueue=[],preparations=new Map();let preparationId=0,desiredPreparation=null;
   // again: the room service can return a finished match to the lobby; afterRun: we asked it to.
   let again=false,afterRun=false,quickSupport=false,migrating=false,connection="connecting",warKey;
+  let fieldListener=null;
   let room=credentials.room, reconnectDeadline=0,lastPacketAt=Date.now(),pingSentAt=0,reportsAway=false;
   // How long the service holds this slot in a running battle (older services: their one window).
   let hold=30000;
@@ -181,9 +182,12 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
         hold=[message.runReconnectMs,message.reconnectMs].find(value=>Number.isInteger(value)&&value>0)??hold;
         // Before the room update: a member at the gate reports being back from any older hunt.
         if(message.hunt){room=message.room;hunted(message.hunt);}
+        if(fieldListener&&room?.outdoor&&room.run!==message.room.run){
+          runJoined=false;update(message.room);lastRun=room.run;status("online");fieldListener(room,false);break;
+        }
         update(message.room);status("online");
         reportsAway=message.away===true;if(documentImpl?.visibilityState==="hidden")reportAway();
-        if(callbacks&&room.phase!=="lobby")raw({t:"runReady"});
+        if(callbacks&&room.phase!=="lobby")raw({t:"runReady",...(room.outdoor?{run:room.run}:{})});
         else if(!callbacks&&afterRun&&room.phase==="finished")raw({t:"lobby"});
         // A reloaded page comes back to a battle that is still going: rejoin it
         // instead of waiting in the south gate for a start that already happened.
@@ -200,7 +204,10 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
         if(next?.v!==PARTY_VERSION||!validRoomCode(next.code)||!Number.isInteger(next.mid)||next.mid<1||typeof next.token!=="string"||!/^[A-Za-z0-9_-]{32}$/.test(next.token)||next.room?.code!==next.code)return fatal("bad_request");
         migrating=true;credentials=next;retry=0;update(next.room);remember();break;
       }
+      case "outdoorHome":case "outdoorMove":
+        runJoined=false;update(message.room);lastRun=room.run;fieldListener?.(room,message.gate);break;
       case "room": update(message.room);break;
+      case "outdoorStart":
       case "start":
         update(message.room);started();
         break;
@@ -229,7 +236,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     clearTimeout(timer);welcomed=false;runJoined=false;pingSentAt=0;status("connecting");
     const ws=new WebSocketImpl(socketURL.href);socket=ws;
     timeout=setTimeout(()=>{if(!welcomed&&socket===ws)ws.close();},10000);
-    ws.addEventListener("open",()=>{if(socket===ws)raw({t:"hello",v:PARTY_VERSION,code:credentials.code,mid:credentials.mid,token:credentials.token,capabilities:[DUEL_CAPABILITY,PVP_CAPABILITY,"pvp-character-v1","pvp-quick-v1"]});});
+    ws.addEventListener("open",()=>{if(socket===ws)raw({t:"hello",v:PARTY_VERSION,code:credentials.code,mid:credentials.mid,token:credentials.token,capabilities:["noah-outdoor-v1",DUEL_CAPABILITY,PVP_CAPABILITY,"pvp-character-v1","pvp-quick-v1"]});});
     ws.addEventListener("message",event=>{if(socket!==ws)return;let value;try{value=JSON.parse(event.data);}catch{return;}receive(value);});
     ws.addEventListener("error",()=>{});
     ws.addEventListener("close",event=>{
@@ -311,18 +318,21 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     rejoinHunt:()=>online()&&raw({t:"rejoin"}),
     removeOffline:mid=>online()&&raw({t:"kick",mid}),
     onPvp(handler){pvpHandler=handler;if(pvpState)handler({t:"pvp",d:pvpState});for(const message of pvpQueue.splice(0))handler(message);return ()=>{pvpHandler=null;};},
+    watchOutdoor:fn=>{fieldListener=fn},
+    startOutdoor:()=>raw({t:"outdoor"}),
+    moveOutdoor:(zone,gate)=>online()&&runJoined&&raw({t:"outdoorMove",zone,gate,run:room.run}),
     start:()=>raw({t:"start"}),
     say:text=>raw({t:"chat",text:partyText(text,160)}),
     createRunLink(handlers){
       callbacks=handlers;
       if(fatalReason)queueMicrotask(()=>handlers.fatal?.(partyErrorText(fatalReason)));
-      else if(online())raw({t:"runReady"});
+      else if(online())raw({t:"runReady",...(room.outdoor?{run:room.run}:{})});
       // After backToLobby() this link is stale: it no longer speaks for the
       // party, and closing it (battle teardown) keeps the party together.
       const current=()=>callbacks===handlers;
       return Object.freeze({get online(){return current()&&online()&&runJoined;},
-        send:data=>current()&&online()&&runJoined&&room.phase==="running"&&raw({t:"run",d:data}),
-        shareLoot:data=>current()&&online()&&runJoined&&room.phase==="running"&&raw({t:"loot",d:data}),
+        send:data=>current()&&online()&&runJoined&&room.phase==="running"&&raw({t:"run",...(room.outdoor?{run:room.run}:{}),d:data}),
+        shareLoot:data=>current()&&online()&&runJoined&&room.phase==="running"&&raw({t:"loot",...(room.outdoor?{run:room.run}:{}),d:data}),
         say:text=>current()&&online()&&runJoined&&raw({t:"chat",text:partyText(text,160)}),
         close:()=>{if(current())close();},
       });

@@ -1,3 +1,4 @@
+import {outdoorCommand} from "./noah-outdoor.mjs";
 import {serveGuildWarRecords} from "./guild-war-records.mjs";
 import {guildWarFromEnv,mountGuildWar} from "./guild-war-socket.mjs";
 import {createDuelMatch} from "./duel-match.mjs";
@@ -85,7 +86,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
     return true;
   }
   const view = room => ({id:room.monitorId,v:room.version,code:room.code,phase:room.phase,leader:room.leader,host:room.host,
-    trip:room.trip,run:room.run,...room.warWaiting?{warWaiting:true}:{},...room.quickQueue?{quickQueue:room.quickQueue}:{},...room.quick?{quick:true}:{},...room.mode==="pvp"?{mode:"pvp",pvpRulesVersion:PVP_RULES_VERSION,pvpRules:pvpRules(room),teamSize:pvpTeamSize(room),hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready,...member.hunting?{hunting:true}:{}}))});
+    trip:room.trip,run:room.run,...room.outdoor?{outdoor:room.outdoor}:{},...room.warWaiting?{warWaiting:true}:{},...room.quickQueue?{quickQueue:room.quickQueue}:{},...room.quick?{quick:true}:{},...room.mode==="pvp"?{mode:"pvp",pvpRulesVersion:PVP_RULES_VERSION,pvpRules:pvpRules(room),teamSize:pvpTeamSize(room),hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready,...member.hunting?{hunting:true}:{}}))});
   const broadcast = (room,message,except=0) => {for(const member of room.members.values())if(member.mid!==except)send(member,message);};
   const announce = room => broadcast(room,{t:"room",room:view(room)});
   const active = room => [...room.members.values()].filter(member => member.running && live(member));
@@ -511,6 +512,9 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
         if((room.quick||room.quickQueue)&&(!Array.isArray(packet.capabilities)||!packet.capabilities.includes("pvp-quick-v1"))){
           ws.send(JSON.stringify({t:"error",error:"upgrade_required"}));ws.close(1008,"upgrade required");return;
         }
+        if(room.outdoor&&(!Array.isArray(packet.capabilities)||!packet.capabilities.includes("noah-outdoor-v1"))){
+          ws.send(JSON.stringify({t:"error",error:"upgrade_required"}));ws.close(1008,"upgrade required");return;
+        }
         // A valid reconnect fences a half-open transport without allocating a new slot.
         const previous=candidate.ws;
         member=candidate;member.everConnected=true;member.capabilities=Array.isArray(packet.capabilities)?packet.capabilities.filter(c=>typeof c==="string").slice(0,16):[];member.ws=ws;member.disconnectedAt=0;member.lastSeenAt=now();member.away=false;
@@ -554,13 +558,15 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
         if(typeof packet.away!=="boolean")return reject("bad_request");
         member.away=packet.away;rebalance(room);return;
       }
+      if(packet.t==="outdoor"||packet.t==="outdoorMove")return outdoorCommand(room,member,packet,{live,opaque,broadcast,view,announce,reject});
+      if(room.outdoor&&["runReady","loot","run"].includes(packet.t)&&(packet.run!==room.run||packet.t==="run"&&packet.d?.k==="over"))return reject("not_running");
       if(packet.t==="runReady"){
         if(room.phase!=="running" && room.phase!=="finished")return reject("not_running");
         const others=active(room).filter(other=>other!==member&&(room.mode!=="pvp"||other.team===member.team));
         const joinedBefore=member.running;
         member.running=true;
         if(room.mode==="pvp"&&!live(room.members.get(hostFor(room,member)))){room.hosts[member.team]=member.mid;teamBroadcast(room,member,{t:"runHost",mid:member.mid},member.mid);}
-        if(room.mode!=="pvp"&&room.phase==="running"&&!active(room).some(other=>other.mid===room.host)){room.host=member.mid;broadcast(room,{t:"runHost",mid:room.host},member.mid);}
+        if((!room.outdoor||!live(room.members.get(room.host)))&&room.mode!=="pvp"&&room.phase==="running"&&!active(room).some(other=>other.mid===room.host)){room.host=member.mid;broadcast(room,{t:"runHost",mid:room.host},member.mid);}
         rebalance(room,member.mid);
         send(member,{t:"runWelcome",me:member.mid,host:room.final?.from ?? hostFor(room,member),mates:others.map(memberView)});
         for(const loot of room.loot.values())if(room.mode!=="pvp"||loot.team===member.team)send(member,{t:"loot",d:loot.d??loot});

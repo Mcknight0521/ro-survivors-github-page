@@ -20,7 +20,7 @@ export async function waitingStandalonePartyBattle(name,{configLoader=null}={}) 
 }
 
 // Extends the native NPC dialog and town action row; no second window system.
-export async function mountStandaloneParty({actions,profile,showDialog,hideDialog,dialogRoot,optionsRoot,canStart,onStart,onHunt=null,onError=()=>{},interactionBlocked=()=>false,configLoader,describeTrip=null,stageName=null,chooseTrip=null,pendingRun=()=>null,abandonRun=null,pvpBuild=null,onChange=()=>{},onChat,onBattleCount,onWarNotice,resume=null,beforeQuickPvp=()=>{}}) {
+export async function mountStandaloneParty({outdoorGate=false,actions,profile,showDialog,hideDialog,dialogRoot,optionsRoot,canStart,onStart,onHunt=null,onError=()=>{},interactionBlocked=()=>false,configLoader,describeTrip=null,stageName=null,chooseTrip=null,pendingRun=()=>null,abandonRun=null,pvpBuild=null,onChange=()=>{},onChat,onBattleCount,onWarNotice,resume=null,beforeQuickPvp=()=>{}}) {
   let config;
   try {config=await loadPartyConfig(configLoader);}
   catch{resume?.close();return null;}
@@ -170,7 +170,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     onStatus:value=>{connection=value;if(value!=="online"){quickAck=null;clearProposal("連線中斷，請在重連後核對隊伍設定。");}changed();render();autoReadyQuick();},onError:showFailure,
     onStart:value=>{
       if(destroyed||starting)return;
-      const blocked=canStart(value.trip,value.mode,pvpRules(value));
+      const blocked=canStart(value.trip,value.outdoor?"outdoor":value.mode,pvpRules(value));
       if(blocked){error=blocked;client?.close();client=null;room=null;updateButton();render();return;}
       pvpEditor?.close();starting=true;opened=false;hideDialog();changed();onStart(client,value);
     },
@@ -383,7 +383,8 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
         ...!pvp&&leader&&chooseTrip?[{label:"選擇地圖",key:"trip",row:"sub",disabled:!!proposal||connection!=="online",run:pickTrip}]:[],
         ...PVP_FAIR_UI_ENABLED&&pvp&&!character&&pvpBuild?[{label:"PVP 屬性／技能配點",key:"build",row:"build",disabled:connection!=="online",run:editPvpBuild}]:[],
         ...pvp?[{label:`換到 ${me?.team===0?"B":"A"} 隊`,key:"team",row:"sub",disabled:connection!=="online",run:()=>client.setTeam(me?.team===0?1:0)}]:[],
-        ...leader?[{label:pvp?"開始 PVP":"出發",primary:true,key:"start",row:"main",disabled:!ready||connection!=="online",run:()=>client.start()}]:[],
+        ...leader&&outdoorGate&&!pvp?[{label:"全隊前往翠野",key:"outdoor",row:"main",disabled:!ready||connection!=="online"||!!room.quickQueue||!!room.warWaiting,run:()=>client.startOutdoor()}]:[],
+        ...leader?[{label:pvp?"開始 PVP":outdoorGate?"遠征出發":"出發",primary:true,key:"start",row:"main",disabled:!ready||connection!=="online",run:()=>client.start()}]:[],
         {label:"離開隊伍",key:"leave",row:"quiet",run:leaveParty},{label:"返回南門",key:"close",row:"quiet",run:closeDialog}];
     }
     if(!quickPending&&!room?.quickQueue)buttons.push({label:"快速對戰",key:"quick-pvp",row:"quick",disabled:!!room&&(room.phase!=="lobby"||room.leader!==client?.me||room.members.length>2),run:chooseQuickPvp});
@@ -467,6 +468,10 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       const me=room.members.find(member=>member.mid===client.me);
       if(!!me?.ready===!!value)return true;
       client.setProfile(profile(queueMode(),queueRules()));return client.ready(!!value)!==false;
+    },
+    startOutdoor(){
+      if(challengeLocked||proposal||!client||!room||room.quickQueue||room.phase!=="lobby"||room.leader!==client.me||connection!=="online"||busy||starting||destroyed)return false;
+      return client.startOutdoor()!==false;
     },
     start(){
       if(challengeLocked||proposal||!client||!room||room.quickQueue||room.phase!=="lobby"||room.leader!==client.me||connection!=="online"||busy||starting||destroyed)return false;

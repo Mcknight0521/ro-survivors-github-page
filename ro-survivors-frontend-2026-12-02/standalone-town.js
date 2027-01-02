@@ -248,7 +248,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   const quickEnded = !!party?.resume && isQuickPartyClient(party.resume);
   if (quickEnded) party.resume.close();
   const warNotices = party ? mountWarNotices(ui.root, chatUI.system) : null;
-  const partyReady = party ? mountStandaloneParty({...party,onChat:chatUI.partyMessage,onBattleCount:ui.battleCount,onWarNotice:warNotices.show,resume:quickEnded?null:party.resume,beforeQuickPvp:()=>quickParty?.cancel(false),interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>{if(state.challenging||state.room?.quickQueue||state.room?.mode==="pvp")quickParty?.cancel(false);partyWindow?.update(state);chatUI.syncParty(state);syncQuickEntry();refreshPartyPresence();},
+  const partyReady = party ? mountStandaloneParty({...party,outdoorGate:!!noahRoute,onChat:chatUI.partyMessage,onBattleCount:ui.battleCount,onWarNotice:warNotices.show,resume:quickEnded?null:party.resume,beforeQuickPvp:()=>quickParty?.cancel(false),interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>{if(state.challenging||state.room?.quickQueue||state.room?.mode==="pvp")quickParty?.cancel(false);partyWindow?.update(state);chatUI.syncParty(state);syncQuickEntry();refreshPartyPresence();},
     onStart:(client,room)=>{if(quickParty?.owns(room))markQuickPartyClient(client);party.onStart(client,room);},
     onHunt:party.onHunt&&((client,hunt)=>{if(quickParty?.owns(client.room))markQuickPartyClient(client);party.onHunt(client,hunt);})}).then(controller => {
     if (disposed) controller?.destroy(); else partyUI = controller;
@@ -386,12 +386,12 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     if(!routeLatch||!routeReady||!routeLatch.poll(lobby.player,()=>!interactionBlocked()&&!document.querySelector("dialog[open], #loading:not(.hidden)")))return;
     const room=partyUI?.room;
     if(!room){queueMicrotask(()=>{if(!disposed){void Promise.resolve(noahRoute.onSolo()).finally(()=>routeLatch.release());}});return;}
-    if(room.mode!=="coop"||room.trip.stage!==noah.STAGE||room.phase!=="lobby"||room.leader!==partyUI.me||room.members.length<2||
+    if(room.mode==="pvp"||room.phase!=="lobby"||room.leader!==partyUI.me||room.members.length<2||
       !room.members.every(member=>member.online&&member.ready)){
-      showPartyHint("組隊出城：使用普通首張野外、全員準備，由隊長走入門區。");
+      showPartyHint("組隊出城：全員準備，由隊長走入門區。");
       routeLatch.release();return;
     }
-    if(!partyUI.start())showPartyHint("隊伍尚未能出發，離開門區後再試。");
+    if(!partyUI.startOutdoor())showPartyHint("隊伍尚未能出發，離開門區後再試。");
     // A rejected start must permit a fresh entry, never retry every frame.
     routeLatch.release();
   };

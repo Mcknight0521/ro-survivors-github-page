@@ -55,6 +55,10 @@ export function objectiveMet(g,step){
 }
 export function retreat(hero,g,win,quit){
  if(win||!quit||!g.noahRoute||!g.noahGateReturn||g.noahTraining||g.player.dead)return false;
+ return arriveHome(hero,g);
+}
+export function arriveHome(hero,g){
+ if(!g.noahGateReturn||g.noahTraining||g.player.dead)return false;
  const j=journal(hero);
  if(!j?.inField)return false;
  if(!objectiveMet(g,j.step))return false;
