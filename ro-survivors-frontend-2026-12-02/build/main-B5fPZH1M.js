@@ -1,6 +1,6 @@
-import * as prologue from "../noah-prologue.js";
-import * as noah from "../noah-route.js";
-import * as meadow from "../noah-meadow-combat.js";
+import * as prologue from "../noah-prologue.js?v=2.7.46";
+import * as noah from "../noah-route.js?v=2.7.46";
+import * as meadow from "../noah-meadow-combat.js?v=2.7.46";
 import { MAYA_WORLD_LOOT } from "../standalone-world-boss-protocol.js";
 import { SKILL_TEST, practiceStage, practiceBattle, openPractice, mountPractice } from "../standalone-skill-test.js";
 import { extendStealth, buffKey, effectiveBuff, visibleBuffs } from "../standalone-stealth.js";
@@ -9590,7 +9590,8 @@ async function startNoahSolo(characterId,onBack){
 function installNoahReturn(game){
   const latch=noah.gateLatch("field",ta);
   const hint=noah.showRouteHint(document.body,"field");
-  if(game.noahJournal?.inField)hint.track();
+  game.cleanup.push(()=>hint.destroy());
+  if(game.noahJournal?.inField)hint.track?.();
   const tick=game.tick.bind(game);
   game.tick=(...args)=>{
     const result=tick(...args);
@@ -9616,7 +9617,6 @@ function installNoahReturn(game){
     }
     return result;
   };
-  game.cleanup.push(()=>hint.destroy());
 }
 let southGateOpening = false;
 let standalonePartyLaunch = null;

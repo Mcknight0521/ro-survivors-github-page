@@ -1,4 +1,4 @@
-import {quests} from "./noah-atlas.js";
+import {quests} from "./noah-atlas.js?v=2.7.46";
 // State is per character. The completed prefix is the entitlement ledger;
 // no currency, items or XP are credited by these transitions.
 const states=[
