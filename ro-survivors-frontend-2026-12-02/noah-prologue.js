@@ -1,4 +1,4 @@
-import {quests} from "./noah-atlas.js?v=2.7.46";
+import {quests} from "./noah-atlas.js?v=2.7.47";
 // State is per character. The completed prefix is the entitlement ledger;
 // no currency, items or XP are credited by these transitions.
 const states=[
@@ -76,9 +76,9 @@ export function fieldPrompt(g,size){
  if(g.noahQuest===14||g.noahQuest===17){
    const wolf=g.noahQuest===14;
    if(wolf?g.killsBy.get("baby_desert_wolf")>0:g.noahCrystal)return (wolf?"已取得碎片":"已調查結晶")+" · "+back;
-   if(x<158)return "沿 (80,80) 東行至 (160,80) 前往翠野深處";
+   if(x<158)return "沿 (80,80) 東行至 (156,80) 前往翠野深處";
    if(wolf)return x>=236?back:"擊退沙漠幼狼 · (175,78) 或 (202,69)";
-   if(x<236)return y>64?"前往 (202,80) 再向北至 (202,60)":"沿道路向東穿過 (238,60) 進入蟻穴";
+   if(x<236)return y>64?"前往 (202,80) 再向北至 (202,60)":"沿道路向東穿過 (234,60) 進入蟻穴";
    return "靠近 (278,60) 調查結晶";
  }
  if(x>=158)return back;
@@ -99,6 +99,7 @@ export function mountStory(lobby,size,read,write,dialog,valid){
  function refresh(){
    const j=journal(read()??{});
    for(const [name,npc] of npcs)lobby.setNpcAlert(npc.id,name===j?.npc&&!j.inField&&j.done<7);
+   lobby.refreshJourney?.();
    if(lobby.storyButton)lobby.storyButton.textContent=j?"主線 "+(j.inField?"南門":j.npc):"主線";
  }
  function speak(name){

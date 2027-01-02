@@ -1,6 +1,6 @@
-import {objectiveMet} from "./noah-prologue.js?v=2.7.46";
-import {atlas} from "./noah-atlas.js?v=2.7.46";
-export {atlas,regionAt,regionName} from "./noah-atlas.js?v=2.7.46";
+import {objectiveMet} from "./noah-prologue.js?v=2.7.47";
+import {atlas} from "./noah-atlas.js?v=2.7.47";
+export {atlas,regionAt,regionName} from "./noah-atlas.js?v=2.7.47";
 import {qualities,qualityNames,wants,stalled,escapeCorner,seekBlessing,safeRoute} from "./noah-field-assist.js";
 import {Shrines} from "./noah-shrines.js";
 import {paintSkillEffect,paintSkillStatus,paintSkillChannel,paintSkillCast} from "./noah-skill-vfx.js";
@@ -137,7 +137,7 @@ export class Meadow {
   constructor(game,size,snapshot){
     this.game=game;this.shrines=game.noahTraining&&game.script?.noahMode!=="boss"&&!game.noahManual&&!game.noahRoute?new Shrines(this,snapshot?.shrines):null;this.failedWalks=0;this.warnings=new Set();this.materials=quantities(snapshot?.meadowMaterials);this.resuming=!!snapshot;this.size=size;this.auto=false;this.target=null;this.queue=new Set();this.repeatBasic=false;
     const homes=game.script?.noahFrontier?[...HOMES,...frontier]:HOMES;
-    this.slots=homes.map(([x,y,id],i)=>({i,species:id??meadowSpecies[i],home:{x:(x+.5)*size,y:(y+.5)*size},enemy:null,done:false,engaged:false}));
+    this.slots=homes.map(([x,y,id],i)=>({i,species:id??meadowSpecies[i],home:{x:(x+.5)*size,y:(y+.5)*size},enemy:null,done:false,engaged:false})).filter(s=>!game.script?.zone||game.script.zone===(s.i<16?1:s.i<22?2:3));
     this.saved=Array.isArray(snapshot?.meadowSlots)?snapshot.meadowSlots:null;this.controlled=new Set(game.loadout.noahMeadowStarts.map(x=>x.skill));this.config=game.loadout.noahMeadowConfig;this.wrapped=new WeakSet();this.lastCheckpoint="";
   }
   populate(){
@@ -2369,7 +2369,7 @@ export function replenishTown(hero,kit){
 export function progressLine(label,level,value,need,cap){
   const lv=Number.isSafeInteger(level)&&level>=0?level:1;
   const full=lv>=cap,goal=Math.max(1,Math.round(need)||1);
-  const xp=Math.max(0,Math.min(goal,Math.floor(value||0)));
+  const xp=Math.max(0,Math.min(goal,+(value||0).toPrecision(6)));
   const pct=full?100:100*xp/goal;
   const name=label==="Base"?"Base":"Job";
   return '<div class="nx-line nx-'+name+'" role="progressbar" aria-label="'+name+' Lv '+lv+'" aria-valuenow="'+(full?goal:xp)+'" aria-valuemax="'+goal+'" style="--nx:'+pct.toFixed(3)+'%"><b>'+name+' '+lv+'</b><span>'+(full?'MAX':xp+' / '+goal)+'</span></div>';

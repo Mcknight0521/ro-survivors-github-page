@@ -1,4 +1,4 @@
-import * as noah from "./noah-route.js";
+import * as noah from "./noah-route.js?v=2.7.47";
 import {DUEL_UI_ENABLED} from "./standalone-duel-protocol.js";
 import {createTownPvpChallenges} from "./standalone-town-pvp.js";
 import {mountTownPvpChallengeView} from "./standalone-town-pvp-ui.js";
@@ -190,7 +190,11 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   lobby.chat = chatUI.chat;
   const ui = createUI(lobby, area, onExit, () => { partyUI?.editingCharacter(); onCharacter(); }, () => void boot(), chatUI);
   const routeLatch=noahRoute?noah.gateLatch("town",area.cellSize):null;
-  const routeHint=noahRoute?noah.showRouteHint(document.body,"town"):null;
+  let routeHint;
+  function showPartyHint(text){
+    routeHint ??= noah.showRouteHint(document.body,"town");
+    routeHint.message(text);
+  }
   let routeReady=false;
   if(noahRoute){
     ui.root.querySelector(".town-heading .ro-title").textContent="晨港城｜諾亞開發版";
@@ -251,7 +255,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     if (!disposed && quickEnded) chatUI.system("快速組隊的戰鬥結束，隊伍已解散。想再出發可以再次快速組隊。");
     else if (!disposed && controller?.room && party.resume) chatUI.system("戰鬥結束，隊伍仍保留。全員準備後，隊長可以再次出發；不想繼續可在組隊視窗離開隊伍。");
   }).catch(error => { party.resume?.close(); console.warn("[party] Could not mount", error.name); }) : Promise.resolve();
-  chatUI.system(noahRoute?"歡迎來到晨港城。沿中央大道向南走，穿過金色城門就能抵達翠野。":"歡迎來到南門入口廣場。請在小地圖標示的範圍內活動。");
+  chatUI.system(noahRoute?"歡迎來到晨港城。":"歡迎來到南門入口廣場。請在小地圖標示的範圍內活動。");
   const makeMotion = () => {
     const p = lobby.player;
     const base = { x: p.x, y: p.y, at: Date.now(), seq, f: encodeFacing(p) };
@@ -384,10 +388,10 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     if(!room){queueMicrotask(()=>{if(!disposed){void Promise.resolve(noahRoute.onSolo()).finally(()=>routeLatch.release());}});return;}
     if(room.mode!=="coop"||room.trip.stage!==noah.STAGE||room.phase!=="lobby"||room.leader!==partyUI.me||room.members.length<2||
       !room.members.every(member=>member.online&&member.ready)){
-      routeHint.message("組隊出城：使用普通首張野外、全員準備，由隊長走入門區。");
+      showPartyHint("組隊出城：使用普通首張野外、全員準備，由隊長走入門區。");
       routeLatch.release();return;
     }
-    if(!partyUI.start())routeHint.message("隊伍尚未能出發，離開門區後再試。");
+    if(!partyUI.start())showPartyHint("隊伍尚未能出發，離開門區後再試。");
     // A rejected start must permit a fresh entry, never retry every frame.
     routeLatch.release();
   };

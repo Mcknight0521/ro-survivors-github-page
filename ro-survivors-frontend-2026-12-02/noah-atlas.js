@@ -1,4 +1,4 @@
-import {geometry} from "./noah-route.js?v=2.7.46";
+import {geometry} from "./noah-route.js?v=2.7.47";
 // V0.4 itinerary. Preview state is intentionally detached from character saves.
 export const regions=[["晨港城",93,62],["翠野",93,155],["翠野深處",232,186],["蟻穴",334,112]];
 export const quests=[

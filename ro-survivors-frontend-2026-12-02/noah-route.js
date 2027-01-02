@@ -104,8 +104,18 @@ function canvas(width,height) {
   const c=document.createElement("canvas");c.width=width;c.height=height;return c;
 }
 function texture(c){return {source:{resource:c}};}
-export function makeMap(scene,extended=false) {
+export const wildNames=[null,FIELD_MAP,"noah_deep_v1","noah_cave_v1"];
+export function makeMap(scene,extended=false,zone=0) {
   const spec=exits[scene],{width,height,walk,tiles}=geometry(scene,extended);
+  if(zone){
+    const min=[0,0,158,236][zone],max=[0,158,236,308][zone];
+    for(let i=0;i<walk.mask.length;i++)if(i%walk.w<min||i%walk.w>=max)walk.mask[i]=0;
+    for(let i=0;i<tiles.length;i++){
+      const x=i%width*2,y=Math.floor(i/width)*2;
+      if(x<min||x>=max){tiles[i]=2;continue}
+      if((zone===1&&x===156&&y===80)||(zone===2&&(x===160&&y===80||x===234&&y===60))||(zone===3&&x===238&&y===60))tiles[i]=3;
+    }
+  }
   const atlas=canvas(extended?256:128,32),ctx=atlas.getContext("2d");
   const colors=scene==="town"?["#729076","#c5ac85","#52605d","#ecbd53"]:["#739655","#bb9e6b","#557541","#ecbd53"];
   if(extended)colors.push("#426c54","#5a6147","#685344","#b18254");
@@ -133,7 +143,7 @@ export function makeMap(scene,extended=false) {
     const wall=(ax,ay,bx,by)=>walls.push(ax,ay,0,bx,by,0,ax,ay,-14,bx,by,-14,u,1/32,v,1/32,u,31/32,v,31/32);
     wall(x,y,x+1,y);wall(x+1,y,x+1,y+1);wall(x+1,y+1,x,y+1);wall(x,y+1,x,y);
   }
-  return {name:spec.name,width,height,zoom:10,cells,heights,walls:new Float32Array(walls),walk,
+  return {name:zone?wildNames[zone]:spec.name,width,height,zoom:10,cells,heights,walls:new Float32Array(walls),walk,
     atlas:texture(atlas),shadow:texture(shade),light:texture(light),warps:[],fires:[],effects:[],lights:[],
     minimap:mini.toDataURL(),start:spec.arrival,center:[0,0]};
 }

@@ -3,12 +3,12 @@ import {createTownChatFeed,rememberTownChat,recentTownChat,nativeTownMessage} fr
 import {keepChatAboveKeyboard} from './standalone-chat-keyboard.js';
 
 // Native chrome, separate drafts and transports for public and private chat.
-export function createNativePartyChat({createChat,send,name,releaseKeys,formatEmote,configLoader,privateOnly=false,
+export function createNativePartyChat({createChat,send,name,releaseKeys,formatEmote,configLoader,publicOnly=false,privateOnly=false,
   root=document.getElementById('lobby-chat'),toggle=document.getElementById('chat-toggle'),hud=document.getElementById('hud')}){
   const placements=[root,toggle].map(node=>({node,parent:node.parentNode,next:node.nextSibling})),originalTop=root.style.top,originalHeight=toggle.style.getPropertyValue('--party-chat-height');
   const bars=['skillbar','runitems'].map(id=>document.getElementById(id)).filter(Boolean);
   for(const {node}of placements)hud.append(node);
-  let composing=false,disposed=false,partyOnline=false,publicState='connecting',channel='party',feed=null,chat,lastPartySent=-Infinity;
+  let composing=false,disposed=false,partyOnline=false,publicState='connecting',channel=publicOnly?"general":"party",feed=null,chat,lastPartySent=-Infinity;
   const drafts={party:'',general:''};
   const note=document.createElement('div');note.id='party-chat-status';note.setAttribute('role','status');
   function restoreDraft(target,text){
@@ -66,7 +66,7 @@ export function createNativePartyChat({createChat,send,name,releaseKeys,formatEm
   // On touch screens the native chat pins itself under the lobby sign whenever it
   // opens or the window resizes; in battle it belongs at the bottom.
   chat.placeBelowSign=()=>{};
-  chat.setParty(true);chat.selectChannel('party');
+  chat.setParty(!publicOnly);chat.selectChannel(publicOnly?"general":"party");
   root.insertBefore(note,chat.form);root.style.top='auto';root.lang='zh-Hant';root.setAttribute('aria-label',privateOnly?'私人隊伍聊天':'隊伍與南門組隊聊天');
   chat.log.setAttribute('role','log');chat.log.setAttribute('aria-live','polite');chat.log.setAttribute('aria-label','聊天紀錄');
   // Lift the chat and its toggle clear of the skill bar and run items only where
