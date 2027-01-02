@@ -1,3 +1,4 @@
+import {geometry} from "./noah-route.js";
 // V0.4 itinerary. Preview state is intentionally detached from character saves.
 export const regions=[["晨港城",93,62],["翠野",93,155],["翠野深處",232,186],["蟻穴",334,112]];
 export const quests=[
@@ -5,10 +6,12 @@ export const quests=[
  ["冒險的準備","艾琳","訓練場","找雷恩練習普攻與技能，再試用藥水","雷恩",0],
  ["翠野的委託","雷恩","翠野","穿過南門，擊退路邊的波利與瘋兔，沿原路回城","艾琳",1],
  ["藥師的請求","米菈","翠野","避開曼陀羅花的根鞭，採集受污染的藥草帶回工坊","米菈",1],
- ["異常的魔物","米菈","翠野深處","追查魔物足跡，擊退異常的狼，帶回黑色碎片","格蘭",2],
- ["地底的騷動","格蘭","蟻穴","沿碎片痕跡進入蟻穴，擊退兵蟻並調查結晶","格蘭",3],
+ ["異常的魔物","米菈","翠野深處","沿東路進入翠野深處，擊退沙漠幼狼，帶回黑色碎片","格蘭",2],
+ ["地底的騷動","格蘭","蟻穴","沿碎片痕跡進入蟻穴，在 (278,60) 調查結晶","格蘭",3],
  ["不祥的結晶","格蘭","圖書館","請奧文比對守護者的封印圖樣，找出河谷商道的線索","奧文",0]
 ];
+export function regionAt(p,size){return p.x>=236*size?3:p.x>=158*size?2:1}
+export function regionName(index){return regions[index][0]}
 export function route(a,b){
  const ids=[a];while(a!==b){a+=Math.sign(b-a);ids.push(a)}
  return ids.map(i=>regions[i][0]).join(" → ");
@@ -18,9 +21,26 @@ export function position(scene,player,size){
  const [gx,gy]=scene===0?[174,94]:[80,25];
  return [x,y,[y<gy?"南":y>gy?"北":"",x<gx?"東":x>gx?"西":""].join("")||"已抵達"];
 }
-export function atlas(scene=0,getPlayer=null,size=1,owner=null,story=null){
+export function localMap(scene,wide){
+ const {tiles,width,height}=geometry(scene?"field":"town",wide);
+ const palette=["#638967","#edd098","#203f42","#ffd352","#386443","#5a6147","#634534","#c49263"];
+ const paths=palette.map(()=>"");
+ for(let row=0;row<height;row++){
+   for(let x=0;x<width;){
+     const id=tiles[row*width+x];
+     let end=x+1;
+     while(end<width&&tiles[row*width+end]===id)end++;
+     if(id!==2)paths[id]+="M"+(x*2)+" "+(row*2)+"h"+((end-x)*2)+"v2H"+(x*2)+"Z";
+     x=end;
+   }
+ }
+ const bounds=scene?"0 0 "+width*2+" "+height*2:"126 14 112 104";
+ return '<svg style="max-height:22dvh;background:#203f42" viewBox="'+bounds+'" aria-label="目前地圖的角色位置">'+paths.map((path,i)=>path?'<path fill="'+palette[i]+'" d="'+path+'"/>':"").join("")+
+ '<g data-local><circle r="6" fill="#112835" stroke="#fff" stroke-width="1.5"/><circle r="3.8" fill="#ff564d"/></g></svg>';
+}
+export function atlas(scene=0,getPlayer=null,size=1,owner=null,story=null,wide=true){
  const demo=!getPlayer;
- let index=story?.done??0,phase=story?.inField?1:0;
+ let index=Math.min(6,story?.done??0),phase=story?.inField?1:0;
  const dialog=document.createElement("dialog");
  dialog.className="nw45";
  dialog.innerHTML=`<style>
@@ -39,12 +59,12 @@ export function atlas(scene=0,getPlayer=null,size=1,owner=null,story=null){
  <g fill="#455f54" stroke="#c1c4a0" stroke-width="2">${[215,249,303,343,377].map((x,i)=>`<path d="M${x-23} 60l23 -${32+13*(i%2)} 25 ${32+13*(i%2)}Z"/>`).join("")}</g>
  <g fill="#376954">${[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>`<path transform="translate(${202+i%4*19+(i>7?105:0)} ${96+Math.floor(i/4)*18+(i>7?55:0)})" d="M0 0l9 -20 9 20Z"/>`).join("")}</g>
  <path d="M93 62V155" stroke="#fff4c6" stroke-width="6"/>
- <path d="M93 155Q162 152 232 186L334 112" stroke="#fff4c6" fill="none" stroke-width="4" stroke-dasharray="7 6"/>
- <g text-anchor="middle" fill="#fff4cd" font-size="14" font-weight="bold">${regions.map(([name,x,y],i)=>`<circle cx="${x}" cy="${y}" r="8" stroke="#ffe2ac" stroke-width="3" fill="${i<2?'#284856':'#77766a'}"/><rect x="${x-43}" y="${y+12}" width="86" height="24" rx="7" fill="#1a3939"/><text x="${x}" y="${y+29}">${name}</text>`).join("")}</g>
+ <path d="M93 155Q162 152 232 186L334 112" stroke="#fff4c6" fill="none" stroke-width="4" />
+ <g text-anchor="middle" fill="#fff4cd" font-size="14" font-weight="bold">${regions.map(([name,x,y],i)=>`<circle cx="${x}" cy="${y}" r="8" stroke="#ffe2ac" stroke-width="3" fill="${i===3?'#68432c':'#284856'}"/><rect x="${x-43}" y="${y+12}" width="86" height="24" rx="7" fill="#1a3939"/><text x="${x}" y="${y+29}">${name}</text>`).join("")}</g>
  <g data-goal fill="none" stroke="#ffce55" stroke-width="4"><circle r="16"/></g>
  <path data-pin d="M0 0Q-21 -25 0 -28Q21 -25 0 0" fill="#ee5142" stroke="white" stroke-width="2"/>
- </svg><small>紅標　所在區域　 ·　金圈　目標　 ·　虛線　規劃中</small>
- <b data-pos></b><select aria-label="查看任務">${quests.map((q,i)=>`<option value="${i}">序章 00${i+1}　${q[0]}</option>`).join("")}</select><section></section>
+ </svg><small>紅標　所在區域　 ·　金圈　目標　 ·　單人野外可徒步往返</small>
+ <b data-pos></b>${demo?"":localMap(scene,wide)}<select aria-label="查看任務">${quests.map((q,i)=>`<option value="${i}">序章 00${i+1}　${q[0]}</option>`).join("")}</select><section></section>
  <footer><button>上一步</button><b></b><button>下一步</button></footer>
  <small>路線預覽 · 切換步驟不改變實際進度。${demo?'位置依預演步驟移動。':'開圖時戰鬥仍會繼續。'}</small>`;
  const el=q=>dialog.querySelector(q),[close,prev,next]=dialog.querySelectorAll("button");
@@ -56,7 +76,7 @@ export function atlas(scene=0,getPlayer=null,size=1,owner=null,story=null){
      const [,x,y]=regions[num];el("[data-"+key+"]").setAttribute("transform","translate("+x+" "+y+")");
    }
    el("select").value=index;
-   el("section").innerHTML=`<strong>${giver} → ${area} → ${receiver}</strong><br>${objective}<br><small>去程　${route(0,id)}${id>1?'（尚未開放）':''}<br>交付　${route(id,0)} · ${receiver}</small>`;
+   el("section").innerHTML=`<strong>${giver} → ${area} → ${receiver}</strong><br>${objective}<br><small>去程　${route(0,id)}<br>交付　${route(id,0)} · ${receiver}</small>`;
    el("footer b").textContent=["接取 · "+giver,"執行 · "+area,"交付 · "+receiver][phase];
    prev.disabled=!index&&!phase;next.disabled=index===6&&phase===2;
    if(demo)el("[data-pos]").textContent="模擬位置　"+regions[scene][0];
@@ -71,8 +91,14 @@ export function atlas(scene=0,getPlayer=null,size=1,owner=null,story=null){
  if(!demo){
    function refresh(){
      if(!owner.isConnected||!getPlayer()){dialog.close();return}
+     if(scene){
+       scene=regionAt(getPlayer(),size);
+       const [,px,py]=regions[scene];
+       el("[data-pin]").setAttribute("transform","translate("+px+" "+py+")");
+     }
      const [x,y,dir]=position(scene,getPlayer(),size);
-     el("[data-pos]").textContent=(story?"主線 · "+story.title+" ｜ ":"")+regions[scene][0]+"　("+x+", "+y+")　"+(scene?"回城門":"南門")+" · "+dir;
+     el("[data-local]").setAttribute("transform","translate("+(x+.5)+" "+(y+.5)+")");
+     el("[data-pos]").textContent=(story?"主線 · "+story.title+" ｜ ":"")+regions[scene][0]+"　("+x+", "+y+")　"+(scene===3?"西行 (238,60) 回深處":scene===2?"西行 (160,80) 回翠野":(scene?"回城門":"南門")+" · "+dir);
    }
    timer=setInterval(refresh,250);refresh();
  }

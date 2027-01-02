@@ -1,5 +1,5 @@
 import {atlas} from "./noah-atlas.js";
-export {atlas};
+export {atlas,regionAt,regionName} from "./noah-atlas.js";
 import {qualities,qualityNames,wants,stalled,escapeCorner,seekBlessing,safeRoute} from "./noah-field-assist.js";
 import {Shrines} from "./noah-shrines.js";
 import {paintSkillEffect,paintSkillStatus,paintSkillChannel,paintSkillCast} from "./noah-skill-vfx.js";
@@ -14,6 +14,10 @@ export const meadowSpecies=Object.freeze([
   "poring","lunatic","poring","lunatic","fabre","poring","lunatic","fabre",
   "roda_frog","poring","fabre","roda_frog","lunatic","mandragora","roda_frog","mandragora"
 ]);
+export const frontier=[
+ [175,78,"baby_desert_wolf"],[190,93,"rocker"],[202,69,"baby_desert_wolf"],
+ [220,59,"rocker"],[211,110,"baby_desert_wolf"],[197,48,"rocker"],[250,58,"familiar"],[274,47,"familiar"],[289,61,"familiar"]
+];
 export const HOMES = Object.freeze([[76,38],[84,38],[78,43],[88,44],[64,54],[68,58],[94,57],[97,62],[74,75],[86,81],[60,90],[101,87],[77,107],[87,115],[63,132],[94,132]].map(Object.freeze));
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const alive = e => e && !e.dead && !e.removed;
@@ -131,7 +135,8 @@ export class Meadow {
   }
   constructor(game,size,snapshot){
     this.game=game;this.shrines=game.noahTraining&&game.script?.noahMode!=="boss"&&!game.noahManual&&!game.noahRoute?new Shrines(this,snapshot?.shrines):null;this.failedWalks=0;this.warnings=new Set();this.materials=quantities(snapshot?.meadowMaterials);this.resuming=!!snapshot;this.size=size;this.auto=false;this.target=null;this.queue=new Set();this.repeatBasic=false;
-    this.slots=HOMES.map(([x,y],i)=>({i,home:{x:(x+.5)*size,y:(y+.5)*size},enemy:null,done:false,engaged:false}));
+    const homes=game.script?.noahFrontier?[...HOMES,...frontier]:HOMES;
+    this.slots=homes.map(([x,y,id],i)=>({i,species:id??meadowSpecies[i],home:{x:(x+.5)*size,y:(y+.5)*size},enemy:null,done:false,engaged:false}));
     this.saved=Array.isArray(snapshot?.meadowSlots)?snapshot.meadowSlots:null;this.controlled=new Set(game.loadout.noahMeadowStarts.map(x=>x.skill));this.config=game.loadout.noahMeadowConfig;this.wrapped=new WeakSet();this.lastCheckpoint="";
   }
   populate(){
@@ -139,7 +144,7 @@ export class Meadow {
       const old=this.saved?.find(x=>x.i===slot.i);
       if(old?.done){slot.done=true;slot.due=(this.game.time||0)+(Number.isFinite(old.remaining)?clamp(old.remaining,0,RESPAWN_SECONDS):RESPAWN_SECONDS);continue;}
       const {home}=slot;
-      const species=old&&(!old.species||old.species===MONSTER)?MONSTER:meadowSpecies[slot.i];
+      const species=old&&(!old.species||old.species===MONSTER)?MONSTER:slot.species;
       const e=this.game.spawnEnemy(species,this.game.mobHp,false,home);
       if(!e)throw Error("Meadow native spawn failed");
       slot.enemy=e;
@@ -162,7 +167,7 @@ export class Meadow {
     this.scheduleDeaths();
     for(const slot of this.slots){
       if(!slot.done||g.time<slot.due)continue;
-      const enemy=g.spawnEnemy(meadowSpecies[slot.i],g.mobHp,false,slot.home);
+      const enemy=g.spawnEnemy(slot.species,g.mobHp,false,slot.home);
       if(!enemy){slot.due=g.time+1;continue}
       Object.assign(slot,{enemy,done:false,due:0,engaged:false,returning:false});
       this.lastCheckpoint="";
@@ -963,7 +968,7 @@ export function mountCombat(game,controller,labels,saveConfig){
       finally{chooser.inert=false}
     }
   }
-  if(game.noahRoute)button(actions,"世界地圖",()=>atlas(1,()=>game.player,controller.size,root,game.noahJournal));
+  if(game.noahRoute)button(actions,"世界地圖",()=>atlas(1,()=>game.player,controller.size,root,game.noahJournal,!!game.script.noahFrontier));
   const loot=button(actions,"掉落",()=>{chooser.hidden=true;pending.hidden=!pending.hidden;refreshLoot()});
   const pending=line(root,"");pending.hidden=true;pending.className="ro-window noah-loot";
   const lootBody=line(pending,"");
@@ -1977,15 +1982,18 @@ function mountFieldSkills(root,controller,pageOf){
     const now=g.time;
     kit.effects=kit.effects.filter(e=>now-e.start<sprites.duration(e));
     if(g.state!=="playing"||root.querySelector(".noah-loot:not([hidden]),.noah-tools:not([hidden])"))return;
-    if(g.noahQuest===11&&!g.noahHerb){
-      const wx=87.5*controller.size,wy=112.5*controller.size;
+    if(g.noahQuest===11&&!g.noahHerb||g.noahQuest===17&&!g.noahCrystal){
+      const crystal=g.noahQuest===17;
+      const wx=(crystal?278.5:87.5)*controller.size,wy=(crystal?60.5:112.5)*controller.size;
       if(g.inView(wx,wy)){
         const pt=g.screenPos(wx,wy,12);
         ctx.save();ctx.translate(pt.x*cv.width/g.app.screen.width,pt.y*cv.height/g.app.screen.height);
         ctx.fillStyle="#11372e";ctx.fillRect(-39,-39,78,22);
-        ctx.font="bold 13px sans-serif";ctx.fillStyle="#ffe5a6";ctx.textAlign="center";ctx.fillText("任務藥草",0,-24);
+        ctx.font="bold 13px sans-serif";ctx.fillStyle="#ffe5a6";ctx.textAlign="center";ctx.fillText(crystal?"封印結晶":"任務藥草",0,-24);
         ctx.strokeStyle="#fff7ba";ctx.lineWidth=2;ctx.fillStyle="#8bed74";
-        for(const a of [-.9,0,.9]){
+        if(crystal){
+          ctx.fillStyle="#b395ff";ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(9,-9);ctx.lineTo(0,4);ctx.lineTo(-9,-9);ctx.closePath();ctx.fill();ctx.stroke();
+        }else for(const a of [-.9,0,.9]){
           ctx.save();ctx.rotate(a);ctx.beginPath();ctx.ellipse(0,-6,3,7,0,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.restore();
         }
         ctx.restore();

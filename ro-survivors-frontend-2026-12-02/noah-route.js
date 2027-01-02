@@ -33,26 +33,41 @@ export const exits = Object.freeze({
 const center = (a, size) => ({x:(a[0]+.5)*size,y:(a[1]+.5)*size});
 export const entry = (scene,size) => ({...center(exits[scene].arrival,size), facingX:exits[scene].facing[0],facingY:exits[scene].facing[1]});
 const within = (x,y,gate) => Math.abs(x-gate[0])<=1 && Math.abs(y-gate[1])<=1;
-const block = (scene,x,y) => {
+const block = (scene,x,y,extended) => {
   // Independent original rectilinear town plan. The south avenue and meadow
   // return corridor are protected. Dimensions are map geometry, not game stats.
   if(scene==="town") {
     if(x<132||x>232||y<20||y>112)return true;
     return ((x>=142&&x<=154)||(x>=196&&x<=210))&&((y>=31&&y<=40)||(y>=68&&y<=80));
   }
+  if(extended&&x>=158){
+    if(x<162)return y<76||y>84;
+    if(x<234)return y<36||y>=124||
+      (x>=180&&x<192&&y>=48&&y<72)||(x>=206&&x<220&&y>=86&&y<108);
+    if(x<242)return y<56||y>64;
+    return x>=306||y<22||y>=96||
+      ((x>=254&&x<264)||(x>=284&&x<294))&&((y>=32&&y<50)||(y>=68&&y<84));
+  }
   return x<2||y<2||x>=158||y>=158||
     ((x>=38&&x<=49)||(x>=105&&x<=118))&&((y>=48&&y<=59)||(y>=96&&y<=108));
 };
-export function geometry(scene) {
+export function geometry(scene,extended=false) {
   if(!Object.hasOwn(exits,scene))throw Error("Unknown Noah scene");
-  const {width,height,gate}=exits[scene], w=width*2,h=height*2;
+  extended=extended&&scene==="field";
+  const {height,gate}=exits[scene],width=extended?154:exits[scene].width, w=width*2,h=height*2;
   const mask=new Uint8Array(w*h);
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++)mask[y*w+x]=block(scene,x,y)?0:1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)mask[y*w+x]=block(scene,x,y,extended)?0:1;
   const type=(x,y)=>{
     const gx=x*2,gy=y*2;
     if(within(gx,gy,gate)||within(gx+1,gy+1,gate))return 3;
     if(scene==="town"&&Math.abs(gx-174)<=6)return 1;
     if(scene==="town"&&gy>=49&&gy<=61&&gx>=136&&gx<=226)return 1;
+    if(extended&&gx>=78){
+      if(!mask[gy*w+gx])return 2;
+      if(gx>=242)return Math.abs(gy-60)<=2&&gx<=278?7:6;
+      if((Math.abs(gy-80)<=2&&gx<=202)||(Math.abs(gx-202)<=2&&gy>=58&&gy<=82)||(Math.abs(gy-60)<=2&&gx>=202))return 1;
+      if(gx>=162)return 4;
+    }
     if(scene==="field"&&Math.abs(gx-80)<=3)return 1;
     if(!mask[gy*w+gx])return 2;
     return 0;
@@ -89,11 +104,12 @@ function canvas(width,height) {
   const c=document.createElement("canvas");c.width=width;c.height=height;return c;
 }
 function texture(c){return {source:{resource:c}};}
-export function makeMap(scene) {
-  const spec=exits[scene],{width,height,walk,tiles}=geometry(scene);
-  const atlas=canvas(128,32),ctx=atlas.getContext("2d");
+export function makeMap(scene,extended=false) {
+  const spec=exits[scene],{width,height,walk,tiles}=geometry(scene,extended);
+  const atlas=canvas(extended?256:128,32),ctx=atlas.getContext("2d");
   const colors=scene==="town"?["#729076","#c5ac85","#52605d","#ecbd53"]:["#739655","#bb9e6b","#557541","#ecbd53"];
-  for(let i=0;i<4;i++){
+  if(extended)colors.push("#426c54","#5a6147","#685344","#b18254");
+  for(let i=0;i<colors.length;i++){
     ctx.fillStyle=colors[i];ctx.fillRect(i*32,0,32,32);
     for(let j=0;j<25;j++){ctx.fillStyle=j%2?"#ffffff13":"#182b251b";ctx.fillRect(i*32+(j*13)%28,(j*7)%28,4,3);}
     if(i===1){ctx.strokeStyle="#715c4350";ctx.strokeRect(i*32+1,1,30,30);}
@@ -104,13 +120,13 @@ export function makeMap(scene) {
   const walls=[];
   const mini=canvas(width*2,height*2),mc=mini.getContext("2d");
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    const i=y*width+x,k=tiles[i], u=(k*32+1)/128,v=(k*32+31)/128;
+    const i=y*width+x,k=tiles[i], u=(k*32+1)/atlas.width,v=(k*32+31)/atlas.width;
     cells.set([u,1/32,v,1/32,u,31/32,v,31/32],i*8);
     mc.fillStyle=colors[k];mc.fillRect(x*2,y*2,2,2);
     // Raise only fully collision-blocked structures, with walls and roof.
     const a=y*2*walk.w+x*2;
     if(k!==2||x<2||y<2||x>=width-2||y>=height-2||walk.mask[a]||walk.mask[a+1]||walk.mask[a+walk.w]||walk.mask[a+walk.w+1])continue;
-    const raised=(scene==="town"&&x>=71&&x<=105&&y>=15&&y<=41)||(scene==="field"&&x>=19&&x<=59&&y>=24&&y<=54);
+    const raised=(extended&&x>=79&&(walk.mask[a-2]||walk.mask[a+2]||walk.mask[a-2*walk.w]||walk.mask[a+2*walk.w]))||(scene==="town"&&x>=71&&x<=105&&y>=15&&y<=41)||(scene==="field"&&x>=19&&x<=59&&y>=24&&y<=54);
     if(!raised)continue;
     heights.fill(-14,i*4,i*4+4);
     const wall=(ax,ay,bx,by)=>walls.push(ax,ay,0,bx,by,0,ax,ay,-14,bx,by,-14,u,1/32,v,1/32,u,31/32,v,31/32);

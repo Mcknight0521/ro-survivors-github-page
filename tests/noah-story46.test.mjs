@@ -17,7 +17,7 @@ test('four quests with serialized transitions, wrong NPC, stale click and later 
    assert.equal(talk(hero,j.npc,step),null);
  }
  assert.deepEqual(journal(hero).pending,[1,2,3,4]);assert.equal(hero.exp,20);
- assert.equal(talk(hero,'米菈',13),null);assert.equal(journal(other).done,0);
+ assert.equal(talk(hero,'米菈',12),null);assert.equal(journal(other).done,0);
  hero.noahPrologue.claimed=[1];assert.deepEqual(journal(hero).pending,[2,3,4]);
  assert.equal(journal({noahPrologue:{version:2,step:0}}),null);
 });
